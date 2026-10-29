@@ -1,50 +1,48 @@
-.aside-fixed .aside {
-    background: #f3f6f9;
+.aside.aside-light,
+.aside-logout {
+    background-color: #f3f6f9;
 }
 
 .aside-menu {
     background: transparent;
 }
 
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading,
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link {
+.aside.aside-light .menu-item > .menu-link.active,
+.aside.aside-light .menu-item.here > .menu-link,
+.aside.aside-light .menu-item.show > .menu-link {
     background-color: #cbd0d5;
 }
 
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-text,
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-text,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-text,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-text {
+.aside.aside-light .menu-item > .menu-link.active .menu-title,
+.aside.aside-light .menu-item.here > .menu-link .menu-title,
+.aside.aside-light .menu-item.show > .menu-link .menu-title,
+.aside.aside-light .menu-item > .menu-link.active .menu-icon,
+.aside.aside-light .menu-item.here > .menu-link .menu-icon,
+.aside.aside-light .menu-item.show > .menu-link .menu-icon {
     color: #000000;
 }
 
-.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading,
-.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link {
+.aside.aside-light .menu-sub .menu-item > .menu-link.active {
     background-color: #d6e1eb;
 }
 
-.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading .menu-text,
-.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-text {
+.aside.aside-light .menu-sub .menu-item > .menu-link.active .menu-title {
     color: #050505;
 }
 
-/* Pin logout to the aside bottom; menu above it remains the only scroll area. */
+/* Pin logout to the aside bottom; the menu wrapper remains the only scroll area. */
 .aside#kt_aside {
     overflow: hidden;
 }
 
-.aside#kt_aside #kt_aside_menu_wrapper {
-    flex: 1 1 0px;
+.aside#kt_aside .aside-menu {
+    flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
 }
 
-.aside#kt_aside #kt_aside_menu {
-    height: 100% !important;
-    margin-top: 0.5rem !important;
-    margin-bottom: 0.5rem !important;
+.aside#kt_aside #kt_aside_menu_wrapper {
+    height: 100%;
 }
 
 .aside-logout {
@@ -55,7 +53,6 @@
     min-height: 65px;
     padding: 0 25px;
     border-top: 1px solid #b5b5c3;
-    background: #f3f6f9;
     z-index: 2;
 }
 
@@ -86,16 +83,16 @@
 }
 
 @media (min-width: 992px) {
-    .aside-minimize:not(.aside-minimize-hover) .aside-logout {
+    [data-kt-aside-minimize="on"] .aside:not(:hover) .aside-logout {
         justify-content: center;
         padding: 0;
     }
 
-    .aside-minimize:not(.aside-minimize-hover) .aside-logout-link {
+    [data-kt-aside-minimize="on"] .aside:not(:hover) .aside-logout-link {
         justify-content: center;
     }
 
-    .aside-minimize:not(.aside-minimize-hover) .aside-logout-text {
+    [data-kt-aside-minimize="on"] .aside:not(:hover) .aside-logout-text {
         display: none;
     }
 }

@@ -65,12 +65,12 @@
                                 <div class="accordion accordion-solid accordion-toggle-arrow" id="accordionExample6">
                                     <div class="card" style="display: block;">
                                         <div class="card-header card-head" id="headingOne6">
-                                            <div class="card-title" data-toggle="collapse" data-target="#collapseOne6" aria-expanded="false">
+                                            <div class="card-title" data-bs-toggle="collapse" data-bs-target="#collapseOne6" aria-expanded="false">
                                                 <i class="flaticon2-layers-1"></i>
                                                 Basic Information
                                             </div>
                                         </div>
-                                        <div id="collapseOne6" class="collapse show" data-parent="#accordionExample6" style="align-self:center">
+                                        <div id="collapseOne6" class="collapse show" data-bs-parent="#accordionExample6" style="align-self:center">
                                             <div class="card-body">                                                
                                                 @Html.AccordianBaseTextBox("First Name", nameof(Model.FirstName), true, "Enter first name", 20)
                                                 @Html.AccordianBaseTextBox("Last Name", nameof(Model.LastName), false, "Enter last name", 20)
@@ -84,12 +84,12 @@
                                     </div>
                                     <div class="card" style="display: block;">
                                         <div class="card-header card-head" id="headingTwo6">
-                                            <div class="card-title collapsed" data-toggle="collapse" data-target="#collapseTwo6" aria-expanded="false">
+                                            <div class="card-title collapsed" data-bs-toggle="collapse" data-bs-target="#collapseTwo6" aria-expanded="false">
                                                 <i class="icon-sm-sm-2x text-dark-50 flaticon-user-settings"></i>
                                                 Personal/Business Information
                                             </div>
                                         </div>
-                                        <div id="collapseTwo6" class="collapse" data-parent="#accordionExample6" style="align-self:center">
+                                        <div id="collapseTwo6" class="collapse" data-bs-parent="#accordionExample6" style="align-self:center">
                                             <div class="card-body">
                                                 @Html.AccordianBaseTextBox("Email", nameof(Model.Email), false, "Enter email", 100, isRegExpression: true)
                                                 @Html.AccordianBaseDropdown("Lead Status", nameof(Model.LeadStatus), Model.lstLeadStatus, isRequired: false, isRegExpression: false)                                                

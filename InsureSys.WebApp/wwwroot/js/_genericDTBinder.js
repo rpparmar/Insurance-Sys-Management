@@ -43,7 +43,13 @@
 			infoEmpty: "Showing 0 - _END_ of _TOTAL_",
 			infoFiltered: "(filtered from _MAX_ total entries)",
 			lengthMenu: " _MENU_ ",
-			sProcessing: '<div class="spinner spinner-primary spinner-lg mr-15"></div>'
+			sProcessing: '<div class="spinner spinner-primary spinner-lg mr-15"></div>',
+			paginate: {
+				first: '<i class="flaticon2-fast-back"></i>',
+				previous: '<i class="flaticon2-back"></i>',
+				next: '<i class="flaticon2-next"></i>',
+				last: '<i class="flaticon2-fast-next"></i>'
+			}
 		},
 		aoColumns: columns,
 		fnServerData: function (sSource, aoData, fnCallback, oSettings) {

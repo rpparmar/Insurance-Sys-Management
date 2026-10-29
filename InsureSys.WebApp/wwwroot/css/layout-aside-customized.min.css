@@ -1,1 +1,98 @@
-html{font-size: 14px;position: relative;min-height: 100%}@media (min-width: 768px){html{font-size: 16px}}.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus{box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb}body{margin-bottom: 60px}
+.aside.aside-light,
+.aside-logout {
+    background-color: #f3f6f9;
+}
+
+.aside-menu {
+    background: transparent;
+}
+
+.aside.aside-light .menu-item > .menu-link.active,
+.aside.aside-light .menu-item.here > .menu-link,
+.aside.aside-light .menu-item.show > .menu-link {
+    background-color: #cbd0d5;
+}
+
+.aside.aside-light .menu-item > .menu-link.active .menu-title,
+.aside.aside-light .menu-item.here > .menu-link .menu-title,
+.aside.aside-light .menu-item.show > .menu-link .menu-title,
+.aside.aside-light .menu-item > .menu-link.active .menu-icon,
+.aside.aside-light .menu-item.here > .menu-link .menu-icon,
+.aside.aside-light .menu-item.show > .menu-link .menu-icon {
+    color: #000000;
+}
+
+.aside.aside-light .menu-sub .menu-item > .menu-link.active {
+    background-color: #d6e1eb;
+}
+
+.aside.aside-light .menu-sub .menu-item > .menu-link.active .menu-title {
+    color: #050505;
+}
+
+/* Pin logout to the aside bottom; the menu wrapper remains the only scroll area. */
+.aside#kt_aside {
+    overflow: hidden;
+}
+
+.aside#kt_aside .aside-menu {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.aside#kt_aside #kt_aside_menu_wrapper {
+    height: 100%;
+}
+
+.aside-logout {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    height: 65px;
+    min-height: 65px;
+    padding: 0 25px;
+    border-top: 1px solid #b5b5c3;
+    z-index: 2;
+}
+
+.aside-logout-link {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    color: #464e5f;
+    text-decoration: none;
+}
+
+.aside-logout-link:hover {
+    color: #3699ff;
+    text-decoration: none;
+}
+
+.aside-logout-icon {
+    flex: 0 0 35px;
+    font-size: 1.3rem;
+    color: #3699ff;
+}
+
+.aside-logout-text {
+    font-size: 1rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+@media (min-width: 992px) {
+    [data-kt-aside-minimize="on"] .aside:not(:hover) .aside-logout {
+        justify-content: center;
+        padding: 0;
+    }
+
+    [data-kt-aside-minimize="on"] .aside:not(:hover) .aside-logout-link {
+        justify-content: center;
+    }
+
+    [data-kt-aside-minimize="on"] .aside:not(:hover) .aside-logout-text {
+        display: none;
+    }
+}
