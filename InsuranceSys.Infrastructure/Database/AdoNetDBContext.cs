@@ -58,15 +58,21 @@ namespace InsuranceSys.Infrastructure.Database
 
             // Replace synchronous SqlDataAdapter.Fill() with async ExecuteReaderAsync to avoid
             // blocking the thread pool thread for the full duration of SQL I/O.
+            //
+            // IMPORTANT: DataTable.Load(reader) internally calls reader.NextResult() at the end
+            // of each iteration (see .NET runtime source: DataTable.cs). If NextResult() returns
+            // true it leaves the reader positioned at the START of the next result set; if false
+            // it closes the reader. Therefore our while condition must only check reader.IsClosed —
+            // calling reader.NextResult() here again would skip every second result set.
             var ds = new DataSet();
             using var reader = await cmd.ExecuteReaderAsync();
             do
             {
                 var dt = new DataTable();
-                dt.Load(reader); // Load() operates on already-fetched async reader data
+                dt.Load(reader); // internally advances to next result set (or closes reader if none)
                 ds.Tables.Add(dt);
             }
-            while (!reader.IsClosed && reader.NextResult());
+            while (!reader.IsClosed); // reader is closed by Load() when no more result sets remain
 
             return ds;
         }

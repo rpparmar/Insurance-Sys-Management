@@ -56,10 +56,10 @@ namespace InsuranceSys.Infrastructure.Repositories
             do
             {
                 var dt = new DataTable();
-                dt.Load(reader);
+                dt.Load(reader); // internally advances to next result set (or closes reader if none)
                 ds.Tables.Add(dt);
             }
-            while (!reader.IsClosed && reader.NextResult());
+            while (!reader.IsClosed); // reader closed by Load() when no more result sets remain
 
             return ds;
         }
