@@ -24,6 +24,7 @@ namespace InsuranceSys.Infrastructure.Database
         public DbSet<PolicyDetailsEntity> EFPolicyDetails { get; set; }
         public DbSet<PolicyVehicleDetailsEntity> EFVehicleDetails { get; set; }
         public DbSet<PolicyPaymentDetailsEntity> EFPolicyPayment { get; set; }
+        public DbSet<AppLogEntity> AppLogs { get; set; }
         
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {            
@@ -48,7 +49,20 @@ namespace InsuranceSys.Infrastructure.Database
             });
             modelBuilder.Entity<PolicyDetailsEntity>().ToTable("PolicyDetails");            
             modelBuilder.Entity<PolicyVehicleDetailsEntity>().ToTable("VehicleDetails");
-            modelBuilder.Entity<PolicyPaymentDetailsEntity>().ToTable("PolicyPayment");            
+            modelBuilder.Entity<PolicyPaymentDetailsEntity>().ToTable("PolicyPayment");
+
+            modelBuilder.Entity<AppLogEntity>(entity =>
+            {
+                entity.ToTable("AppLogs");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.Id).UseIdentityColumn();
+                entity.Property(e => e.Message).HasColumnType("nvarchar(max)");
+                entity.Property(e => e.MessageTemplate).HasColumnType("nvarchar(max)");
+                entity.Property(e => e.Level).HasMaxLength(16);
+                entity.Property(e => e.TimeStamp).HasDefaultValueSql("SYSUTCDATETIME()");
+                entity.Property(e => e.Exception).HasColumnType("nvarchar(max)");
+                entity.Property(e => e.Properties).HasColumnType("nvarchar(max)");
+            });
 
         }
     }

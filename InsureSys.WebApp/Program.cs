@@ -8,6 +8,7 @@ using Insurancesys.web.PolicyForms;
 using Insurancesys.web.PolicyForms.Handlers;
 using InsuranceSys.Infrastructure.Database;
 using InsuranceSys.Infrastructure.Database.Interface;
+using InsuranceSys.Infrastructure.Logging;
 using InsuranceSys.Infrastructure.Repositories;
 using InsuranceSys.Infrastructure.Utility;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -19,7 +20,6 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using Serilog.Events;
-using Serilog.Sinks.MSSqlServer;
 using System.Text;
 
 namespace Insurancesys.web
@@ -45,20 +45,16 @@ namespace Insurancesys.web
                 }
             }
 
-            #region Serilog
+            #region Serilog — Phase 1: bootstrap logger (console only, before DI is available)
+            // IServiceScopeFactory (needed by TenantAwareSqlSink) is only available after
+            // builder.Build(). Use a Console sink here so startup/config errors are still
+            // captured, then swap to the full tenant-aware SQL sink in Phase 2 below.
             Log.Logger = new LoggerConfiguration()
                 .MinimumLevel.Information()
                 .MinimumLevel.Override("Microsoft", LogEventLevel.Fatal) // Ignore all Microsoft logs
                 .MinimumLevel.Override("System", LogEventLevel.Fatal)    // Ignore all System logs
                 .Enrich.FromLogContext()
-                .WriteTo.MSSqlServer(
-                    connectionString: builder.Configuration.GetConnectionString("MasterConnection"),
-                    sinkOptions: new MSSqlServerSinkOptions
-                    {
-                        TableName = "AppLogs",
-                        AutoCreateSqlTable = true
-                    },
-                    restrictedToMinimumLevel: LogEventLevel.Information)
+                .WriteTo.Console()
                 .CreateLogger();
 
             builder.Host.UseSerilog();
@@ -190,6 +186,27 @@ namespace Insurancesys.web
             #endregion
 
             var app = builder.Build();
+
+            #region Serilog — Phase 2: swap to tenant-aware SQL sink (DI now available)
+            // Replace the bootstrap Console logger with TenantAwareSqlSink, which can
+            // resolve IHttpContextAccessor and ITenantConnectionResolver at write-time.
+            // When an AgencyId claim is present, logs go to the tenant DB; otherwise
+            // they fall back to the master DB — both into the AppLogs table.
+            var scopeFactory  = app.Services.GetRequiredService<IServiceScopeFactory>();
+            var masterConnStr = app.Configuration.GetConnectionString("MasterConnection")
+                                ?? throw new InvalidOperationException("MasterConnection connection string is not configured.");
+
+            Log.Logger = new LoggerConfiguration()
+                .MinimumLevel.Information()
+                .MinimumLevel.Override("Microsoft", LogEventLevel.Fatal)
+                .MinimumLevel.Override("System", LogEventLevel.Fatal)
+                .Enrich.FromLogContext()
+                .WriteTo.TenantAwareMSSqlServer(
+                    scopeFactory:            scopeFactory,
+                    masterConnectionString:  masterConnStr,
+                    restrictedToMinimumLevel: LogEventLevel.Information)
+                .CreateLogger();
+            #endregion
 
             #region Seed Master DB
             using (var scope = app.Services.CreateScope())
