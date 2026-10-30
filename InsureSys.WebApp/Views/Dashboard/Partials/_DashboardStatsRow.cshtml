@@ -1,0 +1,12 @@
+@model IReadOnlyList<Insurancesys.web.Models.Dashboard.StatCardWidgetViewModel>
+@{
+    var cards = Model ?? [];
+}
+<!--begin::Stats row-->
+<div class="row">
+    @foreach (var card in cards)
+    {
+        @await Html.PartialAsync("Partials/_StatCard", card)
+    }
+</div>
+<!--end::Stats row-->
