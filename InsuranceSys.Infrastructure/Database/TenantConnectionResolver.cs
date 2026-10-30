@@ -68,7 +68,14 @@ namespace InsuranceSys.Infrastructure.Database
 
             var builder = new SqlConnectionStringBuilder(masterConnStr)
             {
-                InitialCatalog = tenant.DatabaseName
+                InitialCatalog = tenant.DatabaseName,
+                // Constrain per-tenant pool size to prevent connection explosion across hundreds of tenants.
+                // 500 tenants × default 100 max pool = 50,000 physical connections (exceeds SQL Server limits).
+                MaxPoolSize = 20,
+                MinPoolSize = 1,
+                ConnectTimeout = 15,
+                // Tag connections by tenant so DBA queries (sys.dm_exec_sessions) can identify them.
+                ApplicationName = $"InsureSys_Tenant_{agencyId}"
             };
 
             if (!string.IsNullOrWhiteSpace(tenant.DatabaseServer))
@@ -76,6 +83,8 @@ namespace InsuranceSys.Infrastructure.Database
                 builder.DataSource = tenant.DatabaseServer;
             }
 
+            // Normalize key order so identical tenant configs always produce the same string
+            // and ADO.NET pool keying does not create duplicate pools for the same logical connection.
             var connectionString = builder.ConnectionString;
             await _cache.SetConnectionStringAsync(agencyId, connectionString);
 

@@ -21,6 +21,7 @@ namespace InsuranceSys.Infrastructure.Repositories
         private readonly IConfiguration _configuration;
         private readonly ILogger<AgencyOnboardingRepository> _logger;
         private readonly IHostEnvironment _hostEnvironment;
+        private readonly ITenantConnectionResolver _tenantConnectionResolver;
         private const string MasterConnection = "MasterConnection";
         private sealed class SqlInstanceInfoDto
         {
@@ -32,12 +33,14 @@ namespace InsuranceSys.Infrastructure.Repositories
             MasterDbContext masterDb,
             IConfiguration configuration,
             IHostEnvironment hostEnvironment,
-            ILogger<AgencyOnboardingRepository> logger)
+            ILogger<AgencyOnboardingRepository> logger,
+            ITenantConnectionResolver tenantConnectionResolver)
         {
             _masterDb = masterDb;
             _configuration = configuration;
             _hostEnvironment = hostEnvironment;
             _logger = logger;
+            _tenantConnectionResolver = tenantConnectionResolver;
         }
 
 
@@ -151,7 +154,15 @@ namespace InsuranceSys.Infrastructure.Repositories
             var masterConnStr = _configuration.GetConnectionString(MasterConnection)
                 ?? throw new InvalidOperationException("MasterConnection not configured.");
 
-            await using var connection = new SqlConnection(masterConnStr);
+            // Use a dedicated pool for admin/grid operations to avoid competing with tenant connections.
+            var adminConnStr = new SqlConnectionStringBuilder(masterConnStr)
+            {
+                ApplicationName = "InsureSys_AdminOps",
+                MaxPoolSize = 10,
+                ConnectTimeout = 30
+            }.ConnectionString;
+
+            await using var connection = new SqlConnection(adminConnStr);
             await connection.OpenAsync();
 
             await using var cmd = new SqlCommand("Agencies_GetAll", connection)
@@ -161,13 +172,19 @@ namespace InsuranceSys.Infrastructure.Repositories
             };
 
             foreach (var kv in paramCollections)
-                cmd.Parameters.AddWithValue(kv.Key, kv.Value ?? DBNull.Value);
+                cmd.Parameters.Add(kv.Key, InferSqlDbType(kv.Value)).Value = kv.Value ?? DBNull.Value;
 
+            // Replace synchronous SqlDataAdapter.Fill() with async ExecuteReaderAsync to avoid
+            // thread pool starvation under concurrent grid requests.
             var ds = new DataSet();
-            using (var da = new SqlDataAdapter(cmd))
+            await using var reader = await cmd.ExecuteReaderAsync();
+            do
             {
-                da.Fill(ds);
+                var dt = new DataTable();
+                dt.Load(reader);
+                ds.Tables.Add(dt);
             }
+            while (!reader.IsClosed && reader.NextResult());
 
             return ds;
         }
@@ -279,7 +296,9 @@ namespace InsuranceSys.Infrastructure.Repositories
             agencyDetail.IsActive = false;
             agencyDetail.UpdatedAtUtc = DateTime.UtcNow;
 
-            var agencyUsers = await _masterDb.AgencyUsers.AsNoTracking()
+            // FIX: Removed .AsNoTracking() — mutations on untracked entities are silently
+            // ignored by SaveChangesAsync(), so IsActive = false was never persisted.
+            var agencyUsers = await _masterDb.AgencyUsers
                 .Where(u => u.AgencyId == agencyId && !u.IsDeleted)
                 .ToListAsync();
             foreach (var u in agencyUsers)
@@ -289,6 +308,11 @@ namespace InsuranceSys.Infrastructure.Repositories
             }
 
             await _masterDb.SaveChangesAsync();
+
+            // FIX: Invalidate the cached connection string so deactivated agencies cannot
+            // continue to log in via a stale cache entry (up to 60-min exposure window).
+            await _tenantConnectionResolver.InvalidateAsync(agencyId);
+
             return true;
         }
 
@@ -374,6 +398,22 @@ namespace InsuranceSys.Infrastructure.Repositories
             var name = string.Join(' ', new[] { fn, mn, ln }.Where(s => !string.IsNullOrWhiteSpace(s)));
             return name;
         }
+
+        /// <summary>
+        /// Infers explicit SqlDbType from the CLR value to prevent SQL plan cache bloat.
+        /// Using AddWithValue() without explicit types causes string params to be typed as nvarchar(N)
+        /// where N is the actual string length — each length variant creates a separate cached query plan.
+        /// </summary>
+        private static SqlDbType InferSqlDbType(object? value) => value switch
+        {
+            int => SqlDbType.Int,
+            long => SqlDbType.BigInt,
+            string => SqlDbType.NVarChar,
+            DateTime => SqlDbType.DateTime2,
+            decimal => SqlDbType.Decimal,
+            bool => SqlDbType.Bit,
+            _ => SqlDbType.NVarChar
+        };
 
         public async Task<bool> IsDatabaseNameExistsAsync(string databaseName)
         {

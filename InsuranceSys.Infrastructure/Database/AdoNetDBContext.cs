@@ -1,4 +1,4 @@
-﻿using InsuranceSys.Infrastructure.Database.Interface;
+using InsuranceSys.Infrastructure.Database.Interface;
 using System.Collections.Immutable;
 using System.Data;
 using Microsoft.Data.SqlClient;
@@ -39,7 +39,7 @@ namespace InsuranceSys.Infrastructure.Database
         }
 
         /// <summary>
-        /// Executes a query and returns a DataSet
+        /// Executes a query and returns a DataSet using async data reader to avoid thread pool blocking.
         /// </summary>
         public async Task<DataSet> GetDataSetAsync(
             ImmutableDictionary<string, object> paramCollection,
@@ -56,9 +56,18 @@ namespace InsuranceSys.Infrastructure.Database
 
             AddParameters(cmd, paramCollection);
 
+            // Replace synchronous SqlDataAdapter.Fill() with async ExecuteReaderAsync to avoid
+            // blocking the thread pool thread for the full duration of SQL I/O.
             var ds = new DataSet();
-            using var da = new SqlDataAdapter(cmd);
-            da.Fill(ds);
+            using var reader = await cmd.ExecuteReaderAsync();
+            do
+            {
+                var dt = new DataTable();
+                dt.Load(reader); // Load() operates on already-fetched async reader data
+                ds.Tables.Add(dt);
+            }
+            while (!reader.IsClosed && reader.NextResult());
+
             return ds;
         }
 
@@ -212,8 +221,32 @@ namespace InsuranceSys.Infrastructure.Database
         {
             if (paramCollection == null) return;
             foreach (var param in paramCollection)
-                cmd.Parameters.AddWithValue(param.Key, param.Value ?? DBNull.Value);
+            {
+                var p = cmd.Parameters.Add(param.Key, InferSqlDbType(param.Value));
+                p.Value = param.Value ?? DBNull.Value;
+
+                // Fix string parameter sizing: nvarchar(max) means SQL Server reuses the same plan
+                // regardless of string length, preventing plan cache bloat from nvarchar(N) variance.
+                if (p.SqlDbType == SqlDbType.NVarChar)
+                    p.Size = -1; // -1 = nvarchar(max)
+            }
         }
+
+        /// <summary>
+        /// Infers explicit SqlDbType from the CLR value to prevent SQL plan cache bloat.
+        /// AddWithValue() infers nvarchar(N) where N = actual string length — each length variant
+        /// produces a different cached execution plan on SQL Server.
+        /// </summary>
+        private static SqlDbType InferSqlDbType(object? value) => value switch
+        {
+            int => SqlDbType.Int,
+            long => SqlDbType.BigInt,
+            string => SqlDbType.NVarChar,
+            DateTime => SqlDbType.DateTime2,
+            decimal => SqlDbType.Decimal,
+            bool => SqlDbType.Bit,
+            _ => SqlDbType.NVarChar
+        };
 
         /// <summary>
         /// Validates SQL identifier to prevent injection

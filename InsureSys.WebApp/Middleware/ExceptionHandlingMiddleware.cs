@@ -1,4 +1,6 @@
-﻿using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using System.Text.Json;
 
 namespace Insurancesys.web.Middleware
 {
@@ -12,6 +14,7 @@ namespace Insurancesys.web.Middleware
             _next = next;
             _logger = logger;
         }
+
         public async Task Invoke(HttpContext context)
         {
             try
@@ -20,7 +23,10 @@ namespace Insurancesys.web.Middleware
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Unhandled exception");
+                // Log the full exception (including stack trace and inner exception) server-side.
+                // The request path helps pinpoint which endpoint triggered the fault.
+                _logger.LogError(ex, "Unhandled exception for {Method} {Path}",
+                    context.Request.Method, context.Request.Path);
 
                 context.Response.StatusCode = ex switch
                 {
@@ -31,13 +37,20 @@ namespace Insurancesys.web.Middleware
                 };
 
                 context.Response.ContentType = "application/json";
-                var result = JsonSerializer.Serialize(new
-                {
-                    error = ex.Message,
-                    details = ex.InnerException?.Message
-                });
 
-                await context.Response.WriteAsync(result);
+                // SECURITY FIX: Never expose raw exception messages or inner exception details
+                // to HTTP clients in production — SQL exceptions can leak connection strings,
+                // table names, column names and reveal internal architecture (OWASP Top 10 A05).
+                // In development, surfacing details is acceptable for faster debugging.
+                var isDevelopment = context.RequestServices
+                    .GetRequiredService<IWebHostEnvironment>()
+                    .IsDevelopment();
+
+                var errorResponse = isDevelopment
+                    ? new { error = ex.Message, details = ex.InnerException?.Message }
+                    : new { error = "An unexpected error occurred. Please try again later.", details = (string?)null };
+
+                await context.Response.WriteAsync(JsonSerializer.Serialize(errorResponse));
             }
         }
     }

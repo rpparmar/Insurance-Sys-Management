@@ -1,4 +1,4 @@
-﻿using Insurancesys.web.Models.Common;
+using Insurancesys.web.Models.Common;
 using Microsoft.Extensions.Primitives;
 using System.Collections.Immutable;
 using System.Data;
@@ -19,6 +19,11 @@ namespace Insurancesys.web.Helper
             string searchTerm = SearchSortValue(request.Form, "searchText");
             int page = int.TryParse(SearchSortValue(request.Form, "iDisplayStart", "0"), out var pg) ? pg : 0;
             int pageSize = int.TryParse(SearchSortValue(request.Form, "iDisplayLength", "10"), out var pz) ? pz : 10;
+            // Hard cap: prevent unbounded DataSet materialization that pushes large result sets
+            // onto the Large Object Heap (≥85 KB), causing Gen 2 GC pressure and potential OOM
+            // under concurrent multi-tenant load. A malicious or buggy client could send iDisplayLength=100000.
+            pageSize = Math.Min(pageSize, 200);
+
 
             var parameters = ImmutableDictionary.CreateBuilder<string, object>();
 

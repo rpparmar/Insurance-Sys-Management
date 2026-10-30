@@ -29,7 +29,15 @@ namespace InsuranceSys.Infrastructure.Repositories
             var masterConnStr = _configuration.GetConnectionString(MasterConnection)
                 ?? throw new InvalidOperationException("MasterConnection not configured.");
 
-            await using var connection = new SqlConnection(masterConnStr);
+            // Dedicated pool for admin/grid operations to avoid exhausting tenant connection pools.
+            var adminConnStr = new SqlConnectionStringBuilder(masterConnStr)
+            {
+                ApplicationName = "InsureSys_AdminOps",
+                MaxPoolSize = 10,
+                ConnectTimeout = 30
+            }.ConnectionString;
+
+            await using var connection = new SqlConnection(adminConnStr);
             await connection.OpenAsync();
 
             await using var cmd = new SqlCommand("SubUsers_GetAll_By_AgencyId", connection)
@@ -39,13 +47,20 @@ namespace InsuranceSys.Infrastructure.Repositories
             };
 
             foreach (var kv in paramCollections)
-                cmd.Parameters.AddWithValue(kv.Key, kv.Value ?? DBNull.Value);
+                cmd.Parameters.Add(kv.Key, InferSqlDbType(kv.Value)).Value = kv.Value ?? DBNull.Value;
 
+            // Replace synchronous SqlDataAdapter.Fill() with async ExecuteReaderAsync to avoid
+            // thread pool starvation under concurrent grid requests.
             var ds = new DataSet();
-            using (var da = new SqlDataAdapter(cmd))
+            await using var reader = await cmd.ExecuteReaderAsync();
+            do
             {
-                da.Fill(ds);
+                var dt = new DataTable();
+                dt.Load(reader);
+                ds.Tables.Add(dt);
             }
+            while (!reader.IsClosed && reader.NextResult());
+
             return ds;
         }
 
@@ -202,6 +217,22 @@ namespace InsuranceSys.Infrastructure.Repositories
             var name = string.Join(' ', new[] { fn, mn, ln }.Where(s => !string.IsNullOrWhiteSpace(s)));
             return name;
         }
+
+        /// <summary>
+        /// Infers explicit SqlDbType from the CLR value to prevent SQL plan cache bloat.
+        /// Using AddWithValue() without explicit types causes string params to be typed as nvarchar(N)
+        /// where N is the actual string length — each length variant creates a separate cached query plan.
+        /// </summary>
+        private static SqlDbType InferSqlDbType(object? value) => value switch
+        {
+            int => SqlDbType.Int,
+            long => SqlDbType.BigInt,
+            string => SqlDbType.NVarChar,
+            DateTime => SqlDbType.DateTime2,
+            decimal => SqlDbType.Decimal,
+            bool => SqlDbType.Bit,
+            _ => SqlDbType.NVarChar
+        };
     }
 }
 

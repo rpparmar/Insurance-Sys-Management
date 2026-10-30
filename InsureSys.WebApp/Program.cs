@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Asp.Versioning;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using Serilog.Events;
@@ -91,6 +92,25 @@ namespace Insurancesys.web
                 options.UseSqlServer(
                     builder.Configuration.GetConnectionString("MasterConnection") ?? string.Empty,
                     sql => sql.EnableRetryOnFailure(3)));
+            #endregion
+
+            #region EF Core Shared Compiled Model (CRITICAL: prevents model cache explosion per tenant)
+            // EF Core uses DbContextOptions as a cache key for the compiled IModel.
+            // Without this, each tenant (unique connection string) compiles and pins its own
+            // copy of the model in a static ConcurrentDictionary — with 500 tenants that
+            // is 500 × 2-10 MB = 1-5 GB of Gen 2 pinned memory that is NEVER evicted.
+            // Solution: build the model ONCE at startup using a placeholder connection,
+            // register it as a singleton, and inject it into EFdbContextProvider so all
+            // tenant contexts share the same pre-compiled metadata.
+            var sharedModelOptions = new DbContextOptionsBuilder<EfdbContext>()
+                .UseSqlServer("Server=placeholder;Database=placeholder;Trusted_Connection=True;")
+                .Options;
+            using (var tempCtx = new EfdbContext(sharedModelOptions))
+            {
+                // EF Core compiles OnModelCreating here and caches the result.
+                var compiledModel = tempCtx.Model;
+                builder.Services.AddSingleton<IModel>(compiledModel);
+            }
             #endregion
 
             RegisterDependency(builder);

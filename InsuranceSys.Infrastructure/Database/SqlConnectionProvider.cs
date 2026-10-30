@@ -1,4 +1,4 @@
-﻿using InsuranceSys.Application.Interface;
+using InsuranceSys.Application.Interface;
 using InsuranceSys.Infrastructure.Database.Interface;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.SqlClient;
@@ -90,7 +90,6 @@ namespace InsuranceSys.Infrastructure.Database
         /// <summary>
         /// Begins a transaction on the shared connection
         /// </summary>
-
         public async Task<SqlTransaction> BeginTransactionAsync()
         {
             if (_disposed)
@@ -112,10 +111,19 @@ namespace InsuranceSys.Infrastructure.Database
 
             try
             {
-                // Dispose transaction first
+                // FIX: Wrap Rollback() in try/catch — it can throw if the underlying connection
+                // is already broken or closed, which would mask the original exception.
                 if (_transaction != null)
                 {
-                    _transaction.Rollback();
+                    try
+                    {
+                        _transaction.Rollback();
+                    }
+                    catch
+                    {
+                        // Swallow rollback failure — connection may already be dead.
+                        // The original exception (if any) is not suppressed.
+                    }
                     _transaction.Dispose();
                     _transaction = null;
                 }
