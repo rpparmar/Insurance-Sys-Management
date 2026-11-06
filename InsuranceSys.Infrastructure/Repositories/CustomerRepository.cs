@@ -208,6 +208,28 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
+        /// <summary>
+        /// Activates or deactivates a customer without changing any other field.
+        /// An unchanged flag still counts as success so the caller can refresh the grid.
+        /// </summary>
+        public async Task<int> UpdateStatusAsync(int customerId, bool isActive)
+        {
+            return await ExecuteWriteAsync(async context =>
+            {
+                var customer = await context.EFCustomers
+                    .FirstOrDefaultAsync(c => c.CustomerID == customerId && !c.IsDeleted);
+                if (customer == null)
+                    return 0;
+
+                if (customer.IsActive == isActive)
+                    return 1;
+
+                customer.IsActive = isActive;
+                customer.UpdatedOn = DateTime.UtcNow;
+                return await context.SaveChangesAsync();
+            });
+        }
+
         public async Task<bool> SoftDeletePolicyAsync(int policyId, int customerId)
         {
             return await ExecuteWriteAsync(async context =>
