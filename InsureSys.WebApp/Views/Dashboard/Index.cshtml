@@ -19,9 +19,11 @@
     <div class="container-fluid">
         @await Html.PartialAsync("Partials/_DashboardStatsRow", Model.Stats)
         @await Html.PartialAsync("Partials/_DashboardChartsRow", Model.SalesCharts)
+        @await Html.PartialAsync("Partials/_DashboardUpcomingRenewals", Model.UpcomingRenewals)
     </div>
 </div>
 <!--end::Entry-->
 @section Scripts {
     <script src="~/js/pages/dashboard/sales-column-charts.js" asp-append-version="true"></script>
+    <script src="~/js/pages/dashboard/upcoming-renewals-datatable.js" asp-append-version="true"></script>
 }

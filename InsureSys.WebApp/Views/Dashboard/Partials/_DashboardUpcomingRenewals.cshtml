@@ -1,0 +1,63 @@
+@model Insurancesys.web.Models.Dashboard.UpcomingRenewalsWidgetViewModel
+@{
+    var hasItems = Model.Items.Count > 0;
+    var searchId = Model.ElementId + "_search";
+    var obligationId = Model.ElementId + "_obligation";
+}
+<!--begin::Upcoming renewals-->
+<div class="row">
+    <div class="col-12">
+        <div class="card card-custom gutter-b">
+            <div class="card-header flex-wrap border-0 pt-6 pb-0">
+                <div class="card-title">
+                    <h3 class="card-label">
+                        @Model.Title
+                        <span class="text-muted pt-2 font-size-sm d-block">@Model.Subtitle</span>
+                    </h3>
+                </div>
+            </div>
+            <div class="card-body">
+                @if (hasItems)
+                {
+                    <!--begin::Search Form-->
+                    <div class="mb-7">
+                        <div class="row align-items-center">
+                            <div class="col-lg-9 col-xl-8">
+                                <div class="row align-items-center">
+                                    <div class="col-md-4 my-2 my-md-0">
+                                        <div class="input-icon">
+                                            <input type="text" class="form-control" placeholder="Search..." id="@searchId" />
+                                            <span>
+                                                <i class="flaticon2-search-1 text-muted"></i>
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4 my-2 my-md-0">
+                                        <div class="d-flex align-items-center">
+                                            <label class="mr-3 mb-0 d-none d-md-block" for="@obligationId">Show:</label>
+                                            <select class="form-control" id="@obligationId">
+                                                <option value="">All</option>
+                                                <option value="Due">Due</option>
+                                                <option value="Renewal">Renewal</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!--end::Search Form-->
+                    <!--begin: Datatable-->
+                    <div class="datatable datatable-bordered datatable-head-custom" id="@Model.ElementId"></div>
+                    <script type="application/json" id="@(Model.ElementId)-data">@Html.Raw(Model.ToClientJson())</script>
+                    <!--end: Datatable-->
+                }
+                else
+                {
+                    <p class="text-muted mb-0">No policies are due or up for renewal in the next 30 days.</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+<!--end::Upcoming renewals-->

@@ -2,10 +2,14 @@ namespace Insurancesys.web.Models.Dashboard;
 
 /// <summary>
 /// Page model for the executive dashboard.
-/// Stats and sales charts are static samples until a live metrics service is introduced.
+/// Stats, sales charts, and the renewals list are static samples until a live metrics service is introduced.
 /// </summary>
 public sealed class DashboardViewModel
 {
+    private const string UpcomingRenewalsElementId = "kt_dashboard_upcoming_renewals";
+    private const string UpcomingRenewalsTitle = "Upcoming Renewals & Due Premium";
+    private const string UpcomingRenewalsSubtitle = "Policies with a premium due or a renewal in the next 30 days";
+
     private static readonly string[] SampleSalesMonths = ["May", "Jun", "Jul", "Aug", "Sep", "Oct"];
 
     /// <summary>
@@ -22,6 +26,16 @@ public sealed class DashboardViewModel
     /// Second-row sales column charts. Empty when no chart samples are available.
     /// </summary>
     public IReadOnlyList<SalesColumnChartViewModel> SalesCharts { get; init; } = [];
+
+    /// <summary>
+    /// Full-width renewals card under the charts. Items are empty when nothing is due.
+    /// </summary>
+    public UpcomingRenewalsWidgetViewModel UpcomingRenewals { get; init; } = new()
+    {
+        ElementId = UpcomingRenewalsElementId,
+        Title = UpcomingRenewalsTitle,
+        Subtitle = UpcomingRenewalsSubtitle
+    };
 
     /// <summary>
     /// Builds the dashboard from static sample metrics.
@@ -71,7 +85,8 @@ public sealed class DashboardViewModel
                     Theme = StatCardTheme.Warning,
                     Icon = StatCardIcon.DuePolicies
                 }
-            ]
+            ],
+            UpcomingRenewals = CreateUpcomingRenewals()
         };
     }
 
@@ -146,6 +161,143 @@ public sealed class DashboardViewModel
                 {
                     Name = "New India",
                     Values = [176000m, 168000m, 183000m, 191000m, 188000m, 204000m]
+                }
+            ]
+        };
+    }
+
+    /// <summary>
+    /// Sample policies with a premium due or a renewal in November and December 2026.
+    /// Insurers and policy types match the sales charts. Serial numbers are display order only.
+    /// </summary>
+    private static UpcomingRenewalsWidgetViewModel CreateUpcomingRenewals()
+    {
+        return new UpcomingRenewalsWidgetViewModel
+        {
+            ElementId = UpcomingRenewalsElementId,
+            Title = UpcomingRenewalsTitle,
+            Subtitle = UpcomingRenewalsSubtitle,
+            Items =
+            [
+                new UpcomingRenewalRowViewModel
+                {
+                    SerialNumber = 1,
+                    PolicyType = "Motor",
+                    FirstName = "Aarav",
+                    LastName = "Shah",
+                    InsurerName = "HDFC ERGO",
+                    PolicyNumber = "POL-MTR-24018",
+                    PremiumDate = new DateOnly(2026, 11, 18),
+                    LastPremium = 18500m,
+                    ObligationKind = PremiumObligationKind.Due
+                },
+                new UpcomingRenewalRowViewModel
+                {
+                    SerialNumber = 2,
+                    PolicyType = "Health",
+                    FirstName = "Meera",
+                    LastName = "Iyer",
+                    InsurerName = "ICICI Lombard",
+                    PolicyNumber = "POL-HLT-11842",
+                    PremiumDate = new DateOnly(2026, 11, 22),
+                    LastPremium = 24600m,
+                    ObligationKind = PremiumObligationKind.Renewal
+                },
+                new UpcomingRenewalRowViewModel
+                {
+                    SerialNumber = 3,
+                    PolicyType = "Life",
+                    FirstName = "Rohan",
+                    LastName = "Desai",
+                    InsurerName = "Bajaj Allianz",
+                    PolicyNumber = "POL-LIF-30911",
+                    PremiumDate = new DateOnly(2026, 11, 27),
+                    LastPremium = 41250m,
+                    ObligationKind = PremiumObligationKind.Due
+                },
+                new UpcomingRenewalRowViewModel
+                {
+                    SerialNumber = 4,
+                    PolicyType = "Personal Accident",
+                    FirstName = "Kavya",
+                    LastName = "Nair",
+                    InsurerName = "New India",
+                    PolicyNumber = "POL-PA-77420",
+                    PremiumDate = new DateOnly(2026, 12, 2),
+                    LastPremium = 6400m,
+                    ObligationKind = PremiumObligationKind.Renewal
+                },
+                new UpcomingRenewalRowViewModel
+                {
+                    SerialNumber = 5,
+                    PolicyType = "Motor",
+                    FirstName = "Vikram",
+                    LastName = "Patel",
+                    InsurerName = "ICICI Lombard",
+                    PolicyNumber = "POL-MTR-55103",
+                    PremiumDate = new DateOnly(2026, 12, 5),
+                    LastPremium = 22100m,
+                    ObligationKind = PremiumObligationKind.Due
+                },
+                new UpcomingRenewalRowViewModel
+                {
+                    SerialNumber = 6,
+                    PolicyType = "Health",
+                    FirstName = "Ananya",
+                    LastName = "Rao",
+                    InsurerName = "HDFC ERGO",
+                    PolicyNumber = "POL-HLT-88216",
+                    PremiumDate = new DateOnly(2026, 12, 9),
+                    LastPremium = 19850m,
+                    ObligationKind = PremiumObligationKind.Renewal
+                },
+                new UpcomingRenewalRowViewModel
+                {
+                    SerialNumber = 7,
+                    PolicyType = "Life",
+                    FirstName = "Suresh",
+                    LastName = "Menon",
+                    InsurerName = "New India",
+                    PolicyNumber = "POL-LIF-44077",
+                    PremiumDate = new DateOnly(2026, 12, 12),
+                    LastPremium = 36700m,
+                    ObligationKind = PremiumObligationKind.Due
+                },
+                new UpcomingRenewalRowViewModel
+                {
+                    SerialNumber = 8,
+                    PolicyType = "Personal Accident",
+                    FirstName = "Priya",
+                    LastName = "Kulkarni",
+                    InsurerName = "Bajaj Allianz",
+                    PolicyNumber = "POL-PA-22958",
+                    PremiumDate = new DateOnly(2026, 12, 16),
+                    LastPremium = 7200m,
+                    ObligationKind = PremiumObligationKind.Renewal
+                },
+                new UpcomingRenewalRowViewModel
+                {
+                    SerialNumber = 9,
+                    PolicyType = "Motor",
+                    FirstName = "Neha",
+                    LastName = "Gupta",
+                    InsurerName = "Bajaj Allianz",
+                    PolicyNumber = "POL-MTR-67034",
+                    PremiumDate = new DateOnly(2026, 12, 20),
+                    LastPremium = 15400m,
+                    ObligationKind = PremiumObligationKind.Due
+                },
+                new UpcomingRenewalRowViewModel
+                {
+                    SerialNumber = 10,
+                    PolicyType = "Health",
+                    FirstName = "Arjun",
+                    LastName = "Reddy",
+                    InsurerName = "New India",
+                    PolicyNumber = "POL-HLT-91560",
+                    PremiumDate = new DateOnly(2026, 12, 28),
+                    LastPremium = 27300m,
+                    ObligationKind = PremiumObligationKind.Renewal
                 }
             ]
         };
