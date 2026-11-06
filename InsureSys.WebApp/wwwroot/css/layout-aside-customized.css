@@ -1,33 +1,120 @@
-.aside-fixed .aside {
-    background: #f3f6f9;
+/*
+ * Left aside theme.
+ * Panel, brand, and pinned logout share one surface so the navigation
+ * reads as a single column. Tokens reuse colors already used by the app
+ * (Metronic primary #3699ff, selected wash #e1f0ff, settings wash #f4f8ff).
+ */
+#kt_aside {
+    --aside-surface: #e1f0ff;
+    --aside-surface-hover: rgba(54, 153, 255, 0.16);
+    --aside-active: #3699ff;
+    --aside-active-text: #ffffff;
+    --aside-divider: rgba(54, 153, 255, 0.35);
+}
+
+.aside-fixed .aside,
+#kt_aside .brand {
+    background: var(--aside-surface);
 }
 
 .aside-menu {
     background: transparent;
 }
 
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-heading,
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link {
+    background-color: transparent;
+}
+
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading,
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link {
+    background-color: var(--aside-surface-hover);
+}
+
 .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading,
 .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link,
 .aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading,
 .aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link {
-    background-color: #cbd0d5;
+    background-color: var(--aside-active);
 }
 
 .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-text,
 .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-text,
 .aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-text,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-text {
-    color: #000000;
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-text,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-arrow,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-arrow,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-arrow,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-arrow {
+    color: var(--aside-active-text);
+}
+
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-icon.svg-icon svg g [fill] {
+    fill: var(--aside-active-text);
 }
 
 .aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading,
 .aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link {
-    background-color: #d6e1eb;
+    background-color: var(--aside-active);
 }
 
 .aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading .menu-text,
-.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-text {
-    color: #050505;
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-text,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-icon {
+    color: var(--aside-active-text);
+}
+
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-icon.svg-icon svg g [fill] {
+    fill: var(--aside-active-text);
+}
+
+/* Collapsed aside shows icons only. Keep them white on the primary active chip. */
+@media (min-width: 992px) {
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link > .menu-icon,
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link > .menu-icon {
+        color: var(--aside-active-text);
+    }
+
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link > .menu-icon.svg-icon svg g [fill],
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link > .menu-icon.svg-icon svg g [fill] {
+        fill: var(--aside-active-text);
+    }
+
+    /* Flyout opens on a white card. Restore dark label colors there. */
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-text {
+        color: #464e5f;
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-icon {
+        color: #b5b5c3;
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-icon.svg-icon svg g [fill] {
+        fill: #b5b5c3;
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-item.menu-item-active > .menu-heading,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-item.menu-item-active > .menu-link {
+        background-color: var(--aside-active);
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-item.menu-item-active .menu-text,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-item.menu-item-active .menu-icon {
+        color: var(--aside-active-text);
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-item.menu-item-active .menu-icon.svg-icon svg g [fill] {
+        fill: var(--aside-active-text);
+    }
 }
 
 /* Pin logout to the aside bottom; menu above it remains the only scroll area. */
@@ -54,8 +141,8 @@
     height: 65px;
     min-height: 65px;
     padding: 0 25px;
-    border-top: 1px solid #b5b5c3;
-    background: #f3f6f9;
+    border-top: 1px solid var(--aside-divider);
+    background: var(--aside-surface);
     z-index: 2;
 }
 
