@@ -1,0 +1,19 @@
+@model Insurancesys.web.Models.Dashboard.SalesColumnChartViewModel
+<div class="col-xl-6 col-lg-6 col-md-12 col-sm-12">
+    <!--begin::Sales column chart-->
+    <div class="card card-custom card-stretch gutter-b">
+        <div class="card-header">
+            <div class="card-title">
+                <h3 class="card-label">
+                    @Model.Title
+                    <small>@Model.PeriodLabel</small>
+                </h3>
+            </div>
+        </div>
+        <div class="card-body">
+            <div id="@Model.ElementId" class="sales-column-chart"></div>
+            <script type="application/json" id="@(Model.ElementId)-data">@Html.Raw(Model.ToClientJson())</script>
+        </div>
+    </div>
+    <!--end::Sales column chart-->
+</div>

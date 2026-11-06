@@ -17,16 +17,16 @@ namespace Insurancesys.web.Controllers
             _masterLoginService = masterLoginService;
         }
 
-        public IActionResult Login()
+        public IActionResult Login(string? returnUrl = null)
         {
-            SignInViewModel model = new SignInViewModel();
+            var model = new SignInViewModel
+            {
+                ReturnUrl = ResolveReturnUrl(returnUrl)
+            };
             if (HttpContext.Request.Cookies.TryGetValue("username", out var username))
             {
-                model = new SignInViewModel
-                {
-                    Username = username,
-                    IsRemember = true
-                };
+                model.Username = username;
+                model.IsRemember = true;
             }
             return View(model);
         }
@@ -34,6 +34,7 @@ namespace Insurancesys.web.Controllers
         [HttpPost]
         public async Task<IActionResult> Login(SignInViewModel model)
         {
+            model.ReturnUrl = ResolveReturnUrl(model.ReturnUrl);
             if (!ModelState.IsValid)
                 return View(model);
 
@@ -100,16 +101,60 @@ namespace Insurancesys.web.Controllers
                 HttpContext.Response.Cookies.Delete("username", BuildUsernameCookieOptions(expiresUtc: null));
             }
 
-            if (user.Role == (int)Roles.SuperAdmin)
-                return RedirectToAction("AgencyList", "AgencyOnboarding");
-
-            return RedirectToAction("Index", "Home");
+            return RedirectAfterLogin(model.ReturnUrl, roleName);
         }
 
         public async Task<IActionResult> Logout()
         {
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return RedirectToAction("Login", "Login");
+        }
+
+        /// <summary>
+        /// Sends Agency Admin and Agent users to a safe local return path, or to the executive dashboard.
+        /// Super Admin keeps the agency listing as the landing page and is not sent to the dashboard.
+        /// </summary>
+        private IActionResult RedirectAfterLogin(string? returnUrl, string roleName)
+        {
+            var isSuperAdmin = string.Equals(roleName, nameof(Roles.SuperAdmin), StringComparison.Ordinal);
+
+            if (!string.IsNullOrWhiteSpace(returnUrl)
+                && Url.IsLocalUrl(returnUrl)
+                && !(isSuperAdmin && IsDashboardReturnUrl(returnUrl)))
+            {
+                return Redirect(returnUrl);
+            }
+
+            if (isSuperAdmin)
+                return RedirectToAction("AgencyList", "AgencyOnboarding");
+
+            return RedirectToAction("Index", "Dashboard");
+        }
+
+        /// <summary>
+        /// True when the return path targets the executive dashboard.
+        /// </summary>
+        private static bool IsDashboardReturnUrl(string returnUrl)
+        {
+            var path = returnUrl.Split('?', '#')[0];
+            if (path.StartsWith("~/", StringComparison.Ordinal))
+                path = path[1..];
+
+            path = path.TrimEnd('/');
+            return path.Equals("/Dashboard", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/Dashboard/Index", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Prefers the posted value, then the cookie-auth ReturnUrl query key.
+        /// </summary>
+        private string? ResolveReturnUrl(string? returnUrl)
+        {
+            if (!string.IsNullOrWhiteSpace(returnUrl))
+                return returnUrl;
+
+            var queryReturnUrl = Request.Query["ReturnUrl"].ToString();
+            return string.IsNullOrWhiteSpace(queryReturnUrl) ? null : queryReturnUrl;
         }
 
         /// <summary>

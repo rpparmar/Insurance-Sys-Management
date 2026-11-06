@@ -18,7 +18,10 @@
 <div class="d-flex flex-column-fluid">
     <div class="container-fluid">
         @await Html.PartialAsync("Partials/_DashboardStatsRow", Model.Stats)
-        @* Phase 2: render chart, table, and timeline partials here as siblings of the stats row. *@
+        @await Html.PartialAsync("Partials/_DashboardChartsRow", Model.SalesCharts)
     </div>
 </div>
 <!--end::Entry-->
+@section Scripts {
+    <script src="~/js/pages/dashboard/sales-column-charts.js" asp-append-version="true"></script>
+}

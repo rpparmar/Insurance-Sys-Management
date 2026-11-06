@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Insurancesys.web.Controllers;
 
 /// <summary>
-/// Serves the executive dashboard. Phase 1 binds static sample metrics only.
+/// Serves the executive dashboard. Stats and sales charts bind static sample metrics only.
 /// </summary>
 [Authorize(
     AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
@@ -14,7 +14,7 @@ namespace Insurancesys.web.Controllers;
 public sealed class DashboardController : Controller
 {
     /// <summary>
-    /// Renders the executive dashboard with the Phase 1 stat tiles.
+    /// Renders the executive dashboard with sample stat tiles and sales column charts.
     /// </summary>
     [HttpGet]
     public IActionResult Index()

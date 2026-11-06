@@ -1,0 +1,15 @@
+@model IReadOnlyList<Insurancesys.web.Models.Dashboard.SalesColumnChartViewModel>
+@{
+    var charts = Model ?? [];
+}
+@if (charts.Count > 0)
+{
+    <!--begin::Sales charts row-->
+    <div class="row">
+        @foreach (var chart in charts)
+        {
+            @await Html.PartialAsync("Partials/_SalesColumnChart", chart)
+        }
+    </div>
+    <!--end::Sales charts row-->
+}
