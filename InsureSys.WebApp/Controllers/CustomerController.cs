@@ -6,6 +6,7 @@ using Insurancesys.web.Utility;
 using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Application.PolicyForms;
+using InsuranceSys.Domain;
 using InsuranceSys.Domain.Entities;
 using InsuranceSys.Domain.PolicyForms;
 using InsuranceSys.Infrastructure.Utility;
@@ -63,7 +64,18 @@ namespace Insurancesys.web.Controllers
         [HttpPost]
         public async Task<IActionResult> GetData()
         {
-            var result = await DataTableHelper.BuildGridResponseAsync(Request, _customerService.GetAllAsync);
+            var result = await DataTableHelper.BuildGridResponseAsync(
+                Request,
+                _customerService.GetAllAsync,
+                request =>
+                {
+                    var statusFilter = NormalizeCustomerStatusFilter(
+                        DataTableHelper.SearchSortValue(request.Form, "statusFilter"));
+                    return new Dictionary<string, object>
+                    {
+                        ["@StatusFilter"] = statusFilter
+                    };
+                });
             return Json(result);
         }
 
@@ -91,6 +103,24 @@ namespace Insurancesys.web.Controllers
 
             var rows = await _customerService.DeleteAsync(customerId);
             return new JsonResult(Convert.ToBoolean(rows));
+        }
+
+        /// <summary>
+        /// Activates or deactivates a customer.
+        /// <paramref name="id"/> is the encrypted token (same as <c>EncryptedCustomerId</c>).
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateStatus(string id, bool status)
+        {
+            if (!TryResolveCustomerId(id, out var customerId))
+                return Json(new { success = false, message = "Invalid customer reference." });
+
+            var rows = await _customerService.UpdateStatusAsync(customerId, status);
+            if (rows <= 0)
+                return Json(new { success = false, message = "Customer not found or already removed." });
+
+            return Json(new { success = true, message = Constants.ScriptMessages.MsgStatusChangeSuccess });
         }
 
         [HttpGet("Customer/Add")]
@@ -450,6 +480,51 @@ namespace Insurancesys.web.Controllers
             }
 
             return ok;
+        }
+
+        /// <summary>
+        /// Accepts only the listing filter values the customer grid posts.
+        /// Anything else is treated as "all" so the stored procedure keeps its previous result set.
+        /// </summary>
+        private static string NormalizeCustomerStatusFilter(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                return string.Empty;
+
+            var value = raw.Trim();
+            if (value is "1" or "0")
+                return value;
+
+            if (value.Equals("active", StringComparison.OrdinalIgnoreCase))
+                return "1";
+
+            if (value.Equals("inactive", StringComparison.OrdinalIgnoreCase))
+                return "0";
+
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// Resolves the encrypted customer token used by list actions back to the integer key.
+        /// </summary>
+        private static bool TryResolveCustomerId(string? encryptedId, out int customerId)
+        {
+            customerId = 0;
+            if (string.IsNullOrWhiteSpace(encryptedId))
+                return false;
+
+            try
+            {
+                var plain = Cryptography.DecryptUtf16(encryptedId);
+                return !string.IsNullOrEmpty(plain)
+                    && int.TryParse(plain, out customerId)
+                    && customerId > 0;
+            }
+            catch
+            {
+                customerId = 0;
+                return false;
+            }
         }
 
         private async Task PopulateCountryStateDropdownsAsync(CustomerViewModel model)

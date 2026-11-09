@@ -62,6 +62,13 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="col-lg-2 col-md-3">
+                            <select id="ddlCustomerStatus" class="form-control" aria-label="Filter customers by status">
+                                <option value="">All</option>
+                                <option value="1">Active</option>
+                                <option value="0">Inactive</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
                 <div id="dvCustomerListing" class="theme-default-table-wrapper position-relative dt-listing-host">                    
@@ -76,6 +83,7 @@
                                 <th>Phone Number</th>                                
                                 <th>DOB</th>                                
                                 <th>No Of Policies</th>
+                                <th>Status</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>                        
@@ -89,6 +97,7 @@
     <!--end::Container-->
 </div>
 <!--end::Entry-->
+@Html.AntiForgeryToken()
 @section Scripts {
     @await Html.PartialAsync("_DataTableEssentials")
     <script>

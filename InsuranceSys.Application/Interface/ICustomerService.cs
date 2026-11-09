@@ -19,6 +19,12 @@ namespace InsuranceSys.Application.Interface
         Task UpdateEncryptedIdAsync(int customerId, string encryptedCustomerId);
         /// <summary>Soft-deletes the customer (sets <c>IsDeleted</c>). Returns rows affected (0 or 1).</summary>
         Task<int> DeleteAsync(int customerId);
+
+        /// <summary>
+        /// Sets <c>IsActive</c> for a non-deleted customer.
+        /// Returns rows affected (0 when the customer does not exist).
+        /// </summary>
+        Task<int> UpdateStatusAsync(int customerId, bool isActive);
         Task<bool> SoftDeletePolicyAsync(int policyId, int customerId);
         Task<int> AddPolicyDetails(PolicyDetailsEntity policyDetails);
         Task<int> AddVehicleDetails(PolicyVehicleDetailsEntity vehicleDetails);
