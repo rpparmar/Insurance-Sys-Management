@@ -1,119 +1,343 @@
 /*
- * Left aside theme.
- * Panel, brand, and pinned logout share one surface so the navigation
- * reads as a single column. Tokens reuse colors already used by the app
- * (Metronic primary #3699ff, selected wash #e1f0ff, settings wash #f4f8ff).
+ * Dark left aside.
+ * The column, brand bar, and pinned logout use the Metronic dark shell.
+ * The minimized flyout stays a light card, and the light header is untouched.
  */
 #kt_aside {
-    --aside-surface: #e1f0ff;
-    --aside-surface-hover: rgba(54, 153, 255, 0.16);
-    --aside-active: #3699ff;
+    --aside-surface: #1e1e2d;
+    --aside-brand: #1a1a27;
+    --aside-text: #a2a3b7;
+    --aside-icon: #494b74;
+    --aside-section: #4c4e6f;
+    --aside-active: #1b1b28;
     --aside-active-text: #ffffff;
-    --aside-divider: rgba(54, 153, 255, 0.35);
+    --aside-active-icon: #3699FF;
+    --aside-surface-hover: rgba(255, 255, 255, 0.04);
+    --aside-divider: rgba(255, 255, 255, 0.08);
+    --aside-flyout-text: #464e5f;
+    --aside-flyout-icon: #b5b5c3;
+    --aside-flyout-active: #3699ff;
 }
 
 .aside-fixed .aside,
-#kt_aside .brand {
+.aside-menu,
+.aside-logout {
     background: var(--aside-surface);
 }
 
-.aside-menu {
-    background: transparent;
+#kt_aside .brand {
+    background: var(--aside-brand);
 }
 
-.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-heading,
-.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link {
-    background-color: transparent;
+/* Default items stay muted. Font Awesome does not use the SVG fill from the dark theme. */
+.aside-menu .menu-nav > .menu-item > .menu-heading .menu-text,
+.aside-menu .menu-nav > .menu-item > .menu-link .menu-text,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item > .menu-heading .menu-text,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item > .menu-link .menu-text {
+    color: var(--aside-text);
 }
 
+.aside-menu .menu-nav > .menu-item > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item > .menu-heading .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item > .menu-link .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item > .menu-heading .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item > .menu-link .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item > .menu-heading .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item > .menu-link .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item > .menu-heading .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item > .menu-link .menu-icon i.fas {
+    color: var(--aside-icon);
+}
+
+.aside-menu .menu-nav > .menu-item > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item > .menu-link .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item > .menu-link .menu-icon.svg-icon svg g [fill] {
+    fill: var(--aside-icon);
+}
+
+.aside-menu .menu-nav > .menu-section .menu-text {
+    color: var(--aside-section);
+    text-transform: uppercase;
+}
+
+.aside-menu .menu-nav > .menu-section .menu-icon {
+    color: var(--aside-section);
+}
+
+/* Hover is a slight lift. Text and icons stay muted, with no blue row. */
 .aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading,
-.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link {
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link {
     background-color: var(--aside-surface-hover);
 }
 
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-text,
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-text,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-text,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-text {
+    color: var(--aside-text);
+}
+
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-icon i.fas {
+    color: var(--aside-icon);
+}
+
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-icon.svg-icon svg g [fill] {
+    fill: var(--aside-icon);
+}
+
+/* Quiet active, here, and open rows. The icon is the only primary color. */
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-heading,
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link,
 .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading,
 .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link {
-    background-color: var(--aside-active);
-}
-
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-text,
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-text,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-text,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-text,
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-icon,
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-icon,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-icon,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-icon,
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-arrow,
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-arrow,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-arrow,
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-arrow {
-    color: var(--aside-active-text);
-}
-
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-icon.svg-icon svg g [fill],
-.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-icon.svg-icon svg g [fill],
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-icon.svg-icon svg g [fill],
-.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-icon.svg-icon svg g [fill] {
-    fill: var(--aside-active-text);
-}
-
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-open > .menu-heading,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-open > .menu-link,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-here > .menu-heading,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-here > .menu-link,
 .aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading,
 .aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link {
     background-color: var(--aside-active);
 }
 
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-heading .menu-text,
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link .menu-text,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-text,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-text,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-text,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-text,
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-heading .menu-arrow,
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link .menu-arrow,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-arrow,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-arrow,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-arrow,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-arrow,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-open > .menu-heading .menu-text,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-open > .menu-link .menu-text,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-here > .menu-heading .menu-text,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-here > .menu-link .menu-text,
 .aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading .menu-text,
-.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-text,
-.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading .menu-icon,
-.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-icon {
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-text {
     color: var(--aside-active-text);
 }
 
-.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading .menu-icon.svg-icon svg g [fill],
-.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-icon.svg-icon svg g [fill] {
-    fill: var(--aside-active-text);
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-heading .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-heading .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-icon i.fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-open > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-open > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-here > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-here > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading .menu-icon,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-icon,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-open > .menu-heading .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-open > .menu-link .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-here > .menu-heading .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-here > .menu-link .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading .menu-icon .fas,
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-icon .fas {
+    color: var(--aside-active-icon);
 }
 
-/* Collapsed aside shows icons only. Keep them white on the primary active chip. */
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-open > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-open > .menu-link .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-here > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-here > .menu-link .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-heading .menu-icon.svg-icon svg g [fill],
+.aside-menu .menu-nav > .menu-item .menu-submenu .menu-item.menu-item-active > .menu-link .menu-icon.svg-icon svg g [fill] {
+    fill: var(--aside-active-icon);
+}
+
+/* Collapsed aside keeps the quiet active icon. The dark theme forces a blue hover icon. */
 @media (min-width: 992px) {
-    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link > .menu-icon,
-    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link > .menu-icon {
-        color: var(--aside-active-text);
+    .aside-minimize .aside-menu .menu-nav > .menu-item > .menu-link > .menu-icon,
+    .aside-minimize .aside-menu .menu-nav > .menu-item > .menu-link > .menu-icon .fas,
+    .aside-minimize .aside-menu .menu-nav > .menu-item > .menu-link > .menu-icon i.fas {
+        color: var(--aside-icon);
     }
 
+    .aside-minimize .aside-menu .menu-nav > .menu-item > .menu-link > .menu-icon.svg-icon svg g [fill] {
+        fill: var(--aside-icon);
+    }
+
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link > .menu-icon,
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link > .menu-icon,
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link > .menu-icon,
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link > .menu-icon .fas,
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link > .menu-icon .fas,
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link > .menu-icon .fas,
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link > .menu-icon i.fas,
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link > .menu-icon i.fas,
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link > .menu-icon i.fas {
+        color: var(--aside-active-icon);
+    }
+
+    .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-open > .menu-link > .menu-icon.svg-icon svg g [fill],
     .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-here > .menu-link > .menu-icon.svg-icon svg g [fill],
     .aside-minimize .aside-menu .menu-nav > .menu-item.menu-item-active > .menu-link > .menu-icon.svg-icon svg g [fill] {
-        fill: var(--aside-active-text);
+        fill: var(--aside-active-icon);
     }
 
-    /* Flyout opens on a white card. Restore dark label colors there. */
-    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-text {
-        color: #464e5f;
+    .aside-minimize .aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link > .menu-icon,
+    .aside-minimize .aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link > .menu-icon .fas,
+    .aside-minimize .aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link > .menu-icon i.fas {
+        color: var(--aside-icon) !important;
     }
 
-    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-icon {
-        color: #b5b5c3;
+    .aside-minimize .aside-menu .menu-nav > .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link > .menu-icon.svg-icon svg g [fill] {
+        fill: var(--aside-icon) !important;
     }
 
-    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-icon.svg-icon svg g [fill] {
-        fill: #b5b5c3;
+    /*
+     * Flyout opens on a white card. Keep its labels dark and its active row
+     * on the primary chip. Do not paint this surface with the aside tokens.
+     */
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu {
+        background-color: #ffffff;
     }
 
-    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-item.menu-item-active > .menu-heading,
-    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-item.menu-item-active > .menu-link {
-        background-color: var(--aside-active);
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item > .menu-heading,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item > .menu-link {
+        background-color: transparent;
     }
 
-    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-item.menu-item-active .menu-text,
-    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-item.menu-item-active .menu-icon {
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item > .menu-heading .menu-text,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item > .menu-link .menu-text,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-text,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-text {
+        color: var(--aside-flyout-text);
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item > .menu-heading .menu-icon,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item > .menu-link .menu-icon,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item > .menu-heading .menu-icon .fas,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item > .menu-link .menu-icon .fas,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-icon,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-icon {
+        color: var(--aside-flyout-icon);
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item > .menu-heading .menu-icon.svg-icon svg g [fill],
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item > .menu-link .menu-icon.svg-icon svg g [fill],
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading .menu-icon.svg-icon svg g [fill],
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link .menu-icon.svg-icon svg g [fill] {
+        fill: var(--aside-flyout-icon);
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-heading,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item:not(.menu-item-parent):not(.menu-item-open):not(.menu-item-here):not(.menu-item-active):hover > .menu-link {
+        background-color: #f3f6f9;
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-active > .menu-heading,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-active > .menu-link,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-here > .menu-heading,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-here > .menu-link {
+        background-color: var(--aside-flyout-active);
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-active .menu-text,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-here .menu-text,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-active .menu-icon,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-here .menu-icon,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-active .menu-icon .fas,
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-here .menu-icon .fas {
         color: var(--aside-active-text);
     }
 
-    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item.menu-item-hover > .menu-submenu .menu-item.menu-item-active .menu-icon.svg-icon svg g [fill] {
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-active .menu-icon.svg-icon svg g [fill],
+    .aside-minimize:not(.aside-minimize-hover) .aside-menu .menu-nav .menu-item:not([data-menu-submenu-mode=accordion]).menu-item-hover > .menu-submenu .menu-subnav .menu-item.menu-item-here .menu-icon.svg-icon svg g [fill] {
         fill: var(--aside-active-text);
+    }
+}
+
+/* Wordmark matches the Metronic brand lockup. The narrow bar shows the monogram. */
+#kt_brand .brand-logo,
+#kt_header_mobile .brand-logo {
+    align-items: center;
+    color: #ffffff;
+    font-family: Poppins, Helvetica, sans-serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    text-decoration: none;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+#kt_brand .brand-logo:hover,
+#kt_brand .brand-logo:focus,
+#kt_header_mobile .brand-logo:hover,
+#kt_header_mobile .brand-logo:focus {
+    color: #ffffff;
+    text-decoration: none;
+}
+
+#kt_brand .brand-mark,
+#kt_header_mobile .brand-mark {
+    display: none;
+}
+
+@media (min-width: 992px) {
+    .aside-minimize:not(.aside-minimize-hover) #kt_brand.brand {
+        justify-content: space-between;
+        padding: 0 10px;
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) #kt_brand .brand-wordmark {
+        display: none;
+    }
+
+    .aside-minimize:not(.aside-minimize-hover) #kt_brand .brand-mark {
+        display: inline;
+    }
+
+    .aside-minimize.aside-minimize-hover #kt_brand.brand {
+        justify-content: space-between;
+        padding: 0 25px;
     }
 }
 
@@ -151,19 +375,25 @@
     align-items: center;
     width: 100%;
     min-height: 44px;
-    color: #464e5f;
+    color: var(--aside-text);
     text-decoration: none;
 }
 
-.aside-logout-link:hover {
-    color: #3699ff;
+.aside-logout-link:hover,
+.aside-logout-link:focus {
+    color: var(--aside-active-text);
     text-decoration: none;
 }
 
 .aside-logout-icon {
     flex: 0 0 35px;
     font-size: 1.3rem;
-    color: #3699ff;
+    color: var(--aside-active-icon);
+}
+
+.aside-logout-link:hover .aside-logout-icon,
+.aside-logout-link:focus .aside-logout-icon {
+    color: var(--aside-active-icon);
 }
 
 .aside-logout-text {

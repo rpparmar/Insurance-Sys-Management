@@ -37,7 +37,10 @@
     <!--begin::Header Mobile-->
     <div id="kt_header_mobile" class="header-mobile align-items-center header-mobile-fixed noprint">
         <!--begin::Logo-->
-        
+        <a asp-controller="Dashboard" asp-action="Index" class="brand-logo" aria-label="Insuregenex">
+            <span class="brand-wordmark">INSUREGENEX</span>
+            <span class="brand-mark" aria-hidden="true">IG</span>
+        </a>
         <!--end::Logo-->
         <!--begin::Toolbar-->
         <div class="d-flex align-items-center">
@@ -63,7 +66,9 @@
                 <!--begin::Brand-->
                 <div class="brand flex-column-auto" id="kt_brand">
                     <!--begin::Logo-->
-                    <a asp-controller="Dashboard" asp-action="Index" class="brand-logo">
+                    <a asp-controller="Dashboard" asp-action="Index" class="brand-logo" aria-label="Insuregenex">
+                        <span class="brand-wordmark">INSUREGENEX</span>
+                        <span class="brand-mark" aria-hidden="true">IG</span>
                     </a>
                     <!--end::Logo-->
                     <!--begin::Toggle-->

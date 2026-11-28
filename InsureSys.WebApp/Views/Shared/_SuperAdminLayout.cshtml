@@ -31,6 +31,10 @@
 <body id="kt_body" class="header-fixed header-mobile-fixed footer-fixed subheader-enabled subheader-fixed aside-enabled aside-fixed aside-minimize-hoverable page-loading">
     <!--begin::Header Mobile-->
     <div id="kt_header_mobile" class="header-mobile align-items-center header-mobile-fixed noprint">
+        <a href="@Url.Action("AgencyList", "AgencyOnboarding")" class="brand-logo" aria-label="Insuregenex">
+            <span class="brand-wordmark">INSUREGENEX</span>
+            <span class="brand-mark" aria-hidden="true">IG</span>
+        </a>
         <div class="d-flex align-items-center">
             <button class="btn p-0 burger-icon burger-icon-left mr-2" id="kt_aside_mobile_toggle">
                 <span></span>
@@ -47,7 +51,9 @@
             <div class="aside aside-left aside-fixed d-flex flex-column flex-row-auto" id="kt_aside">
                 <!--begin::Brand-->
                 <div class="brand flex-column-auto" id="kt_brand">
-                    <a href="@Url.Action("AgencyList", "AgencyOnboarding")" class="brand-logo">
+                    <a href="@Url.Action("AgencyList", "AgencyOnboarding")" class="brand-logo" aria-label="Insuregenex">
+                        <span class="brand-wordmark">INSUREGENEX</span>
+                        <span class="brand-mark" aria-hidden="true">IG</span>
                     </a>
                     <button class="brand-toggle btn btn-sm px-0" id="kt_aside_toggle">
                         <span class="svg-icon svg-icon svg-icon-xl">
