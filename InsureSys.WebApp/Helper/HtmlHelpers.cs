@@ -908,7 +908,8 @@ namespace Insurancesys.web.Helper
             int rows = 2,
             int maxLength = 255,
             string placeholder = "Enter text",
-            bool isRequired = false)
+            bool isRequired = false,
+            bool isRegExpression = false)
 
         {
             // ---- LABEL ----
@@ -938,7 +939,7 @@ namespace Insurancesys.web.Helper
             inputColumn.InnerHtml.AppendHtml(textarea);
 
             // ---- Validation Message ----
-            if (isRequired)
+            if (isRequired || isRegExpression)
             {
                 // Create validation message
                 var validationMessage = htmlHelper.ValidationMessage(forExpression, null, new { @class = "text-danger" });

@@ -296,6 +296,140 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
+        /// <summary>Inserts the Fire risk row for a policy and returns its identity.</summary>
+        public async Task<int> AddFirePolicyRiskDetails(FirePolicyRiskDetailsEntity risk)
+        {
+            return await ExecuteWriteAsync(async context =>
+            {
+                risk.CreatedOn = DateTime.UtcNow;
+                risk.UpdatedOn = DateTime.UtcNow;
+                await context.EFFirePolicyRiskDetails.AddAsync(risk);
+                await context.SaveChangesAsync();
+
+                int generatedId = risk.FirePolicyRiskDetailsId;
+                context.Entry(risk).State = EntityState.Detached;
+                return generatedId;
+            });
+        }
+
+        /// <summary>Loads the Fire risk row for a policy, or null when none has been saved.</summary>
+        public async Task<FirePolicyRiskDetailsEntity?> GetFirePolicyRiskDetailsByPolicyAsync(int policyId)
+        {
+            return await ExecuteReadAsync(async context =>
+            {
+                return await context.EFFirePolicyRiskDetails.AsNoTracking()
+                    .Where(r => r.PolicyId == policyId)
+                    .FirstOrDefaultAsync();
+            });
+        }
+
+        /// <summary>Updates the Fire risk row found by PolicyId and keeps the original CreatedOn.</summary>
+        public async Task UpdateFirePolicyRiskDetailsAsync(FirePolicyRiskDetailsEntity risk)
+        {
+            await ExecuteAsync(async context =>
+            {
+                var existing = await context.EFFirePolicyRiskDetails
+                    .FirstOrDefaultAsync(r => r.PolicyId == risk.PolicyId);
+                if (existing == null)
+                    return;
+
+                existing.PremisesAddress = risk.PremisesAddress;
+                existing.PremisesCity = risk.PremisesCity;
+                existing.PremisesPinCode = risk.PremisesPinCode;
+                existing.OccupancyType = risk.OccupancyType;
+                existing.ConstructionClass = risk.ConstructionClass;
+                existing.BuildingAgeYears = risk.BuildingAgeYears;
+                existing.FloorNumber = risk.FloorNumber;
+                existing.HypothecationBank = risk.HypothecationBank;
+                existing.PreviousLossHistory = risk.PreviousLossHistory;
+                existing.PreviousLossDetails = risk.PreviousLossDetails;
+                existing.DeductibleAmount = risk.DeductibleAmount;
+                existing.BasisOfValuation = risk.BasisOfValuation;
+                existing.BuildingSumInsured = risk.BuildingSumInsured;
+                existing.PlantMachinerySumInsured = risk.PlantMachinerySumInsured;
+                existing.StockSumInsured = risk.StockSumInsured;
+                existing.FurnitureFixturesSumInsured = risk.FurnitureFixturesSumInsured;
+                existing.HasHazardousGoods = risk.HasHazardousGoods;
+                existing.HazardousGoodsDescription = risk.HazardousGoodsDescription;
+                existing.FireProtectionMeasures = risk.FireProtectionMeasures;
+                existing.HasValidFireNOC = risk.HasValidFireNOC;
+                existing.DistanceToFireStationKm = risk.DistanceToFireStationKm;
+                existing.IsFloaterPolicy = risk.IsFloaterPolicy;
+                existing.IncludeSTFI = risk.IncludeSTFI;
+                existing.IncludeEarthquake = risk.IncludeEarthquake;
+                existing.IncludeTerrorism = risk.IncludeTerrorism;
+                existing.UpdatedOn = DateTime.UtcNow;
+
+                await context.SaveChangesAsync();
+            });
+        }
+
+        /// <summary>Inserts the Burglary risk row for a policy and returns its identity.</summary>
+        public async Task<int> AddBurglaryPolicyRiskDetails(BurglaryPolicyRiskDetailsEntity risk)
+        {
+            return await ExecuteWriteAsync(async context =>
+            {
+                risk.CreatedOn = DateTime.UtcNow;
+                risk.UpdatedOn = DateTime.UtcNow;
+                await context.EFBurglaryPolicyRiskDetails.AddAsync(risk);
+                await context.SaveChangesAsync();
+
+                int generatedId = risk.BurglaryPolicyRiskDetailsId;
+                context.Entry(risk).State = EntityState.Detached;
+                return generatedId;
+            });
+        }
+
+        /// <summary>Loads the Burglary risk row for a policy, or null when none has been saved.</summary>
+        public async Task<BurglaryPolicyRiskDetailsEntity?> GetBurglaryPolicyRiskDetailsByPolicyAsync(int policyId)
+        {
+            return await ExecuteReadAsync(async context =>
+            {
+                return await context.EFBurglaryPolicyRiskDetails.AsNoTracking()
+                    .Where(r => r.PolicyId == policyId)
+                    .FirstOrDefaultAsync();
+            });
+        }
+
+        /// <summary>Updates the Burglary risk row found by PolicyId and keeps the original CreatedOn.</summary>
+        public async Task UpdateBurglaryPolicyRiskDetailsAsync(BurglaryPolicyRiskDetailsEntity risk)
+        {
+            await ExecuteAsync(async context =>
+            {
+                var existing = await context.EFBurglaryPolicyRiskDetails
+                    .FirstOrDefaultAsync(r => r.PolicyId == risk.PolicyId);
+                if (existing == null)
+                    return;
+
+                existing.PremisesAddress = risk.PremisesAddress;
+                existing.PremisesCity = risk.PremisesCity;
+                existing.PremisesPinCode = risk.PremisesPinCode;
+                existing.OccupancyType = risk.OccupancyType;
+                existing.ConstructionClass = risk.ConstructionClass;
+                existing.BuildingAgeYears = risk.BuildingAgeYears;
+                existing.FloorNumber = risk.FloorNumber;
+                existing.HypothecationBank = risk.HypothecationBank;
+                existing.PreviousLossHistory = risk.PreviousLossHistory;
+                existing.PreviousLossDetails = risk.PreviousLossDetails;
+                existing.DeductibleAmount = risk.DeductibleAmount;
+                existing.CoverageBasis = risk.CoverageBasis;
+                existing.FirstLossPercentage = risk.FirstLossPercentage;
+                existing.StockInTradeSumInsured = risk.StockInTradeSumInsured;
+                existing.CashInSafeSumInsured = risk.CashInSafeSumInsured;
+                existing.CashInTransitSumInsured = risk.CashInTransitSumInsured;
+                existing.PhysicalSecurityMeasures = risk.PhysicalSecurityMeasures;
+                existing.ElectronicSecuritySystems = risk.ElectronicSecuritySystems;
+                existing.Has24x7SecurityGuard = risk.Has24x7SecurityGuard;
+                existing.SafeMakeAndModel = risk.SafeMakeAndModel;
+                existing.MaxUnoccupancyDays = risk.MaxUnoccupancyDays;
+                existing.IncludeTheftExtension = risk.IncludeTheftExtension;
+                existing.IncludeRSMD = risk.IncludeRSMD;
+                existing.UpdatedOn = DateTime.UtcNow;
+
+                await context.SaveChangesAsync();
+            });
+        }
+
         public async Task UpdatePolicyPaymentDetailsAsync(PolicyPaymentDetailsEntity policyPayment)
         {
             await ExecuteAsync(async context =>

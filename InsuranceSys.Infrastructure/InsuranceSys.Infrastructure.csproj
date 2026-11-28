@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Remove="Database\AppDBContext.cs" />
     <Compile Remove="Database\ConnectionStringProvider.cs" />
+    <Compile Remove="Database\EfdbContextDesignTimeFactory.cs" />
     <Compile Remove="Database\EFdbContextFactory.cs" />
     <Compile Remove="Database\EfRepositoryBase.cs" />
     <Compile Remove="Database\Interface\IConnectionStringProvider.cs" />

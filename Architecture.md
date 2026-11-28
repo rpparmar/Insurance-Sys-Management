@@ -1,0 +1,468 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Build & Run Commands
+
+All commands run from the solution root or the WebApp directory.
+
+```bash
+# Build the entire solution
+dotnet build Insurancesys.web.sln
+
+# Run the web application (from InsureSys.WebApp/)
+dotnet run --project InsureSys.WebApp/Insurancesys.web.csproj
+
+# Build for release
+dotnet publish InsureSys.WebApp/Insurancesys.web.csproj -c Release -o ./publish
+
+# EF Core migrations for Master DB (run from InsuranceSys.Infrastructure/)
+dotnet ef migrations add <MigrationName> --context MasterDbContext --startup-project ../InsureSys.WebApp
+dotnet ef database update --context MasterDbContext --startup-project ../InsureSys.WebApp
+
+# EF Core migrations for Tenant DB schema (run from InsuranceSys.Infrastructure/)
+dotnet ef migrations add <MigrationName> --context EfdbContext --startup-project ../InsureSys.WebApp
+dotnet ef database update --context EfdbContext --startup-project ../InsureSys.WebApp
+```
+
+There are no automated tests in this project.
+
+## Solution Structure
+
+```
+Insurance-Sys-Management/
+├── InsuranceSys.Domain/           # Entities, Constants, Enums, PolicyForm catalog
+│   ├── Constants.cs               # Shared message strings (Success/Error/Alert/Script)
+│   ├── Entities/                  # EF entity classes (both Master DB and Tenant DB tables)
+│   ├── Enums/                     # InsuranceTypeCode, InsuranceTypeCodeExtensions, Roles
+│   └── PolicyForms/               # PolicyFormCatalog + PolicyFormTemplateDefinition
+├── InsuranceSys.Application/      # Interfaces, DTOs, PolicyForm resolver contract
+│   ├── Interface/                 # 16 service interfaces
+│   ├── DTO/                       # AgencyDetailsDto, OnboardAgencyDto, SubUserUpsertDto, etc.
+│   ├── PolicyForms/               # PolicyFormDescriptor, PolicyFormResolver
+│   └── LeadService.cs             # Only concrete application-layer service
+├── InsuranceSys.Infrastructure/   # Repositories, DB contexts, Utilities
+│   ├── Database/                  # EF contexts, ADO.NET, connection providers, tenant resolution
+│   │   └── Interface/             # IAdoNetDBContext, IEFdbContextProvider, ISqlConnectionProvider
+│   ├── Repositories/              # 12 repository implementations
+│   ├── Helper/                    # GetValues (ImmutableDictionary helper)
+│   ├── Utility/                   # PasswordHasher, Cryptography, MappingGenericObject
+│   ├── Migrations/                # EF migrations for tenant DB schema
+│   └── App_Data/
+│       ├── MasterDB/              # SQL scripts for master schema, seed, restore template
+│       ├── SPs/                   # Stored procedures for tenant DBs
+│       └── Sequance/              # SQL sequence definitions (LeadManagement_Seq)
+└── InsureSys.WebApp/              # ASP.NET Core 10 MVC + REST API app
+    ├── Api/                       # REST API controllers (JWT-authenticated, versioned)
+    │   ├── AuthController.cs      # Login, Logout, Me endpoints
+    │   ├── ProductController.cs   # v1 product endpoint (scaffold)
+    │   ├── ProductV2Controller.cs # v2 product endpoint (scaffold)
+    │   └── Models/                # Auth/ (LoginRequest, LoginResponse), ProductResponses
+    ├── Services/                  # JwtService (JWT token generation)
+    ├── Controllers/               # 14 MVC controllers (cookie-authenticated)
+    ├── Models/                    # ViewModels, Enums/, Common/, Login/
+    ├── PolicyForms/               # IPolicyFormHandler, IPolicyFormRegistry, Handlers/
+    ├── Helper/                    # DataTableHelper, DropdownMapper, HtmlHelpers,
+    │                              #   UserProfileClaims, VehiclePolicyDropdowns, CommonHelper
+    ├── Middleware/                 # ExceptionHandlingMiddleware
+    ├── Utility/                   # ViewModelDtoMapping (AutoMapper profile)
+    ├── Views/                     # Razor views (10 feature folders + Shared)
+    ├── App_Data/                  # InsureSysManagement_Default.bak (tenant restore template)
+    └── wwwroot/                   # Static files (JS, CSS, theme assets)
+```
+
+## Architecture
+
+This is a layered/clean-architecture .NET 10 MVC + REST API application for insurance policy management with **database-per-tenant multi-tenancy**. It serves two frontends: a server-rendered MVC UI (cookie auth) and a future Angular SPA (JWT auth).
+
+### Multi-Tenancy Architecture
+
+The system uses a **database-per-tenant** model with Agency-based terminology:
+
+- **Master Database** (`InsureSysManagement_Master`): Stores agency registry (`AgencyDetails` table) and all login users (`AgencyUsers` table). All authentication (MVC cookies and API JWT) happens against this database.
+- **Tenant Databases**: Each agency/agent gets a dedicated database restored from `InsureSysManagement_Default.bak`. All business data (customers, policies, leads, companies, insurance types, etc.) lives in the agency's own database.
+- **Connection Resolution**: On login, the user's `AgencyId` claim is set. All subsequent requests use `ITenantConnectionResolver` + `ITenantConnectionCache` to resolve the correct tenant database connection string from the Master DB (cached in memory).
+- **SuperAdmin**: Role value `1` with `AgencyId = NULL`. Manages agencies via the onboarding UI. SuperAdmin never accesses tenant databases.
+- **AgencyAdmin**: Role value `2` — primary admin for an agency. Can manage sub-users, customers, policies, leads, masters, and settings.
+- **Agent**: Role value `3` — sub-user under an AgencyAdmin. Created via SubUsers management.
+
+```
+Browser → LoginController/AuthController → MasterDbContext (authenticate) → Set AgencyId Claim
+       → Any Controller → EFdbContextProvider/SqlConnectionProvider → TenantConnectionResolver
+                          → Cache hit? Return cached conn string
+                          → Cache miss? Query Master DB → Build conn string from MasterConnection
+                            + AgencyDetails (DatabaseServer, DatabaseName, credentials) → Cache → Return
+```
+
+### Dual Authentication: Cookie + JWT Bearer
+
+The application supports **two authentication schemes** side-by-side:
+
+1. **Cookie Authentication** (default scheme for MVC):
+   - Used by all `Controllers/` actions that declare `[Authorize]` without specifying a scheme.
+   - Cookie name: `CookieAuth`, 30-minute sliding expiration.
+   - Login path: `/` (LoginController), Access denied: `/Account/AccessDenied`.
+   - Roles checked via `Roles = "SuperAdmin,AgencyAdmin,Agent"` attribute strings.
+
+2. **JWT Bearer Authentication** (for API controllers):
+   - Used by `Api/` controllers that explicitly declare `[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]`.
+   - `JwtService` (Singleton) generates signed JWTs using HMAC-SHA256 from `JwtSettings:SecretKey`.
+   - Claims: `sub`, `jti`, `NameIdentifier`, `Name`, `Role`, `DisplayName`, `Email`, `FirstName`, `LastName`, optional `AgencyId`.
+   - Configured in `appsettings.json` → `JwtSettings` section (`SecretKey`, `Issuer`, `Audience`, `ExpiryMinutes`).
+
+Both schemes are registered in `Program.cs`; cookie is the `DefaultScheme` / `DefaultChallengeScheme`, so MVC actions use cookies by default while API controllers opt in to JWT explicitly.
+
+### REST API Layer
+
+API controllers live under `InsureSys.WebApp/Api/` and follow URL-segment versioning:
+
+- **Route pattern**: `api/v{version:apiVersion}/ControllerName`
+- **Versioning**: `Asp.Versioning` with `UrlSegmentApiVersionReader`, default `1.0`, reports versions in response headers.
+- **Content negotiation**: XML serializer formatters enabled (`AddXmlSerializerFormatters()`).
+- **CORS**: `AngularPolicy` allows origins from `Cors:AllowedOrigins` config array (default: `http://localhost:4200`, `https://localhost:4200`). Policy applied globally via `app.UseCors("AngularPolicy")`.
+
+Current API endpoints:
+
+| Endpoint | Version | Auth | Description |
+|---|---|---|---|
+| `POST api/v1/Auth/login` | 1.0 | Anonymous | Validates credentials, returns JWT + user profile |
+| `POST api/v1/Auth/logout` | 1.0 | JWT | Stateless logout (client discards token) |
+| `GET api/v1/Auth/me` | 1.0 | JWT | Returns authenticated user profile from claims |
+| `GET api/v1/Product` | 1.0 | — | Scaffold product endpoint (v1) |
+| `GET api/v2/Product` | 2.0 | — | Scaffold product endpoint (v2) |
+
+**When adding new API controllers**: place them in `Api/`, apply `[ApiVersion]` + versioned `[Route]`, and use `[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]` for protected endpoints. API request/response models go in `Api/Models/`.
+
+### Layer Responsibilities
+
+**Domain** (`InsuranceSys.Domain`)
+- Entity classes mapped to DB tables:
+  - **Master DB entities**: `AgencyDetailsEntity` (agencies), `AgencyUsersEntity` (all login users — SuperAdmin, AgencyAdmin, Agent)
+  - **Tenant DB entities**: `CustomerEntity`, `PolicyDetailsEntity`, `PolicyPaymentDetailsEntity`, `PolicyVehicleDetailsEntity`, `FirePolicyRiskDetailsEntity`, `BurglaryPolicyRiskDetailsEntity`, `LeadEntity`, `LeadStatusEntity`, `CompanyEntity`, `InsuranceTypeEntity`, `Mapping_Company_InsuranceType`, `CountryEntity`, `StateEntity`, `UsersEntity` (legacy tenant-side user table)
+- `Constants.cs` — shared message strings organized in nested static classes: `SuccessMessages`, `ErrorMessages`, `AlertMessages`, `ScriptMessages`, `Common`
+- `Enums/` — `Roles` (SuperAdmin=1, AgencyAdmin=2, Agent=3), `InsuranceTypeCode` (legacy aliases), `InsuranceTypeCodeExtensions`
+- `PolicyForms/` — `PolicyFormCatalog.cs` (template registry) + `PolicyFormTemplateDefinition` (metadata per template)
+
+**Application** (`InsuranceSys.Application`)
+- Service interfaces in `Interface/` (16 interfaces):
+  - Master DB: `IMasterLoginService`, `IAgencyOnboardingService`, `ISubUsersService`, `ITenantConnectionResolver`, `ITenantConnectionCache`
+  - Tenant DB: `ICustomerService`, `ILeadService`, `ILeadRepository`, `ILeadStatusService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `IDropDownBinderService`, `ILoginService`, `IPolicyFormResolver`
+- DTOs in `DTO/`: `AgencyDetailsDto`, `OnboardAgencyDto`, `SubUserUpsertDto`, `DropdownItemDto`, `TenantConnectionInfo`
+- `PolicyForms/` — `PolicyFormDescriptor`, `PolicyFormResolver` (maps InsuranceTypeCode to slug/icon/partial/prefix)
+- `LeadService.cs` — only concrete application-layer service; wraps `ILeadRepository`. All other services are implemented directly by Infrastructure repositories.
+
+**Infrastructure** (`InsuranceSys.Infrastructure`)
+- `Repositories/` — 12 repository implementations:
+  - Master DB repos: `MasterLoginRepository`, `AgencyOnboardingRepository`, `SubUsersRepository`
+  - Tenant DB repos: `CustomerRepository`, `LeadRepository`, `LeadStatusRepository`, `InsuranceTypeRepository`, `CompanyRepository`, `CountryRepository`, `StateRepository`, `DropDownBinderRepository`, `LoginRepository`
+- `Database/` — dual DB access:
+  - EF Core: `EfdbContext` (tenant), `MasterDbContext` (master), `EFdbContextProvider`
+  - ADO.NET: `AdoNetDBContext`, `SqlConnectionProvider`
+  - Base class: `SharedEFdbContextRepositoryBase`
+  - Tenant resolution: `TenantConnectionResolver`, `TenantConnectionCache`
+  - Interfaces: `IAdoNetDBContext`, `IEFdbContextProvider`, `ISqlConnectionProvider`
+- `Helper/GetValuesByKey.cs` — `GetValues.GetValueOrDefault<T>()` for safe `ImmutableDictionary` access
+- `Utility/` — `PasswordHasher.cs` (PBKDF2-SHA256), `Cryptography.cs` (AES-256-CBC), `MappingGenericObject.cs` (SqlDataReader → List/Object reflection mapper)
+
+**WebApp** (`InsureSys.WebApp`)
+- **MVC Controllers** in `Controllers/` (14 controllers):
+  - Auth/Account: `LoginController`, `AccountController` (ChangePassword, AccessDenied)
+  - SuperAdmin: `AgencyOnboardingController`
+  - Agency-level: `CustomerController`, `LeadController`, `SubUsersController`, `SettingController`
+  - Masters: `CompanyController`, `CountryController`, `StateController`, `InsuranceTypeController`, `LeadStatusController`
+  - Other: `HomeController`, `DemoController`
+- **API Controllers** in `Api/` (3 controllers): `AuthController`, `ProductController`, `ProductV2Controller`
+- **Services**: `JwtService` (JWT token generation from `AgencyUsersEntity`)
+- **ViewModels** in `Models/` — named `*ViewModel.cs`:
+  - Core: `CustomerViewModel`, `CustomerViewModelV1`, `PolicyDetailsViewModel`, `LeadViewModel`
+  - Policy types: `MotorPolicyViewModel`, `HealthPolicyViewModel`, `LifePolicyViewModel`, `PersonalAccidentPolicyViewModel`, `FirePolicyViewModel`, `BurglaryPolicyViewModel`, `StandardPolicyViewModel`
+  - Policy support: `PolicyBasicDetailsViewModel`, `PolicyPaymentDetailsViewModel`, `PolicyVehicleDetailsViewModel`, `FirePolicyRiskDetailsViewModel`, `BurglaryPolicyRiskDetailsViewModel`, `InsuranceTypePolicyGridItemViewModel`, `ICommonPolicyForm`
+  - Agency/User: `AgencyOnboardingViewModel`, `SubUserViewModel`, `ChangePasswordViewModel`
+  - Masters: `CompanyViewModel`, `CountryViewModel`, `StateViewModel`, `InsuranceTypeViewModel`, `LeadStatusViewModel`
+  - Settings: `SettingsViewModel`, `EmailSettingsViewModel` (Phase 1 — display only)
+  - Common: `Models/Common/` (`DataTableRequest`, `DataTableResponse`, `SubmitButtonViewModel`)
+  - Login: `Models/Login/` (`SignInViewModel`, `UsersViewModel`)
+  - Enums: `Models/Enums/PolicyVehicleDropdownCodes.cs`
+  - Validation: `PolicyVehicleCodeValidationAttributes.cs`
+  - Other: `ErrorViewModel`
+- **PolicyForms**: `IPolicyFormHandler`, `IPolicyFormRegistry`, `PolicyFormLoadContext`, `PolicyFormPersistence`, `PolicyFormRegistry`, and `Handlers/` (Motor, Health, Life, PersonalAccident, Fire, Burglary, Standard + `PolicyFormHandlerBase`)
+- **Helper**: `DataTableHelper`, `DropdownMapper`, `HtmlHelpers`, `UserProfileClaims`, `VehiclePolicyDropdowns`, `CommonHelper`
+- **Middleware**: `ExceptionHandlingMiddleware`
+- **Utility**: `ViewModelDtoMapping` (AutoMapper profile)
+- **Views** (10 feature folders + Shared):
+  - `Account/` — AccessDenied, ChangePassword
+  - `AgencyOnboarding/` — AgencyList, AddEditAgency
+  - `Customer/` — ListOfCustomers, AddEditCustomer, CustomerPolicies, ListOfLeads, AddEditLeads, + policy partials
+  - `SubUsers/` — SubUsersList, AddEditSubUser
+  - `Masters/` — Company/, Country/, InsuranceType/, LeadStatus/, State/ (each has list + add/edit views)
+  - `Setting/` — Index (email settings, Phase 1)
+  - `Home/`, `Login/`, `Demo/`
+  - `Shared/` — `_Layout.cshtml` (tenant), `_SuperAdminLayout.cshtml`, `_LoginLayout.cshtml`, `_CustomPaging.cshtml`, partials
+- **Frontend JS** in `wwwroot/js/`:
+  - Shared: `_genericDTBinder.js`, `_deleteRow.js`, `_ajaxdropdownbinder.js`, `_layout.js`, `_datatablefunctions.js`, `bs4-data-api-compat.js`
+  - Per-page in `wwwroot/js/pages/`: `account/`, `agencymaster/`, `companymaster/`, `countrymaster/`, `customer/`, `insurancetypemaster/`, `lead/`, `leadstatusmaster/`, `setting/`, `statemaster/`, `subusersmaster/`
+  - Bundle config: `bundleconfig.json` (minification for select JS files)
+
+### Dual Database Access Pattern
+
+Repositories use **both** EF Core and ADO.NET depending on the operation type:
+
+- **EF Core** (via `SharedEFdbContextRepositoryBase`): Used for writes (INSERT/UPDATE/DELETE) and simple entity reads. Methods: `ExecuteReadAsync<T>()`, `ExecuteWriteAsync<T>()`.
+- **ADO.NET** (via `IAdoNetDBContext`): Used for stored procedure calls, especially paginated grid queries returning `DataSet`. Methods: `GetDataSetAsync()`, `GetListAsync<T>()`, `ExecuteNonQueryAsync()`, etc.
+- **MappingGenericObject**: Reflection-based mapper for `SqlDataReader` → `List<T>` / `T` used by ADO.NET read operations.
+
+Both connection providers (`IEFdbContextProvider`, `ISqlConnectionProvider`) are registered as **Scoped** — one shared connection per HTTP request. They automatically resolve the correct tenant database by reading the `AgencyId` claim from the authenticated user's `HttpContext.User`.
+
+Stored procedures always receive parameters as `ImmutableDictionary<string, object>`. Use `GetValues.GetValueOrDefault<T>()` for safe parameter extraction.
+
+### Authentication Flow
+
+#### MVC (Cookie) Login
+1. `LoginController.Login(POST)` calls `IMasterLoginService.AuthenticateAsync()`
+2. `MasterLoginRepository` queries `AgencyUsers` by username, verifies password hash via `PasswordHasher`
+3. On success, builds claims: `ClaimTypes.Name`, `ClaimTypes.Role`, `ClaimTypes.NameIdentifier`, `ClaimTypes.Email`, custom `AgencyId`, `DisplayName`, `FirstName`, `LastName`
+4. Cookie authentication signs the user in
+5. Role-based routing: `SuperAdmin` → `AgencyOnboarding/AgencyList`, others → `Home/Index`
+6. `SuperAdmin` uses `_SuperAdminLayout.cshtml`, tenant users use `_Layout.cshtml`
+
+#### API (JWT) Login
+1. `AuthController.Login(POST)` calls `IMasterLoginService.AuthenticateAsync()`
+2. Validates `IsActive` on both user and agency
+3. Calls `IMasterLoginService.UpdateLastLoginAsync()` to track last login timestamp
+4. `JwtService.GenerateToken()` creates a signed JWT with the same claim set
+5. Returns `LoginResponse` (token, username, displayName, role, agencyId, expiresInSeconds)
+6. `AuthController.Me()` endpoint returns the authenticated profile from JWT claims (used by Angular on refresh)
+
+### User & Claims Helpers
+
+`UserProfileClaims` (`Helper/UserProfileClaims.cs`) provides extension methods on `ClaimsPrincipal`:
+- `GetEmail()`, `GetFirstName()`, `GetLastName()`, `GetDisplayName()`, `GetRoleName()`, `GetAvatarLetter()`
+- `GetDisplayName()` cascading: DisplayName claim → FirstName+LastName → Identity.Name
+- Used by layouts and controllers for profile display (header, avatar, sidebar)
+
+### Role Hierarchy
+
+```csharp
+public enum Roles { SuperAdmin = 1, AgencyAdmin = 2, Agent = 3 }
+```
+
+| Role | AgencyId | Scope | Layout |
+|---|---|---|---|
+| SuperAdmin | `NULL` | Manage agencies, never accesses tenant DBs | `_SuperAdminLayout.cshtml` |
+| AgencyAdmin | Set | Full access to own agency's tenant DB | `_Layout.cshtml` |
+| Agent | Set, `IsSubUser=true` | Sub-user under AgencyAdmin, same tenant DB | `_Layout.cshtml` |
+
+### Agency Onboarding (formerly Tenant Onboarding)
+
+SuperAdmin uses `AgencyOnboardingController` to register new agencies:
+
+1. Fills the onboarding form (agency name, code, admin credentials, first/middle/last name)
+2. `AgencyOnboardingRepository.OnboardAgencyAsync()`:
+   - Restores a new database from `InsureSysManagement_Default.bak`
+   - Records the agency in `AgencyDetails` table (DatabaseServer, DatabaseName, encrypted credentials)
+   - Inserts the initial `AgencyUsers` record (role=AgencyAdmin)
+3. Remote validation checks for duplicate agency codes (`IsAgencyCodeAvailable`), agency names (`IsAgencyNameAvailable`), admin usernames (`IsAdminUsernameAvailable`), and database names (`IsDatabaseNameAvailable`)
+4. Edit mode: `GetAgencyByIdAsync()` → `UpdateAgencyDetailsAsync()` (detail fields) + optional `UpdateAgencyAdminUsernameAsync()` (admin username change)
+5. `DeactivateAgencyAsync()` for soft-deactivation (invalidates tenant connection cache)
+
+### Sub-User Management
+
+AgencyAdmin manages sub-users via `SubUsersController`:
+- Grid: `SubUsers_GetAll_By_AgencyId` stored procedure
+- CRUD: `ISubUsersService.CreateSubUserAsync()`, `UpdateSubUserAsync()`, `SoftDeleteSubUserAsync()`, `SetSubUserActiveAsync()`
+- Sub-users have `IsSubUser = true` on `AgencyUsersEntity` and `Role = Agent (3)` minimum
+- Remote validation: `IsUserNameAvailable` (excludes current user on edit)
+- DTO: `SubUserUpsertDto` → `SubUsersRepository`
+
+### Change Password
+
+All roles can change their password via `AccountController.ChangePassword`:
+- Uses `IMasterLoginService.ChangePasswordAsync(userId, currentPassword, newPassword)`
+- `ChangePasswordViewModel` validates: required fields, min-length 8, complexity regex, no-same-as-old (`IValidatableObject`)
+- Updates hash and salt in `AgencyUsers` table
+
+### Settings Page (Phase 1)
+
+`SettingController.Index` renders an email configuration form (`SettingsViewModel` + `EmailSettingsViewModel`). Phase 1 is display-only — save and test-email POST actions are deferred to a later phase.
+
+### Caching
+
+- **Tenant connection strings** are cached using `IMemoryCache` via `TenantConnectionCache` (registered as Singleton)
+- Cache key pattern: `tenant_conn_{agencyId}`
+- Sliding expiration: 15 minutes, absolute expiration: 60 minutes (configurable in `appsettings.json` → `TenantCache`)
+- Cache is invalidated when an agency is deactivated or credentials change
+- Designed behind `ITenantConnectionCache` interface for future swap to Redis when scaling to multiple instances
+
+### Encryption & Security
+
+- **Tenant DB passwords**: AES-256-CBC encryption via `Cryptography.cs` with PBKDF2 key derivation. Master key loaded from `appsettings.json` (`Encryption:MasterKey`) on startup via `Cryptography.Initialize()`.
+- **User passwords**: PBKDF2-SHA256 with 100K iterations and 16-byte random salt via `PasswordHasher.cs`. Hash and salt stored separately in `AgencyUsers`.
+- **Customer IDs**: AES-encrypted URL-safe tokens via `Cryptography.EncryptUtf16UrlSafe()` / `DecryptUtf16()`. Stored as `EncryptedCustomerId` on the customer row and used in query strings (`/Customer/Policies?cid=`), edit URLs (`/Customer/Edit/{id}`), and `HttpDelete Customer/Delete`. Never put raw numeric `CustomerID` in public links.
+
+### Grid (DataTable) Pattern
+
+List pages use jQuery DataTables backed by server-side stored procedures. The stored proc must return a 2-table `DataSet`:
+- `Tables[0]` — single row with `TotalRecords` column
+- `Tables[1]` — the actual data rows
+
+`DataTableHelper.BuildGridResponseAsync()` in `Helper/` handles parsing DataTables request params and building the response.
+
+Available stored procedures:
+- `Customer_GetAll` — customer list grid
+- `Lead_GetAll` — lead list grid
+- `CompanyMaster_GetAll` — company master grid
+- `CountryMaster_GetAll` — country master grid
+- `StateMaster_GetAll` — state master grid
+- `AgencyDetails_GetAll` — agency list grid (Master DB)
+- `SubUsers_GetAll_By_AgencyId` — sub-users grid (Master DB, filtered by AgencyId)
+
+Customer list (`wwwroot/js/pages/customer/_customer.js`) uses `EncryptedCustomerId` for Edit, Delete, and the Policies count link.
+
+### Insurance Types (master + form-template registry)
+
+`InsuranceTypeId` is never a form key. `InsuranceTypeMaster.InsuranceTypeCode` stores a **template key** resolved by `PolicyFormCatalog` (`PolicyFormTemplateDefinition`).
+
+Templates: `MotorVehicle`, `Health`, `Life`, `PersonalAccident`, `Fire`, `Burglary`, `Standard` (Travel / Home / Marine / Commercial / Liability / TermLife are aliases of Standard).
+
+`IPolicyFormResolver` maps a master row to slug, icon, partial, and prefix. Empty keys fall back to legacy identities 1–4 until `007_InsuranceTypeMaster_FormTemplate.sql` is applied.
+
+**Web handlers** (`IPolicyFormHandler` / `IPolicyFormRegistry` in `InsureSys.WebApp/PolicyForms/`):
+- Each template has a handler (Motor, Health, Life, PersonalAccident, Fire, Burglary, Standard) extending `PolicyFormHandlerBase`, registered in `Program.cs`.
+- `CustomerController` load / save / validate / `GetPolicyPartial` dispatch through the registry — no template switch.
+- `CustomerPolicies.cshtml` renders existing rows via `PolicyFormRegistry.Get(key).RenderExisting(...)`.
+- `PolicyFormPersistence` handles the save/delete orchestration for policy entities.
+
+To add a **new form layout**: add a `PolicyFormTemplateDefinition` to `PolicyFormCatalog.All`, implement `IPolicyFormHandler` extending `PolicyFormHandlerBase`, and `AddScoped<IPolicyFormHandler, …>` in `RegisterDependency()`. To add a **new product name** only: use Manage Insurance Type (usually Standard).
+
+Master add/edit requires a form template and icon. At most one **active** row may use a specialized template (`IsSpecialized`).
+
+Customer policies load types via `BuildInsuranceTypesForGridAsync()` → `InsuranceTypesForGrid`. Inactive types still appear (greyed). New policies of inactive types are rejected; existing policies (`PolicyId > 0`) can still be saved.
+
+### Customer Policies UI
+
+`CustomerPolicies.cshtml` + `wwwroot/js/pages/customer/customer-policies.js` implement a dynamic multi-policy form.
+
+**Grid / JS**
+- `#policy-type-grid-config` JSON drives `PolicyManager.gridConfig` (slug, form collection prefix, standard bucket flag, active flag).
+- Add policy: GET `Customer/GetPolicyPartial?insuranceTypeId=&index=&policyNumber=` (legacy `GetMotorPolicyPartial` etc. resolve the active master row for that **template**, not a hardcoded id).
+- Dedicated partials: `_MotorPolicyPartial` (includes `_VehicleDetails`), `_HealthPolicyPartial`, `_LifePolicyPartial`, `_PersonalAccidentPolicyPartial`, `_FirePolicyPartial` (includes `_FireRiskDetails`), `_BurglaryPolicyPartial` (includes `_BurglaryRiskDetails`). Other types: `_StandardPolicyPartial` bound to `StandardPolicies[i]`.
+- Shared fields: `_CommonPolicyDetails` (prefix `{PolicyType}Policies[{index}].BasicDetails`), `_PolicyPaymentDetails`.
+- After AJAX insert, `initializePolicyComponents` re-inits bootstrap-select, datetimepicker, **bootstrap-maxlength** on `.maximum-length-setup`, decimal inputs, then `$.validator.unobtrusive.parse()`.
+- **Remove existing policy**: immediate POST `Customer/DeletePolicy` (anti-forgery) then DOM remove. Do not rely on a deferred `RemovedPolicyIds` hidden list.
+
+**Insurer (Company) dropdown**
+- Not a static list. Same data as Leads: `IDropDownBinderService.GetCompanyMappedWithInsuranceType(insuranceTypeId)` + `DropdownMapper.ToSelectListItems(source, selectedCompanyId)`.
+- `PolicyBasicDetailsViewModel.CompanySelectList` is `[BindNever]` (view-only). Populated in `BuildPolicyDetailsViewModelAsync`, `GetPolicyPartial`, and `RepopulatePolicyDropdownsAsync` (required on invalid `SavePolicies` so dropdowns survive round-trip).
+- `_CommonPolicyDetails.cshtml` uses `TwoColsHorizontalDropdown` with `Model.CompanySelectList`. Hidden fields: `InsuranceTypeID`, `PolicyId`, `CustomerID`.
+- Leads cascading: `LeadController.GetCompaniesByPolicyType` + `#drpPolicyTypeID` change in `_lead.js`.
+
+**Vehicle Fuel / Plan Type**
+- Enums: `InsureSys.WebApp/Models/Enums/PolicyVehicleDropdownCodes.cs` (`PolicyVehicleFuelCode`: PT, DS, PT_CNG; `PolicyVehiclePlanTypeCode`: FULL, TP, OF, COMP). Stored as the enum **name** string.
+- `VehiclePolicyDropdowns` builds `SelectListItem` lists from those enums (`Display` for labels).
+- `_VehicleDetails.cshtml` binds Fuel and Plan Type from those lists. **Vehicle IDV** remains a decimal text field (`VehicleIDV`).
+- Validation: `[VehicleFuelCode]` / `[VehiclePlanTypeCode]` on `PolicyVehicleDetailsViewModel`.
+
+**Fire and Burglary risk**
+- Product fields are not columns on `PolicyDetails`. Each product has its own child table, one row per `PolicyId`, the same way Motor stores `VehicleDetails`.
+- `FirePolicyRiskDetails` is edited by `_FireRiskDetails.cshtml` at `FirePolicies[i].RiskDetails`. `BurglaryPolicyRiskDetails` is edited by `_BurglaryRiskDetails.cshtml` at `BurglaryPolicies[i].RiskDetails`.
+- Premises columns that the workbook marks as shared are stored on both child rows. A Fire save writes only `FirePolicyRiskDetails`. A Burglary save writes only `BurglaryPolicyRiskDetails`.
+- A policy saved before these tables existed opens with an empty risk section until it is saved.
+- Existing tenants: `InsuranceSys.Infrastructure/App_Data/SPs/008_FireAndBurglaryRiskDetails.sql`. New tenant baseline: `App_Data/Schema/001_TenentDB_Schema.sql`.
+
+**Customer CRUD**
+- `CustomerController` is authorized for `SuperAdmin,AgencyAdmin`.
+- Soft-delete: `HttpDelete Delete(string id)` decrypts the token then `ICustomerService.DeleteAsync`.
+- After save "with policies", redirect uses stored `EncryptedCustomerId` (or encrypts on the fly).
+
+### Html helpers and maxlength
+
+`HtmlHelpers` add class `maximum-length-setup` (and `maxlength` when `maxlength > 0`) on text inputs. Global init is `wwwroot/assets/js/pages/crud/forms/widgets/bootstrap-maxlength.js` (runs once on document ready). **AJAX-added policy rows must call `initializeBootstrapMaxlength($policy)`** with the same warning/limit CSS classes; the plugin in `plugins.bundle` has no `maxlength('destroy')`.
+
+### Dependency Registration
+
+All service registrations are in `Program.cs → RegisterDependency()`. When adding a new feature:
+1. Define the interface in `InsuranceSys.Application/Interface/`
+2. Implement it in `InsuranceSys.Infrastructure/Repositories/`
+3. Register in `RegisterDependency()` as `AddScoped<IXxxService, XxxRepository>()`
+4. Add AutoMapper mappings to `Utility/ViewModelDtoMapping.cs` if new ViewModel-Entity pairs are needed
+
+Key registrations:
+- `JwtService` — **Singleton** (stateless, uses IConfiguration)
+- `ITenantConnectionCache` — **Singleton** (thread-safe IMemoryCache wrapper)
+- `ITenantConnectionResolver` — **Scoped** (uses MasterDbContext which is scoped)
+- `IEFdbContextProvider`, `ISqlConnectionProvider`, `IAdoNetDBContext` — **Scoped** (one per request, tenant-aware)
+- `MasterDbContext` — **Scoped** via `AddDbContext` (Master DB operations, EF retry on failure enabled)
+- `IMasterLoginService`, `IAgencyOnboardingService`, `ISubUsersService` — **Scoped** (Master DB services)
+- `ICustomerService`, `ILeadService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `ILeadStatusService` — **Scoped** (tenant-scoped services)
+- `IPolicyFormResolver`, `PolicyFormPersistence` — **Scoped**
+- `IPolicyFormHandler` — **Scoped** (7 handlers: Motor, Health, Life, PersonalAccident, Fire, Burglary, Standard)
+- `IPolicyFormRegistry` — **Scoped**
+- `IDropDownBinderService` → `DropDownBinderRepository` — **Scoped** (companies by insurance type, states by country, etc.)
+- `ILoginService` → `LoginRepository` — **Scoped** (legacy tenant-side login)
+
+### Master DB Seeding
+
+On application startup, `Program.cs` calls `masterDb.Database.EnsureCreatedAsync()` and `masterDb.SeedSuperAdminAsync()`:
+- If no `superadmin` user exists → creates one with default password (`SuperAdmin@2026#`), hashed via `PasswordHasher`
+- If `superadmin` exists with `PasswordHash = "PENDING_APP_SEED"` → re-hashes the default password (supports SQL script pre-seeding)
+
+### Logging
+
+Serilog is configured to write to a SQL Server table (`AppLogs`, auto-created in Master DB):
+- Minimum level: `Information`
+- Microsoft and System namespaces overridden to `Fatal` (effectively suppressed)
+- `ILogger<T>` is injected in controllers and middleware; repositories rely on the global exception handler to log unhandled exceptions.
+
+### Middleware Pipeline (Order)
+
+```
+UseSession()
+UseHttpsRedirection()
+UseStaticFiles()
+UseRouting()
+UseCors("AngularPolicy")
+UseMiddleware<ExceptionHandlingMiddleware>()
+UseAuthentication()
+UseAuthorization()
+MapControllers()                    ← attribute-routed API controllers
+MapControllerRoute(default)        ← MVC: {controller=Login}/{action=Login}/{id?}
+```
+
+### Frontend Libraries
+
+- Bootstrap + custom Keenthemes theme assets under `wwwroot/assets/`
+- Bootstrap-Select (`selectpicker`) — must be re-initialized on dynamically added DOM: call `$select.selectpicker('destroy')` then `selectpicker()` again
+- Datetimepicker: class `kt_datetimepicker_6`, format `yyyy/mm/dd`
+- bootstrap-maxlength: class `maximum-length-setup`; re-apply on AJAX policy partials (see Customer Policies UI)
+- Toastr for notifications
+- SweetAlert2 (`Swal`) for delete/remove confirmations
+- jQuery Unobtrusive Validation for server-side model attribute mirroring
+- `bs4-data-api-compat.js` — Bootstrap 4 data-API compatibility shim
+
+### Configuration
+
+**Connection string**: `appsettings.json` → `ConnectionStrings:MasterConnection` points to the Master DB (`InsureSysManagement_Master`). Tenant DB connection strings are stored encrypted in the `AgencyDetails` table and resolved at runtime.
+
+**Development master override**: `ConnectionStrings:LocalMasterConnection` (optional). When `ASPNETCORE_ENVIRONMENT` is `Development` and `LocalMasterConnection` is non-empty, `InsureSys.WebApp/Program.cs` adds an in-memory configuration layer that sets `ConnectionStrings:MasterConnection` to that value so Serilog (`AppLogs` sink), `MasterDbContext`, and all Infrastructure `GetConnectionString("MasterConnection")` calls use the local server without code changes. If `LocalMasterConnection` is empty or missing, `MasterConnection` from appsettings / user-secrets / environment is used unchanged. Set via `appsettings.Development.json`, user secret `ConnectionStrings:LocalMasterConnection`, or env `ConnectionStrings__LocalMasterConnection`. Non-Development hosts never apply this merge (e.g. Docker continues to use `ConnectionStrings__MasterConnection` only).
+
+**Encryption key**: `appsettings.json` → `Encryption:MasterKey`. Override via User Secrets (secrets ID: `e1d078a8-fcfc-4efc-8e61-949e04a0f5f7`) or environment variables in production.
+
+**Tenant provisioning**: `appsettings.json` → `TenantProvisioning` section configures backup file path, SQL Server backup path (for non-dev), and fallback-to-migrations flag. In Development, restores from `InsureSys.WebApp/App_Data/{BackupFileName}`.
+
+**Cache**: `appsettings.json` → `TenantCache` section configures sliding and absolute expiration for tenant connection string cache.
+
+**JWT**: `appsettings.json` → `JwtSettings` section (`SecretKey`, `Issuer`, `Audience`, `ExpiryMinutes`). Override `SecretKey` via User Secrets or environment variables in production.
+
+**CORS**: `appsettings.json` → `Cors:AllowedOrigins` string array. Default allows Angular dev server on `localhost:4200`.
+
+**Master user seed**: `appsettings.json` → `MasterUesrsCredentials` section (username, password) — reference credentials for documentation; actual seeding is done in `MasterDbContext.SeedSuperAdminAsync()`.
+
+### SQL Script Organization
+
+- **Master DB scripts** (`Infrastructure/App_Data/MasterDB/`): Schema creation, SuperAdmin seeding, tenant restore templates, agency grid SP, sub-user migration scripts (columns, indexes)
+- **Tenant DB stored procedures** (`Infrastructure/App_Data/SPs/`): Grid queries for Customer, Lead, Company, Country, State, InsuranceType, SubUsers + form template migration script
+- **Sequences** (`Infrastructure/App_Data/Sequance/`): `LeadManagement_Seq`
+
+### Docker
+
+A `Dockerfile` exists at `InsureSys.WebApp/Dockerfile` (currently targets .NET 8 preview images — **needs updating to .NET 10** when deploying). Multi-stage build: restore → build → publish → runtime.

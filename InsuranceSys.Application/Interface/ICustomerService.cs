@@ -35,5 +35,23 @@ namespace InsuranceSys.Application.Interface
         Task UpdatePolicyPaymentDetailsAsync(PolicyPaymentDetailsEntity policyPayment);
         Task<PolicyVehicleDetailsEntity?> GetVehicleDetailsByPollicyAsync(int policyId);
         Task<PolicyPaymentDetailsEntity?> GetPolicyPaymentsByPollicyAsync(int policyId);
+
+        /// <summary>Inserts the Fire risk row for a policy and returns its identity.</summary>
+        Task<int> AddFirePolicyRiskDetails(FirePolicyRiskDetailsEntity risk);
+
+        /// <summary>Updates the Fire risk row for a policy. The row is found by PolicyId.</summary>
+        Task UpdateFirePolicyRiskDetailsAsync(FirePolicyRiskDetailsEntity risk);
+
+        /// <summary>Loads the Fire risk row for a policy, or null when none has been saved.</summary>
+        Task<FirePolicyRiskDetailsEntity?> GetFirePolicyRiskDetailsByPolicyAsync(int policyId);
+
+        /// <summary>Inserts the Burglary risk row for a policy and returns its identity.</summary>
+        Task<int> AddBurglaryPolicyRiskDetails(BurglaryPolicyRiskDetailsEntity risk);
+
+        /// <summary>Updates the Burglary risk row for a policy. The row is found by PolicyId.</summary>
+        Task UpdateBurglaryPolicyRiskDetailsAsync(BurglaryPolicyRiskDetailsEntity risk);
+
+        /// <summary>Loads the Burglary risk row for a policy, or null when none has been saved.</summary>
+        Task<BurglaryPolicyRiskDetailsEntity?> GetBurglaryPolicyRiskDetailsByPolicyAsync(int policyId);
     }
 }

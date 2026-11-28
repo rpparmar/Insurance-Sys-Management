@@ -1,0 +1,193 @@
+@using Insurancesys.web.Helper
+@using Insurancesys.web.Models.Common
+@model Insurancesys.web.Models.BurglaryPolicyRiskDetailsViewModel
+@*
+    Burglary risk details. One row per policy, bound as BurglaryPolicies[index].RiskDetails.
+*@
+@{
+    var index = ViewBag.Index ?? 0;
+    var policyType = ViewBag.PolicyType;
+    var prefix = $"{policyType}Policies[{index}].RiskDetails";
+    ViewData.TemplateInfo.HtmlFieldPrefix = prefix;
+    var rowId = $"burglary-risk-{index}";
+    var occupancyList = FireBurglaryPolicyDropdowns.GetOccupancyTypeSelectList(Model?.OccupancyType);
+    var constructionList = FireBurglaryPolicyDropdowns.GetConstructionClassSelectList(Model?.ConstructionClass);
+    var coverageList = FireBurglaryPolicyDropdowns.GetCoverageBasisSelectList(Model?.CoverageBasis);
+}
+
+@Html.HiddenFor(m => m.BurglaryPolicyRiskDetailsId)
+
+<div class="separator-content-wrapper">
+    <span class="separator-content">Burglary Risk Details</span>
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalTextArea(
+        label: "Premises Address",
+        forExpression: "PremisesAddress",
+        rows: 2,
+        maxLength: 500,
+        placeholder: "Premises Address",
+        isRequired: true)
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Premises City",
+        forExpression: "PremisesCity",
+        isRequired: true,
+        placeholder: "Premises City",
+        maxlength: 100)
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Premises Pin Code",
+        forExpression: "PremisesPinCode",
+        isRequired: true,
+        placeholder: "Premises Pin Code",
+        maxlength: 10)
+    @Html.TwoColsHorizontalDropdown(
+        label: "Occupancy Type",
+        forExpression: "OccupancyType",
+        occupancyList,
+        isRequired: true,
+        placeholder: "Occupancy Type")
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalDropdown(
+        label: "Construction Class",
+        forExpression: "ConstructionClass",
+        constructionList,
+        isRequired: true,
+        placeholder: "Construction Class")
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Building Age Years",
+        forExpression: "BuildingAgeYears",
+        isRequired: false,
+        placeholder: "Building Age Years",
+        maxlength: 10,
+        isRegExpression: true)
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Floor Number",
+        forExpression: "FloorNumber",
+        isRequired: false,
+        placeholder: "Floor Number",
+        maxlength: 20,
+        isRegExpression: true)
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Hypothecation Bank",
+        forExpression: "HypothecationBank",
+        isRequired: false,
+        placeholder: "Hypothecation Bank",
+        maxlength: 150,
+        isRegExpression: true)
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormCheckBox(
+        label: "Previous Loss History",
+        forExpression: "PreviousLossHistory",
+        id: $"{rowId}-PreviousLossHistory")
+    @Html.TwoColsHorizontalTextArea(
+        label: "Previous Loss Details",
+        forExpression: "PreviousLossDetails",
+        rows: 2,
+        maxLength: 500,
+        placeholder: "Previous Loss Details",
+        isRequired: false,
+        isRegExpression: true)
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormDecimal(
+        label: "Deductible Amount",
+        forExpression: "DeductibleAmount",
+        isRequired: true,
+        placeholder: "Deductible Amount")
+    @Html.TwoColsHorizontalDropdown(
+        label: "Coverage Basis",
+        forExpression: "CoverageBasis",
+        coverageList,
+        isRequired: true,
+        placeholder: "Coverage Basis")
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormDecimal(
+        label: "First Loss Percentage",
+        forExpression: "FirstLossPercentage",
+        isRequired: false,
+        placeholder: "First Loss Percentage")
+    @Html.TwoColsHorizontalFormDecimal(
+        label: "Stock In Trade Sum Insured",
+        forExpression: "StockInTradeSumInsured",
+        isRequired: false,
+        placeholder: "Stock In Trade Sum Insured")
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormDecimal(
+        label: "Cash In Safe Sum Insured",
+        forExpression: "CashInSafeSumInsured",
+        isRequired: false,
+        placeholder: "Cash In Safe Sum Insured")
+    @Html.TwoColsHorizontalFormDecimal(
+        label: "Cash In Transit Sum Insured",
+        forExpression: "CashInTransitSumInsured",
+        isRequired: false,
+        placeholder: "Cash In Transit Sum Insured")
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalTextArea(
+        label: "Physical Security Measures",
+        forExpression: "PhysicalSecurityMeasures",
+        rows: 2,
+        maxLength: 250,
+        placeholder: "Physical Security Measures",
+        isRequired: true)
+    @Html.TwoColsHorizontalTextArea(
+        label: "Electronic Security Systems",
+        forExpression: "ElectronicSecuritySystems",
+        rows: 2,
+        maxLength: 250,
+        placeholder: "Electronic Security Systems",
+        isRequired: false,
+        isRegExpression: true)
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormCheckBox(
+        label: "Has 24x7 Security Guard",
+        forExpression: "Has24x7SecurityGuard",
+        id: $"{rowId}-Has24x7SecurityGuard")
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Safe Make And Model",
+        forExpression: "SafeMakeAndModel",
+        isRequired: false,
+        placeholder: "Safe Make And Model",
+        maxlength: 100,
+        isRegExpression: true)
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Max Unoccupancy Days",
+        forExpression: "MaxUnoccupancyDays",
+        isRequired: true,
+        placeholder: "Max Unoccupancy Days",
+        maxlength: 10)
+    @Html.TwoColsHorizontalFormCheckBox(
+        label: "Include Theft Extension",
+        forExpression: "IncludeTheftExtension",
+        id: $"{rowId}-IncludeTheftExtension")
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormCheckBox(
+        label: "Include RSMD",
+        forExpression: "IncludeRSMD",
+        id: $"{rowId}-IncludeRSMD")
+</div>

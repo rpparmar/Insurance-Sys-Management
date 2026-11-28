@@ -5,7 +5,7 @@ using InsuranceSys.Domain.Entities;
 
 namespace Insurancesys.web.PolicyForms
 {
-    /// <summary>Shared persist helpers for policy basic, payment, and vehicle rows.</summary>
+    /// <summary>Shared persist helpers for policy basic, payment, vehicle, and Fire or Burglary risk rows.</summary>
     public sealed class PolicyFormPersistence(ICustomerService customerService, IMapper mapper)
     {
         private readonly ICustomerService _customerService = customerService;
@@ -92,6 +92,56 @@ namespace Insurancesys.web.PolicyForms
         {
             var vehicle = await _customerService.GetVehicleDetailsByPollicyAsync(policyId);
             return vehicle != null ? _mapper.Map<PolicyVehicleDetailsViewModel>(vehicle) : null;
+        }
+
+        /// <summary>Inserts or updates the Fire risk row when a view model is posted.</summary>
+        public async Task SaveFireRiskAsync(int policyId, FirePolicyRiskDetailsViewModel? risk)
+        {
+            if (risk == null || policyId <= 0)
+                return;
+
+            var entity = _mapper.Map<FirePolicyRiskDetailsEntity>(risk);
+            if (entity == null)
+                return;
+
+            entity.PolicyId = policyId;
+            var existing = await _customerService.GetFirePolicyRiskDetailsByPolicyAsync(policyId);
+            if (existing != null)
+                await _customerService.UpdateFirePolicyRiskDetailsAsync(entity);
+            else
+                await _customerService.AddFirePolicyRiskDetails(entity);
+        }
+
+        /// <summary>Maps the stored Fire risk row for a policy, or null when none exists.</summary>
+        public async Task<FirePolicyRiskDetailsViewModel?> LoadFireRiskAsync(int policyId)
+        {
+            var risk = await _customerService.GetFirePolicyRiskDetailsByPolicyAsync(policyId);
+            return risk != null ? _mapper.Map<FirePolicyRiskDetailsViewModel>(risk) : null;
+        }
+
+        /// <summary>Inserts or updates the Burglary risk row when a view model is posted.</summary>
+        public async Task SaveBurglaryRiskAsync(int policyId, BurglaryPolicyRiskDetailsViewModel? risk)
+        {
+            if (risk == null || policyId <= 0)
+                return;
+
+            var entity = _mapper.Map<BurglaryPolicyRiskDetailsEntity>(risk);
+            if (entity == null)
+                return;
+
+            entity.PolicyId = policyId;
+            var existing = await _customerService.GetBurglaryPolicyRiskDetailsByPolicyAsync(policyId);
+            if (existing != null)
+                await _customerService.UpdateBurglaryPolicyRiskDetailsAsync(entity);
+            else
+                await _customerService.AddBurglaryPolicyRiskDetails(entity);
+        }
+
+        /// <summary>Maps the stored Burglary risk row for a policy, or null when none exists.</summary>
+        public async Task<BurglaryPolicyRiskDetailsViewModel?> LoadBurglaryRiskAsync(int policyId)
+        {
+            var risk = await _customerService.GetBurglaryPolicyRiskDetailsByPolicyAsync(policyId);
+            return risk != null ? _mapper.Map<BurglaryPolicyRiskDetailsViewModel>(risk) : null;
         }
     }
 }

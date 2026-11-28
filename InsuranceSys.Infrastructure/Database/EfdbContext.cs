@@ -24,6 +24,8 @@ namespace InsuranceSys.Infrastructure.Database
         public DbSet<PolicyDetailsEntity> EFPolicyDetails { get; set; }
         public DbSet<PolicyVehicleDetailsEntity> EFVehicleDetails { get; set; }
         public DbSet<PolicyPaymentDetailsEntity> EFPolicyPayment { get; set; }
+        public DbSet<FirePolicyRiskDetailsEntity> EFFirePolicyRiskDetails { get; set; }
+        public DbSet<BurglaryPolicyRiskDetailsEntity> EFBurglaryPolicyRiskDetails { get; set; }
         public DbSet<AppLogEntity> AppLogs { get; set; }
         
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -50,6 +52,73 @@ namespace InsuranceSys.Infrastructure.Database
             modelBuilder.Entity<PolicyDetailsEntity>().ToTable("PolicyDetails");            
             modelBuilder.Entity<PolicyVehicleDetailsEntity>().ToTable("VehicleDetails");
             modelBuilder.Entity<PolicyPaymentDetailsEntity>().ToTable("PolicyPayment");
+            modelBuilder.Entity<FirePolicyRiskDetailsEntity>(entity =>
+            {
+                entity.ToTable("FirePolicyRiskDetails");
+                entity.HasKey(e => e.FirePolicyRiskDetailsId);
+                entity.Property(e => e.FirePolicyRiskDetailsId).UseIdentityColumn();
+                entity.HasIndex(e => e.PolicyId).IsUnique();
+                entity.HasOne<PolicyDetailsEntity>()
+                    .WithMany()
+                    .HasForeignKey(e => e.PolicyId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                entity.Property(e => e.PremisesAddress).HasMaxLength(500).IsRequired();
+                entity.Property(e => e.PremisesCity).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.PremisesPinCode).HasMaxLength(10).IsUnicode(false).IsRequired();
+                entity.Property(e => e.OccupancyType).HasMaxLength(50).IsUnicode(false).IsRequired();
+                entity.Property(e => e.ConstructionClass).HasMaxLength(50).IsUnicode(false).IsRequired();
+                entity.Property(e => e.FloorNumber).HasMaxLength(20).IsUnicode(false);
+                entity.Property(e => e.HypothecationBank).HasMaxLength(150);
+                entity.Property(e => e.PreviousLossHistory).HasDefaultValue(false);
+                entity.Property(e => e.PreviousLossDetails).HasMaxLength(500);
+                entity.Property(e => e.DeductibleAmount).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.BasisOfValuation).HasMaxLength(30).IsUnicode(false).IsRequired();
+                entity.Property(e => e.BuildingSumInsured).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.PlantMachinerySumInsured).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.StockSumInsured).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.FurnitureFixturesSumInsured).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.HasHazardousGoods).HasDefaultValue(false);
+                entity.Property(e => e.HazardousGoodsDescription).HasMaxLength(300);
+                entity.Property(e => e.FireProtectionMeasures).HasMaxLength(250);
+                entity.Property(e => e.HasValidFireNOC).HasDefaultValue(false);
+                entity.Property(e => e.DistanceToFireStationKm).HasColumnType("decimal(5,2)");
+                entity.Property(e => e.IsFloaterPolicy).HasDefaultValue(false);
+                entity.Property(e => e.IncludeSTFI).HasDefaultValue(false);
+                entity.Property(e => e.IncludeEarthquake).HasDefaultValue(false);
+                entity.Property(e => e.IncludeTerrorism).HasDefaultValue(false);
+            });
+            modelBuilder.Entity<BurglaryPolicyRiskDetailsEntity>(entity =>
+            {
+                entity.ToTable("BurglaryPolicyRiskDetails");
+                entity.HasKey(e => e.BurglaryPolicyRiskDetailsId);
+                entity.Property(e => e.BurglaryPolicyRiskDetailsId).UseIdentityColumn();
+                entity.HasIndex(e => e.PolicyId).IsUnique();
+                entity.HasOne<PolicyDetailsEntity>()
+                    .WithMany()
+                    .HasForeignKey(e => e.PolicyId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                entity.Property(e => e.PremisesAddress).HasMaxLength(500).IsRequired();
+                entity.Property(e => e.PremisesCity).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.PremisesPinCode).HasMaxLength(10).IsUnicode(false).IsRequired();
+                entity.Property(e => e.OccupancyType).HasMaxLength(50).IsUnicode(false).IsRequired();
+                entity.Property(e => e.ConstructionClass).HasMaxLength(50).IsUnicode(false).IsRequired();
+                entity.Property(e => e.FloorNumber).HasMaxLength(20).IsUnicode(false);
+                entity.Property(e => e.HypothecationBank).HasMaxLength(150);
+                entity.Property(e => e.PreviousLossHistory).HasDefaultValue(false);
+                entity.Property(e => e.PreviousLossDetails).HasMaxLength(500);
+                entity.Property(e => e.DeductibleAmount).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.CoverageBasis).HasMaxLength(30).IsUnicode(false).IsRequired();
+                entity.Property(e => e.FirstLossPercentage).HasColumnType("decimal(5,2)");
+                entity.Property(e => e.StockInTradeSumInsured).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.CashInSafeSumInsured).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.CashInTransitSumInsured).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.PhysicalSecurityMeasures).HasMaxLength(250).IsRequired();
+                entity.Property(e => e.ElectronicSecuritySystems).HasMaxLength(250);
+                entity.Property(e => e.Has24x7SecurityGuard).HasDefaultValue(false);
+                entity.Property(e => e.SafeMakeAndModel).HasMaxLength(100);
+                entity.Property(e => e.IncludeTheftExtension).HasDefaultValue(false);
+                entity.Property(e => e.IncludeRSMD).HasDefaultValue(false);
+            });
 
             modelBuilder.Entity<AppLogEntity>(entity =>
             {

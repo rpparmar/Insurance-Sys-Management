@@ -27,6 +27,8 @@
     @* Common Policy Details - Shared component *@
     @await Html.PartialAsync("_CommonPolicyDetails", Model.BasicDetails)
 
+    @await Html.PartialAsync("_FireRiskDetails", Model.RiskDetails ?? new FirePolicyRiskDetailsViewModel())
+
     @* Payment Details - Shared component *@
     @await Html.PartialAsync("_PolicyPaymentDetails", Model.PolicyPaymentDetails)
 </div>
