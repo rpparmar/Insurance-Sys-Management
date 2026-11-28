@@ -25,6 +25,8 @@ dotnet ef migrations add <MigrationName> --context EfdbContext --startup-project
 dotnet ef database update --context EfdbContext --startup-project ../InsureSys.WebApp
 ```
 
+`EfdbContext` is not registered with `AddDbContext`. `Database/EfdbContextDesignTimeFactory.cs` is excluded from compilation in `InsuranceSys.Infrastructure.csproj`, so it is not part of the build and the running app does not use it. An already restored tenant is not updated by `database update` or by application startup. Apply the matching numbered script under `InsuranceSys.Infrastructure/App_Data/SPs/` on that tenant database. The latest of those is `008_FireAndBurglaryRiskDetails.sql` (`FirePolicyRiskDetails` and `BurglaryPolicyRiskDetails`). Do not edit `InsureSysManagement_Default.bak`.
+
 There are no automated tests in this project.
 
 ## Solution Structure
@@ -49,8 +51,9 @@ Insurance-Sys-Management/
 │   ├── Utility/                   # PasswordHasher, Cryptography, MappingGenericObject
 │   ├── Migrations/                # EF migrations for tenant DB schema
 │   └── App_Data/
-│       ├── MasterDB/              # SQL scripts for master schema, seed, restore template
-│       ├── SPs/                   # Stored procedures for tenant DBs
+│       ├── Schema/                # 000_MasterDB_Schema.sql, 001_TenentDB_Schema.sql (full baselines)
+│       ├── MasterDB/              # Incremental master scripts: schema, seed, restore template
+│       ├── SPs/                   # Tenant procedures and numbered alter scripts (007, 008, …)
 │       └── Sequance/              # SQL sequence definitions (LeadManagement_Seq)
 └── InsureSys.WebApp/              # ASP.NET Core 10 MVC + REST API app
     ├── Api/                       # REST API controllers (JWT-authenticated, versioned)
@@ -63,7 +66,8 @@ Insurance-Sys-Management/
     ├── Models/                    # ViewModels, Enums/, Common/, Login/
     ├── PolicyForms/               # IPolicyFormHandler, IPolicyFormRegistry, Handlers/
     ├── Helper/                    # DataTableHelper, DropdownMapper, HtmlHelpers,
-    │                              #   UserProfileClaims, VehiclePolicyDropdowns, CommonHelper
+    │                              #   UserProfileClaims, VehiclePolicyDropdowns,
+    │                              #   FireBurglaryPolicyDropdowns, CommonHelper
     ├── Middleware/                 # ExceptionHandlingMiddleware
     ├── Utility/                   # ViewModelDtoMapping (AutoMapper profile)
     ├── Views/                     # Razor views (10 feature folders + Shared)
@@ -156,7 +160,7 @@ Current API endpoints:
   - Master DB repos: `MasterLoginRepository`, `AgencyOnboardingRepository`, `SubUsersRepository`
   - Tenant DB repos: `CustomerRepository`, `LeadRepository`, `LeadStatusRepository`, `InsuranceTypeRepository`, `CompanyRepository`, `CountryRepository`, `StateRepository`, `DropDownBinderRepository`, `LoginRepository`
 - `Database/` — dual DB access:
-  - EF Core: `EfdbContext` (tenant), `MasterDbContext` (master), `EFdbContextProvider`
+  - EF Core: `EfdbContext` (tenant; DbSets include `EFFirePolicyRiskDetails` and `EFBurglaryPolicyRiskDetails`), `MasterDbContext` (master), `EFdbContextProvider`. `EfdbContextDesignTimeFactory.cs` is excluded from compilation.
   - ADO.NET: `AdoNetDBContext`, `SqlConnectionProvider`
   - Base class: `SharedEFdbContextRepositoryBase`
   - Tenant resolution: `TenantConnectionResolver`, `TenantConnectionCache`
@@ -182,11 +186,11 @@ Current API endpoints:
   - Settings: `SettingsViewModel`, `EmailSettingsViewModel` (Phase 1 — display only)
   - Common: `Models/Common/` (`DataTableRequest`, `DataTableResponse`, `SubmitButtonViewModel`)
   - Login: `Models/Login/` (`SignInViewModel`, `UsersViewModel`)
-  - Enums: `Models/Enums/PolicyVehicleDropdownCodes.cs`
-  - Validation: `PolicyVehicleCodeValidationAttributes.cs`
+  - Enums: `Models/Enums/PolicyVehicleDropdownCodes.cs`, `Models/Enums/FireBurglaryPolicyDropdownCodes.cs`
+  - Validation: `PolicyVehicleCodeValidationAttributes.cs`, `FireBurglaryPolicyCodeValidationAttributes.cs`
   - Other: `ErrorViewModel`
 - **PolicyForms**: `IPolicyFormHandler`, `IPolicyFormRegistry`, `PolicyFormLoadContext`, `PolicyFormPersistence`, `PolicyFormRegistry`, and `Handlers/` (Motor, Health, Life, PersonalAccident, Fire, Burglary, Standard + `PolicyFormHandlerBase`)
-- **Helper**: `DataTableHelper`, `DropdownMapper`, `HtmlHelpers`, `UserProfileClaims`, `VehiclePolicyDropdowns`, `CommonHelper`
+- **Helper**: `DataTableHelper`, `DropdownMapper`, `HtmlHelpers`, `UserProfileClaims`, `VehiclePolicyDropdowns`, `FireBurglaryPolicyDropdowns`, `CommonHelper`
 - **Middleware**: `ExceptionHandlingMiddleware`
 - **Utility**: `ViewModelDtoMapping` (AutoMapper profile)
 - **Views** (10 feature folders + Shared):
@@ -330,7 +334,7 @@ Templates: `MotorVehicle`, `Health`, `Life`, `PersonalAccident`, `Fire`, `Burgla
 - Each template has a handler (Motor, Health, Life, PersonalAccident, Fire, Burglary, Standard) extending `PolicyFormHandlerBase`, registered in `Program.cs`.
 - `CustomerController` load / save / validate / `GetPolicyPartial` dispatch through the registry — no template switch.
 - `CustomerPolicies.cshtml` renders existing rows via `PolicyFormRegistry.Get(key).RenderExisting(...)`.
-- `PolicyFormPersistence` handles the save/delete orchestration for policy entities.
+- `PolicyFormPersistence` saves `PolicyDetails` and `PolicyPayment`, then the handler's `AfterSaveAsync` saves the product child (`VehicleDetails`, `FirePolicyRiskDetails`, or `BurglaryPolicyRiskDetails`). Load uses `AppendLoadedPolicyAsync`. A missing child row becomes an empty view model. Fire never writes a Burglary row, and the reverse.
 
 To add a **new form layout**: add a `PolicyFormTemplateDefinition` to `PolicyFormCatalog.All`, implement `IPolicyFormHandler` extending `PolicyFormHandlerBase`, and `AddScoped<IPolicyFormHandler, …>` in `RegisterDependency()`. To add a **new product name** only: use Manage Insurance Type (usually Standard).
 
@@ -363,11 +367,13 @@ Customer policies load types via `BuildInsuranceTypesForGridAsync()` → `Insura
 - Validation: `[VehicleFuelCode]` / `[VehiclePlanTypeCode]` on `PolicyVehicleDetailsViewModel`.
 
 **Fire and Burglary risk**
-- Product fields are not columns on `PolicyDetails`. Each product has its own child table, one row per `PolicyId`, the same way Motor stores `VehicleDetails`.
-- `FirePolicyRiskDetails` is edited by `_FireRiskDetails.cshtml` at `FirePolicies[i].RiskDetails`. `BurglaryPolicyRiskDetails` is edited by `_BurglaryRiskDetails.cshtml` at `BurglaryPolicies[i].RiskDetails`.
-- Premises columns that the workbook marks as shared are stored on both child rows. A Fire save writes only `FirePolicyRiskDetails`. A Burglary save writes only `BurglaryPolicyRiskDetails`.
-- A policy saved before these tables existed opens with an empty risk section until it is saved.
-- Existing tenants: `InsuranceSys.Infrastructure/App_Data/SPs/008_FireAndBurglaryRiskDetails.sql`. New tenant baseline: `App_Data/Schema/001_TenentDB_Schema.sql`.
+- Product fields are not columns on `PolicyDetails` and are not a JSON blob. Each product has its own child table, one row per `PolicyId`, the same way Motor stores `VehicleDetails`. There is no `TenantId` column: the tenant database is the isolation boundary.
+- `FirePolicyRiskDetails` (`FirePolicyRiskDetailsEntity`) is edited by `_FireRiskDetails.cshtml` at `FirePolicies[i].RiskDetails`. `BurglaryPolicyRiskDetails` (`BurglaryPolicyRiskDetailsEntity`) is edited by `_BurglaryRiskDetails.cshtml` at `BurglaryPolicies[i].RiskDetails`. Partials sit between `_CommonPolicyDetails` and `_PolicyPaymentDetails`.
+- Premises columns that the workbook marks as shared (address, city, PIN, occupancy, construction, age, floor, hypothecation bank, prior loss, deductible) are stored on both child rows. A Fire save writes only `FirePolicyRiskDetails`. A Burglary save writes only `BurglaryPolicyRiskDetails`.
+- `FirePolicyFormHandler` and `BurglaryPolicyFormHandler` override `AppendLoadedPolicyAsync` and `AfterSaveAsync`. `PolicyFormPersistence.LoadFireRiskAsync` / `SaveFireRiskAsync` (and the Burglary pair) go through `ICustomerService` on `CustomerRepository`. Update finds the row by `PolicyId` and keeps `CreatedOn`. A policy saved before these tables existed opens with an empty risk section until it is saved.
+- Coded fields store the enum name. Lists come from `FireBurglaryPolicyDropdowns` (`FireBurglaryPolicyDropdownCodes.cs`). Labels are the workbook wording. Membership is checked by `FireBurglaryPolicyCodeValidationAttributes`. On an invalid `SavePolicies` post, those lists are rebuilt from the posted code in the partial. `RepopulateDropdownsAsync` still refills the insurer list.
+- Workbook conditionals, not extra required flags: previous-loss detail when history is set; hazardous-goods detail when that flag is set; at least one Fire sum insured greater than 0; at least one of stock-in-trade or cash-in-safe greater than 0; first-loss percentage when coverage is `FirstLoss`; safe make and model when cash in safe is greater than 0. Hypothecation bank stays optional because the sheet has no financed flag.
+- Existing tenant: run `InsuranceSys.Infrastructure/App_Data/SPs/008_FireAndBurglaryRiskDetails.sql` on that tenant database. The app does not run it. The same tables are in the full baseline `App_Data/Schema/001_TenentDB_Schema.sql`. EF migration `AddFireAndBurglaryRiskDetails` creates only these two tables. Its `Up` was trimmed so it does not recreate tables that already exist on a restored tenant. Do not run it in place of the script on a live tenant, and do not edit the `.bak`.
 
 **Customer CRUD**
 - `CustomerController` is authorized for `SuperAdmin,AgencyAdmin`.
@@ -459,8 +465,11 @@ MapControllerRoute(default)        ← MVC: {controller=Login}/{action=Login}/{i
 
 ### SQL Script Organization
 
-- **Master DB scripts** (`Infrastructure/App_Data/MasterDB/`): Schema creation, SuperAdmin seeding, tenant restore templates, agency grid SP, sub-user migration scripts (columns, indexes)
-- **Tenant DB stored procedures** (`Infrastructure/App_Data/SPs/`): Grid queries for Customer, Lead, Company, Country, State, InsuranceType, SubUsers + form template migration script
+Scripts are applied by hand. Startup does not execute them, and it does not migrate tenant databases.
+
+- **Full baselines** (`Infrastructure/App_Data/Schema/`): `000_MasterDB_Schema.sql` and `001_TenentDB_Schema.sql`. Use these when scripting a new database. `001` includes `FirePolicyRiskDetails` and `BurglaryPolicyRiskDetails`. It is not the update for a tenant restored from the `.bak`.
+- **Master DB scripts** (`Infrastructure/App_Data/MasterDB/`): Schema creation, SuperAdmin seeding, tenant restore templates, agency grid SP, sub-user migration scripts (columns, indexes). Fire and Burglary risk tables are not master tables.
+- **Tenant DB scripts** (`Infrastructure/App_Data/SPs/`): Grid procedures for Customer, Lead, Company, Country, State, InsuranceType, SubUsers, plus numbered updates. `007_InsuranceTypeMaster_FormTemplate.sql` adds template key and icon columns. `008_FireAndBurglaryRiskDetails.sql` creates the two risk tables when they are missing (primary key and a unique `PolicyId`). Run `008` on each existing tenant database.
 - **Sequences** (`Infrastructure/App_Data/Sequance/`): `LeadManagement_Seq`
 
 ### Docker
