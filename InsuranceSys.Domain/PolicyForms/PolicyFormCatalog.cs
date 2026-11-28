@@ -11,6 +11,8 @@ namespace InsuranceSys.Domain.PolicyForms
         public const string HealthKey = nameof(InsuranceTypeCode.Health);
         public const string LifeKey = nameof(InsuranceTypeCode.Life);
         public const string PersonalAccidentKey = nameof(InsuranceTypeCode.PersonalAccident);
+        public const string FireKey = nameof(InsuranceTypeCode.Fire);
+        public const string BurglaryKey = nameof(InsuranceTypeCode.Burglary);
         public const string StandardKey = nameof(InsuranceTypeCode.Standard);
         public const string DefaultIconClass = "fas fa-file-alt";
 
@@ -62,6 +64,30 @@ namespace InsuranceSys.Domain.PolicyForms
             IsSpecialized = true
         };
 
+        public static readonly PolicyFormTemplateDefinition Fire = new()
+        {
+            Key = FireKey,
+            AdminDisplayName = "Fire Insurance Template",
+            FormCollectionPrefix = "FirePolicies",
+            BindingPolicyType = "Fire",
+            PartialViewName = "_FirePolicyPartial",
+            DefaultIconClass = "fas fa-fire",
+            StableSlug = "fire",
+            IsSpecialized = true
+        };
+
+        public static readonly PolicyFormTemplateDefinition Burglary = new()
+        {
+            Key = BurglaryKey,
+            AdminDisplayName = "Burglary Insurance Template",
+            FormCollectionPrefix = "BurglaryPolicies",
+            BindingPolicyType = "Burglary",
+            PartialViewName = "_BurglaryPolicyPartial",
+            DefaultIconClass = "fas fa-user-lock",
+            StableSlug = "burglary",
+            IsSpecialized = true
+        };
+
         public static readonly PolicyFormTemplateDefinition Standard = new()
         {
             Key = StandardKey,
@@ -75,7 +101,6 @@ namespace InsuranceSys.Domain.PolicyForms
             [
                 nameof(InsuranceTypeCode.Travel),
                 nameof(InsuranceTypeCode.HomeProperty),
-                nameof(InsuranceTypeCode.Fire),
                 nameof(InsuranceTypeCode.Marine),
                 nameof(InsuranceTypeCode.Commercial),
                 nameof(InsuranceTypeCode.Liability),
@@ -89,6 +114,8 @@ namespace InsuranceSys.Domain.PolicyForms
             Health,
             Life,
             PersonalAccident,
+            Fire,
+            Burglary,
             Standard
         ];
 
@@ -103,6 +130,7 @@ namespace InsuranceSys.Domain.PolicyForms
             ("fas fa-plane", "Travel"),
             ("fas fa-home", "Home / Property"),
             ("fas fa-fire", "Fire"),
+            ("fas fa-user-lock", "Burglary"),
             ("fas fa-ship", "Marine"),
             ("fas fa-building", "Commercial"),
             ("fas fa-balance-scale", "Liability"),
@@ -110,7 +138,7 @@ namespace InsuranceSys.Domain.PolicyForms
             (DefaultIconClass, "Standard / Default")
         ];
 
-        /// <summary>Looks up a template by canonical key or alias (Travel, Fire, …).</summary>
+        /// <summary>Looks up a template by canonical key or alias (Travel, Home, …).</summary>
         public static bool TryGet(string? key, out PolicyFormTemplateDefinition definition)
         {
             if (!string.IsNullOrWhiteSpace(key)

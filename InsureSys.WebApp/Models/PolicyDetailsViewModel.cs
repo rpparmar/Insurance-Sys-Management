@@ -84,7 +84,17 @@ namespace Insurancesys.web.Models
         public List<PersonalAccidentPolicyViewModel> PersonalAccidentPolicies { get; set; } = new List<PersonalAccidentPolicyViewModel>();
 
         /// <summary>
-        /// Additional types (travel, fire, etc.) using the standard common + payment partial.
+        /// Fire insurance policies bound to the Fire form template.
+        /// </summary>
+        public List<FirePolicyViewModel> FirePolicies { get; set; } = new List<FirePolicyViewModel>();
+
+        /// <summary>
+        /// Burglary insurance policies bound to the Burglary form template.
+        /// </summary>
+        public List<BurglaryPolicyViewModel> BurglaryPolicies { get; set; } = new List<BurglaryPolicyViewModel>();
+
+        /// <summary>
+        /// Additional types (travel, home, marine, and the other Standard aliases) using the standard common + payment partial.
         /// </summary>
         public List<StandardPolicyViewModel> StandardPolicies { get; set; } = new List<StandardPolicyViewModel>();
 
@@ -111,6 +121,8 @@ namespace Insurancesys.web.Models
             (HealthPolicies != null && HealthPolicies.Count > 0) ||
             (LifePolicies != null && LifePolicies.Count > 0) ||
             (PersonalAccidentPolicies != null && PersonalAccidentPolicies.Count > 0) ||
+            (FirePolicies != null && FirePolicies.Count > 0) ||
+            (BurglaryPolicies != null && BurglaryPolicies.Count > 0) ||
             (StandardPolicies != null && StandardPolicies.Count > 0);
 
         #endregion

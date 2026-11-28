@@ -42,6 +42,9 @@ namespace InsuranceSys.Domain.Enums
         Liability = 10,
 
         [Display(Name = "Term Insurance")]
-        TermLife = 11
+        TermLife = 11,
+
+        [Display(Name = "Burglary Insurance")]
+        Burglary = 12
     }
 }
