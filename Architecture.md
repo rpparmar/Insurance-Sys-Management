@@ -25,7 +25,7 @@ dotnet ef migrations add <MigrationName> --context EfdbContext --startup-project
 dotnet ef database update --context EfdbContext --startup-project ../InsureSys.WebApp
 ```
 
-`EfdbContext` is not registered with `AddDbContext`. `Database/EfdbContextDesignTimeFactory.cs` is excluded from compilation in `InsuranceSys.Infrastructure.csproj`, so it is not part of the build and the running app does not use it. An already restored tenant is not updated by `database update` or by application startup. Apply the matching numbered script under `InsuranceSys.Infrastructure/App_Data/SPs/` on that tenant database. The latest of those is `008_FireAndBurglaryRiskDetails.sql` (`FirePolicyRiskDetails` and `BurglaryPolicyRiskDetails`). Do not edit `InsureSysManagement_Default.bak`.
+`EfdbContext` is not registered with `AddDbContext`. `Database/EfdbContextDesignTimeFactory.cs` is excluded from compilation in `InsuranceSys.Infrastructure.csproj`, so it is not part of the build and the running app does not use it. An already restored tenant is not updated by `database update` or by application startup. Apply the matching numbered script under `InsuranceSys.Infrastructure/App_Data/SPs/` on that tenant database. The latest of those is `009_PolicyDetails_PolicyTermYears.sql` (nullable `PolicyTermYears` and `PremiumPaymentTermYears` on `dbo.PolicyDetails`). `008_FireAndBurglaryRiskDetails.sql` creates `FirePolicyRiskDetails` and `BurglaryPolicyRiskDetails`. Do not edit `InsureSysManagement_Default.bak`.
 
 There are no automated tests in this project.
 
@@ -350,7 +350,7 @@ Customer policies load types via `BuildInsuranceTypesForGridAsync()` → `Insura
 - `#policy-type-grid-config` JSON drives `PolicyManager.gridConfig` (slug, form collection prefix, standard bucket flag, active flag).
 - Add policy: GET `Customer/GetPolicyPartial?insuranceTypeId=&index=&policyNumber=` (legacy `GetMotorPolicyPartial` etc. resolve the active master row for that **template**, not a hardcoded id).
 - Dedicated partials: `_MotorPolicyPartial` (includes `_VehicleDetails`), `_HealthPolicyPartial`, `_LifePolicyPartial`, `_PersonalAccidentPolicyPartial`, `_FirePolicyPartial` (includes `_FireRiskDetails`), `_BurglaryPolicyPartial` (includes `_BurglaryRiskDetails`). Other types: `_StandardPolicyPartial` bound to `StandardPolicies[i]`.
-- Shared fields: `_CommonPolicyDetails` (prefix `{PolicyType}Policies[{index}].BasicDetails`), `_PolicyPaymentDetails`.
+- Shared fields: `_CommonPolicyDetails` (prefix `{PolicyType}Policies[{index}].BasicDetails`) is the only editor for the shared `PolicyDetails` columns `PolicyTermYears` and `PremiumPaymentTermYears`. `_PolicyPaymentDetails` is the shared payment partial.
 - After AJAX insert, `initializePolicyComponents` re-inits bootstrap-select, datetimepicker, **bootstrap-maxlength** on `.maximum-length-setup`, decimal inputs, then `$.validator.unobtrusive.parse()`.
 - **Remove existing policy**: immediate POST `Customer/DeletePolicy` (anti-forgery) then DOM remove. Do not rely on a deferred `RemovedPolicyIds` hidden list.
 
@@ -467,9 +467,9 @@ MapControllerRoute(default)        ← MVC: {controller=Login}/{action=Login}/{i
 
 Scripts are applied by hand. Startup does not execute them, and it does not migrate tenant databases.
 
-- **Full baselines** (`Infrastructure/App_Data/Schema/`): `000_MasterDB_Schema.sql` and `001_TenentDB_Schema.sql`. Use these when scripting a new database. `001` includes `FirePolicyRiskDetails` and `BurglaryPolicyRiskDetails`. It is not the update for a tenant restored from the `.bak`.
+- **Full baselines** (`Infrastructure/App_Data/Schema/`): `000_MasterDB_Schema.sql` and `001_TenentDB_Schema.sql`. Use these when scripting a new database. `001` includes `FirePolicyRiskDetails`, `BurglaryPolicyRiskDetails`, and nullable `PolicyTermYears` / `PremiumPaymentTermYears` on `PolicyDetails`. It is not the update for a tenant restored from the `.bak`.
 - **Master DB scripts** (`Infrastructure/App_Data/MasterDB/`): Schema creation, SuperAdmin seeding, tenant restore templates, agency grid SP, sub-user migration scripts (columns, indexes). Fire and Burglary risk tables are not master tables.
-- **Tenant DB scripts** (`Infrastructure/App_Data/SPs/`): Grid procedures for Customer, Lead, Company, Country, State, InsuranceType, SubUsers, plus numbered updates. `007_InsuranceTypeMaster_FormTemplate.sql` adds template key and icon columns. `008_FireAndBurglaryRiskDetails.sql` creates the two risk tables when they are missing (primary key and a unique `PolicyId`). Run `008` on each existing tenant database.
+- **Tenant DB scripts** (`Infrastructure/App_Data/SPs/`): Grid procedures for Customer, Lead, Company, Country, State, InsuranceType, SubUsers, plus numbered updates. `007_InsuranceTypeMaster_FormTemplate.sql` adds template key and icon columns. `008_FireAndBurglaryRiskDetails.sql` creates the two risk tables when they are missing (primary key and a unique `PolicyId`). Run `008` on each existing tenant database. `009_PolicyDetails_PolicyTermYears.sql` adds nullable `PolicyTermYears` and `PremiumPaymentTermYears` on `dbo.PolicyDetails` only when each column is absent. Run `009` on each existing tenant database. Do not add those columns to product tables. EF migration `AddPolicyTermYears` adds the same two columns. Its `Up` was trimmed so it does not recreate tables that already exist on a restored tenant. Do not run it in place of `009` on a live tenant.
 - **Sequences** (`Infrastructure/App_Data/Sequance/`): `LeadManagement_Seq`
 
 ### Docker

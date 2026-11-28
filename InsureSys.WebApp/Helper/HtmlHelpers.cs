@@ -996,6 +996,46 @@ namespace Insurancesys.web.Helper
             return container;
         }
 
+        /// <summary>
+        /// Two-column whole-number text input. No decimal attribute and no maxlength, so a year is not rewritten as a premium.
+        /// </summary>
+        public static IHtmlContent TwoColsHorizontalFormWholeNumber(
+            this IHtmlHelper htmlHelper,
+            string label,
+            string forExpression,
+            bool isRequired = false,
+            string placeholder = "0")
+        {
+            var labelTag = new TagBuilder("label");
+            labelTag.AddCssClass("col-lg-2 col-form-label text-right");
+            if (isRequired)
+                labelTag.AddCssClass("required");
+            labelTag.InnerHtml.Append(label);
+
+            var htmlAttributes = new Dictionary<string, object>
+            {
+                { "class", "form-control" },
+                { "placeholder", placeholder },
+                { "type", "text" }
+            };
+
+            var inputTag = htmlHelper.TextBox(forExpression, null, htmlAttributes);
+
+            var inputColumn = new TagBuilder("div");
+            inputColumn.AddCssClass("col-lg-3");
+            inputColumn.InnerHtml.AppendHtml(inputTag);
+
+            // Included when isRequired is false so range and cross-field errors still render.
+            var validationMessage = htmlHelper.ValidationMessage(forExpression, null, new { @class = "text-danger" });
+            inputColumn.InnerHtml.AppendHtml(validationMessage);
+
+            var container = new HtmlContentBuilder();
+            container.AppendHtml(labelTag);
+            container.AppendHtml(inputColumn);
+
+            return container;
+        }
+
         public static IHtmlContent TwoColsHorizontalFormCheckBox(this IHtmlHelper htmlHelper, string label, string forExpression, string id = "", bool useSwitch = true)
         {
             var labelTag = new TagBuilder("label");

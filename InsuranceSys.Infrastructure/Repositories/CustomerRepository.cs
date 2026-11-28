@@ -259,6 +259,8 @@ namespace InsuranceSys.Infrastructure.Repositories
                 existing.PolicyNumber = policyDetails.PolicyNumber;
                 existing.PolicyStartDate = policyDetails.PolicyStartDate;
                 existing.PolicyDueDate = policyDetails.PolicyDueDate;
+                existing.PolicyTermYears = policyDetails.PolicyTermYears;
+                existing.PremiumPaymentTermYears = policyDetails.PremiumPaymentTermYears;
                 existing.Company = policyDetails.Company;
                 existing.GrosssPremium = policyDetails.GrosssPremium;
                 existing.NetPremium = policyDetails.NetPremium;

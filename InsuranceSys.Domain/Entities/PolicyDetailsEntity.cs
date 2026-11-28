@@ -19,7 +19,14 @@ namespace InsuranceSys.Domain.Entities
         public int InsuranceTypeID { get; set; }
         public string PolicyNumber { get; set; } = string.Empty;        
         public DateTime? PolicyStartDate { get; set; }        
-        public DateTime? PolicyDueDate { get; set; }        
+        public DateTime? PolicyDueDate { get; set; }
+
+        /// <summary>Optional policy term in whole years. Null when no term was entered.</summary>
+        public int? PolicyTermYears { get; set; }
+
+        /// <summary>Optional premium payment term in whole years. Null when no term was entered.</summary>
+        public int? PremiumPaymentTermYears { get; set; }
+
         public string Company { get; set; } = string.Empty;               
         public decimal? GrosssPremium { get; set; }        
         public decimal? NetPremium { get; set; }        

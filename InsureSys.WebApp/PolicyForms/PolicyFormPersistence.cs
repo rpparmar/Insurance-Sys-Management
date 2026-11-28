@@ -25,6 +25,8 @@ namespace Insurancesys.web.PolicyForms
                 PolicyNumber = source.PolicyNumber,
                 PolicyStartDate = source.PolicyStartDate,
                 PolicyDueDate = source.PolicyDueDate,
+                PolicyTermYears = source.PolicyTermYears,
+                PremiumPaymentTermYears = source.PremiumPaymentTermYears,
                 Company = source.Company,
                 GrosssPremium = source.GrosssPremium,
                 NetPremium = source.NetPremium,
