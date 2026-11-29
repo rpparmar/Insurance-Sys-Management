@@ -33,6 +33,63 @@ namespace InsuranceSys.Domain
         {
             public const int DefaultPageSize = 10;
         }
+        /// <summary>
+        /// Limits and header names for the agency email and SMS gateway.
+        /// </summary>
+        public static class CommunicationSettings
+        {
+            /// <summary>SMTP timeout used when the agency has not saved one.</summary>
+            public const int DefaultEmailTimeoutSeconds = 30;
+
+            /// <summary>HTTP timeout for one SMS gateway test call.</summary>
+            public const int SmsHttpTimeoutSeconds = 30;
+
+            /// <summary>Header that carries the decrypted SMS API key on the gateway POST.</summary>
+            public const string SmsApiKeyHeaderName = "X-Api-Key";
+        }
+
+        /// <summary>
+        /// Messages for agency gateway save and settings-test sends.
+        /// </summary>
+        public static class CommunicationMessages
+        {
+            /// <summary>Shown after SMTP fields are stored.</summary>
+            public const string EmailSettingsSaved = "Email settings saved.";
+
+            /// <summary>Shown after SMS fields are stored.</summary>
+            public const string SmsSettingsSaved = "SMS settings saved.";
+
+            /// <summary>Subject of the settings test email.</summary>
+            public const string SettingsTestEmailSubject = "Settings test";
+
+            /// <summary>Plain body of the settings test email.</summary>
+            public const string SettingsTestEmailBody = "This is a settings test message from your agency email configuration.";
+
+            /// <summary>Shown when the settings test email is accepted by the SMTP server.</summary>
+            public const string SettingsTestEmailSent = "Test email sent.";
+
+            /// <summary>Plain body of the settings test SMS.</summary>
+            public const string SettingsTestSmsBody = "This is a settings test message from your agency SMS configuration.";
+
+            /// <summary>Shown when the SMS gateway accepts the settings test.</summary>
+            public const string SettingsTestSmsSent = "Test SMS sent.";
+
+            /// <summary>Shown when saved SMTP settings cannot be used.</summary>
+            public const string EmailNotConfigured = "Email is not configured.";
+
+            /// <summary>Shown when the SMTP server rejects or cannot complete the test.</summary>
+            public const string EmailSendFailed = "The test email could not be sent.";
+
+            /// <summary>Shown when SMS is turned off or the gateway address is empty.</summary>
+            public const string SmsNotConfigured = "SMS is not configured.";
+
+            /// <summary>Shown when the gateway address is not an allowed public HTTPS URL.</summary>
+            public const string SmsGatewayNotAllowed = "SMS gateway address is not allowed.";
+
+            /// <summary>Shown when the SMS gateway rejects or cannot complete the test.</summary>
+            public const string SmsSendFailed = "The test SMS could not be sent.";
+        }
+
         public static class ScriptMessages
         {
             public const string MsgStatusChangeSuccess = "Status changed successfully";

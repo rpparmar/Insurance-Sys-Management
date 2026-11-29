@@ -1,5 +1,5 @@
 /**
- * Settings page interactions: global client-side search, left-nav scroll, and Phase 1 action placeholders.
+ * Settings page interactions: client-side search, left-nav scroll, and agency gateway save and test posts.
  */
 (function ($) {
     'use strict';
@@ -30,7 +30,7 @@
             this.bindSearch();
             this.bindNavigation();
             this.bindScrollSpy();
-            this.bindPlaceholderActions();
+            this.bindActions();
         },
 
         debounce: function (func, wait) {
@@ -180,10 +180,149 @@
             this.$navLinks.filter('[href="#' + sectionId + '"]').addClass('active');
         },
 
-        bindPlaceholderActions: function () {
+        bindActions: function () {
+            const self = this;
             this.$page.on('submit', '#frmSettings', function (e) {
                 e.preventDefault();
             });
+
+            this.$page.on('click', '#btnSaveSettings', function () {
+                self.saveSettings($(this));
+            });
+
+            this.$page.on('click', '#btnSendTestEmail', function () {
+                self.sendTestEmail($(this));
+            });
+        },
+
+        post: function (url, data) {
+            const token = this.$page.find('input[name="__RequestVerificationToken"]').val();
+            return $.ajax({
+                url: url,
+                type: 'POST',
+                data: data,
+                headers: { 'RequestVerificationToken': token }
+            });
+        },
+
+        readResult: function (data, xhr) {
+            if (data && typeof data.success === 'boolean') {
+                return data;
+            }
+
+            const body = xhr && xhr.responseJSON;
+            if (body && typeof body.success === 'boolean') {
+                return body;
+            }
+
+            if (body && body.message) {
+                return { success: false, message: body.message };
+            }
+
+            return null;
+        },
+
+        showResult: function (result, xhr) {
+            if (!result) {
+                const status = xhr ? xhr.status : 0;
+                const responseUrl = xhr && xhr.responseURL ? xhr.responseURL : '';
+                const isAccessDenied = status === 401
+                    || status === 403
+                    || responseUrl.indexOf('AccessDenied') !== -1;
+                if (isAccessDenied) {
+                    window.location = '/Account/AccessDenied';
+                    return;
+                }
+
+                toastr.error('Unable to complete the settings request.');
+                return;
+            }
+
+            if (result.success) {
+                toastr.success(result.message || 'Saved.');
+                return;
+            }
+
+            toastr.error(result.message || 'Unable to complete the settings request.');
+        },
+
+        formValidator: function () {
+            const $form = this.$page.find('#frmSettings');
+            return $form.data('validator') || $form.validate();
+        },
+
+        fieldsAreValid: function (selector) {
+            const validator = this.formValidator();
+            let isValid = true;
+            this.$page.find(selector).each(function () {
+                if (!this.name || !validator.element(this)) {
+                    if (this.name) {
+                        isValid = false;
+                    }
+                }
+            });
+            return isValid;
+        },
+
+        showFieldErrors: function (errors) {
+            if (!errors) {
+                return false;
+            }
+
+            this.formValidator().showErrors(errors);
+            return true;
+        },
+
+        saveSettings: function ($button) {
+            const self = this;
+            if (!this.fieldsAreValid('#emailSettings .js-setting-division:first input, #emailSettings .js-setting-division:first textarea')) {
+                return;
+            }
+
+            const $testRecipient = this.$page.find('[name="TestRecipientEmail"]');
+            $testRecipient.removeClass('input-validation-error');
+            this.$page.find('[data-valmsg-for="TestRecipientEmail"]').empty().removeClass('field-validation-error').addClass('field-validation-valid');
+
+            const formData = this.$page.find('#frmSettings').serialize();
+            this.setBusy($button, true);
+            this.post('/Settings/SaveEmailSettings', formData).done(function (data, _status, xhr) {
+                self.showResult(self.readResult(data, xhr), xhr);
+            }).fail(function (xhr) {
+                if (self.showFieldErrors(xhr.responseJSON && xhr.responseJSON.errors)) {
+                    return;
+                }
+
+                self.showResult(self.readResult(null, xhr), xhr);
+            }).always(function () {
+                self.setBusy($button, false);
+            });
+        },
+
+        sendTestEmail: function ($button) {
+            const self = this;
+            const $field = this.$page.find('[name="TestRecipientEmail"]');
+            if (!$field.length || !this.formValidator().element($field[0])) {
+                return;
+            }
+
+            this.setBusy($button, true);
+            this.post('/Settings/SendTestEmail', {
+                testRecipientEmail: $field.val()
+            }).done(function (response, _status, xhr) {
+                self.showResult(self.readResult(response, xhr), xhr);
+            }).fail(function (xhr) {
+                if (self.showFieldErrors(xhr.responseJSON && xhr.responseJSON.errors)) {
+                    return;
+                }
+
+                self.showResult(self.readResult(null, xhr), xhr);
+            }).always(function () {
+                self.setBusy($button, false);
+            });
+        },
+
+        setBusy: function ($button, isBusy) {
+            $button.prop('disabled', isBusy);
         }
     };
 

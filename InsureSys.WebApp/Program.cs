@@ -9,6 +9,8 @@ using Insurancesys.web.PolicyForms.Handlers;
 using InsuranceSys.Infrastructure.Database;
 using InsuranceSys.Infrastructure.Database.Interface;
 using InsuranceSys.Infrastructure.Logging;
+using InsuranceSys.Domain;
+using InsuranceSys.Infrastructure.Messaging;
 using InsuranceSys.Infrastructure.Repositories;
 using InsuranceSys.Infrastructure.Utility;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -282,6 +284,16 @@ namespace Insurancesys.web
             builder.Services.AddScoped<ICountryService, CountryRepository>();
             builder.Services.AddScoped<IStateService, StateRepository>();
 
+            builder.Services.AddScoped<IAgencyCommunicationSettingsService, AgencyCommunicationSettingsRepository>();
+            builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+            builder.Services.AddHttpClient<ITextMessageSender, HttpTextMessageSender>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(Constants.CommunicationSettings.SmsHttpTimeoutSeconds);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false
+            });
         }
     }
 }

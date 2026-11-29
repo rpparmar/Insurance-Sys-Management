@@ -9,7 +9,6 @@
   <ItemGroup>
     <Compile Remove="Database\AppDBContext.cs" />
     <Compile Remove="Database\ConnectionStringProvider.cs" />
-    <Compile Remove="Database\EfdbContextDesignTimeFactory.cs" />
     <Compile Remove="Database\EFdbContextFactory.cs" />
     <Compile Remove="Database\EfRepositoryBase.cs" />
     <Compile Remove="Database\Interface\IConnectionStringProvider.cs" />
@@ -19,6 +18,7 @@
 
   <ItemGroup>
     <PackageReference Include="AutoMapper" Version="16.1.1" />
+    <PackageReference Include="MailKit" Version="5.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.2" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.2">
       <PrivateAssets>all</PrivateAssets>

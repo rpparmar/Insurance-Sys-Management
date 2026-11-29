@@ -94,7 +94,8 @@
                                     $"{emailPrefix}.{nameof(Model.EmailSettings.SmtpHost)}",
                                     false,
                                     "smtp.example.com",
-                                    255)
+                                    255,
+                                    true)
                             </div>
                             <div class="js-setting-item" data-search-terms="smtp port">
                                 @Html.AccordianBaseNumberBox(
@@ -113,7 +114,8 @@
                                     $"{emailPrefix}.{nameof(Model.EmailSettings.UserName)}",
                                     false,
                                     "SMTP user name",
-                                    256)
+                                    256,
+                                    true)
                             </div>
                             <div class="js-setting-item" data-search-terms="password app password credentials">
                                 @Html.AccordianBasePasswordBox(
@@ -121,7 +123,7 @@
                                     $"{emailPrefix}.{nameof(Model.EmailSettings.Password)}",
                                     new HtmlHelpers.AccordianPasswordOptions
                                     {
-                                        Placeholder = "Enter password",
+                                        Placeholder = "Leave blank to keep the saved password",
                                         AutoComplete = "new-password"
                                     })
                             </div>
@@ -142,7 +144,8 @@
                                     $"{emailPrefix}.{nameof(Model.EmailSettings.Domain)}",
                                     false,
                                     "Optional SMTP domain",
-                                    255)
+                                    255,
+                                    true)
                             </div>
                             <div class="js-setting-item" data-search-terms="ssl tls encryption secure">
                                 @Html.AccordianBaseFormCheckBox(
