@@ -1,8 +1,9 @@
 namespace Insurancesys.web.Models.Dashboard;
 
 /// <summary>
-/// Why a policy appears on the upcoming renewals list.
-/// Due is a premium payment. Renewal is a policy term ending inside the window.
+/// Why a row appears on the dashboard review list.
+/// Due is a premium payment. Renewal remains for a row already classified that way.
+/// Birthday and anniversary are customer occasions.
 /// </summary>
 public enum PremiumObligationKind
 {
@@ -13,6 +14,17 @@ public enum PremiumObligationKind
 
     /// <summary>
     /// The policy term renews inside the upcoming window.
+    /// New policy rows use <see cref="Due"/> instead.
     /// </summary>
-    Renewal = 1
+    Renewal = 1,
+
+    /// <summary>
+    /// The customer's birthday falls today or within the next 7 days.
+    /// </summary>
+    Birthday = 2,
+
+    /// <summary>
+    /// The customer's anniversary falls today or within the next 7 days.
+    /// </summary>
+    Anniversary = 3
 }

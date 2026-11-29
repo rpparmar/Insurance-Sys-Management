@@ -34,6 +34,17 @@ namespace InsuranceSys.Domain.Entities
         public decimal? NCB { get; set; }
         public string? Dealer { get; set; }
         public string? SM { get; set; }
+
+        /// <summary>
+        /// When false, a renewal SMS is not sent for this policy. Birthday and anniversary ignore this switch.
+        /// </summary>
+        public bool RenewalSmsEnabled { get; set; } = true;
+
+        /// <summary>
+        /// When false, a renewal email is not sent for this policy. Birthday and anniversary ignore this switch.
+        /// </summary>
+        public bool RenewalEmailEnabled { get; set; } = true;
+
         public bool IsActive { get; set; }
         public bool IsDeleted { get; set; }
         public DateTime? CreatedOn { get; set; }

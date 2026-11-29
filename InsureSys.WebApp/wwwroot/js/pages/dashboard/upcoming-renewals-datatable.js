@@ -1,9 +1,8 @@
 "use strict";
 
 /**
- * Renders the upcoming renewals KTDatatable from the JSON payload beside the host.
- * KTDatatable is already provided by the global Metronic script bundle.
- * The reminder button is presentation only and does not call the server.
+ * Renders the review-list KTDatatable from the JSON payload beside the host.
+ * Send reminder posts one row to Dashboard/SendReminder and does not send on its own.
  */
 var KTDashboardUpcomingRenewals = function () {
     var initialized = false;
@@ -19,6 +18,10 @@ var KTDashboardUpcomingRenewals = function () {
     };
 
     var formatRupee = function (value) {
+        if (value === null || value === undefined || value === "") {
+            return "";
+        }
+
         return "\u20B9 " + Number(value).toLocaleString("en-IN");
     };
 
@@ -45,16 +48,102 @@ var KTDashboardUpcomingRenewals = function () {
             return '<span class="label label-lg label-light-primary label-inline">Renewal</span>';
         }
 
+        if (kind === "Birthday") {
+            return '<span class="label label-lg label-light-success label-inline">Birthday</span>';
+        }
+
+        if (kind === "Anniversary") {
+            return '<span class="label label-lg label-light-info label-inline">Anniversary</span>';
+        }
+
         return escapeHtml(kind);
     };
 
     var reminderButton = function (row) {
         var customerName = (String(row.firstName || "") + " " + String(row.lastName || "")).trim();
+        var occasion = String(row.occasion || row.obligationKind || "");
         var policyNumber = String(row.policyNumber || "");
-        var label = "Send reminder to " + customerName + " for policy " + policyNumber;
+        var label = occasion === "Due"
+            ? "Send reminder to " + customerName + " for policy " + policyNumber
+            : "Send " + occasion.toLowerCase() + " reminder to " + customerName;
+        var policyAttr = occasion === "Due" && row.policyId != null
+            ? ' data-policy-id="' + escapeHtml(row.policyId) + '"'
+            : "";
 
-        return '<button type="button" class="btn btn-sm btn-light-primary font-weight-bold js-dashboard-send-reminder" aria-label="' +
-            escapeHtml(label) + '"><i class="flaticon2-bell-2"></i> Send reminder</button>';
+        return '<button type="button" class="btn btn-sm btn-light-primary font-weight-bold js-dashboard-send-reminder"' +
+            ' data-encrypted-customer-id="' + escapeHtml(row.encryptedCustomerId) + '"' +
+            ' data-occasion="' + escapeHtml(occasion) + '"' +
+            policyAttr +
+            ' aria-label="' + escapeHtml(label) + '"><i class="flaticon2-bell-2"></i> Send reminder</button>';
+    };
+
+    var showToast = function (level, message) {
+        if (typeof toastr === "undefined") {
+            return;
+        }
+
+        if (level === "success") {
+            toastr.success(message);
+            return;
+        }
+
+        if (level === "info") {
+            toastr.info(message);
+            return;
+        }
+
+        if (level === "error") {
+            toastr.error(message);
+            return;
+        }
+
+        toastr.warning(message);
+    };
+
+    var sendReminder = function (button) {
+        var host = document.getElementById("kt_dashboard_upcoming_renewals");
+        var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+        var token = tokenInput ? tokenInput.value : "";
+        var url = host ? host.getAttribute("data-send-url") : "";
+        if (!url || !token) {
+            showToast("error", "Unable to send the reminder.");
+            return;
+        }
+
+        var occasion = button.getAttribute("data-occasion") || "";
+        var payload = {
+            __RequestVerificationToken: token,
+            encryptedCustomerId: button.getAttribute("data-encrypted-customer-id") || "",
+            occasion: occasion
+        };
+        if (occasion === "Due") {
+            payload.policyId = button.getAttribute("data-policy-id") || "";
+        }
+
+        button.disabled = true;
+        jQuery.ajax({
+            url: url,
+            type: "POST",
+            data: payload,
+            headers: { RequestVerificationToken: token }
+        }).done(function (response) {
+            var message = response && response.message ? response.message : "Unable to send the reminder.";
+            if (response && response.alreadySent) {
+                showToast("info", message);
+                return;
+            }
+
+            if (response && response.success) {
+                showToast("success", message);
+                return;
+            }
+
+            showToast("warning", message);
+        }).fail(function () {
+            showToast("error", "Unable to send the reminder.");
+        }).always(function () {
+            button.disabled = false;
+        });
     };
 
     var readItems = function (host) {
@@ -189,7 +278,7 @@ var KTDashboardUpcomingRenewals = function () {
                     },
                     {
                         field: "obligationKind",
-                        title: "Due / renewal",
+                        title: "Kind",
                         width: 130,
                         autoHide: false,
                         template: function (row) {
@@ -218,6 +307,7 @@ var KTDashboardUpcomingRenewals = function () {
 
             jQuery(host).on("click", ".js-dashboard-send-reminder", function (event) {
                 event.preventDefault();
+                sendReminder(this);
             });
 
             initialized = true;

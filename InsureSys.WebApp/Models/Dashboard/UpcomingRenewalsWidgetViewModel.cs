@@ -43,20 +43,35 @@ public sealed class UpcomingRenewalsWidgetViewModel
         var payload = new
         {
             elementId = ElementId,
-            items = Items.Select(row => new
-            {
-                serialNumber = row.SerialNumber,
-                policyType = row.PolicyType,
-                firstName = row.FirstName,
-                lastName = row.LastName,
-                insurerName = row.InsurerName,
-                policyNumber = row.PolicyNumber,
-                premiumDate = row.PremiumDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                lastPremium = row.LastPremium,
-                obligationKind = row.ObligationKind.ToString()
-            })
+            items = Items.Select(ToClientRow)
         };
 
         return JsonSerializer.Serialize(payload, ClientJsonOptions);
+    }
+
+    /// <summary>
+    /// Client fields for one row. The policy id is included only for a due row, and the raw customer id is never included.
+    /// </summary>
+    private static Dictionary<string, object?> ToClientRow(UpcomingRenewalRowViewModel row)
+    {
+        var client = new Dictionary<string, object?>
+        {
+            ["serialNumber"] = row.SerialNumber,
+            ["policyType"] = row.PolicyType,
+            ["firstName"] = row.FirstName,
+            ["lastName"] = row.LastName,
+            ["insurerName"] = row.InsurerName,
+            ["policyNumber"] = row.PolicyNumber,
+            ["premiumDate"] = row.PremiumDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["lastPremium"] = row.LastPremium,
+            ["obligationKind"] = row.ObligationKind.ToString(),
+            ["occasion"] = row.ObligationKind.ToString(),
+            ["encryptedCustomerId"] = row.EncryptedCustomerId
+        };
+
+        if (row.ObligationKind == PremiumObligationKind.Due && row.PolicyId.HasValue)
+            client["policyId"] = row.PolicyId.Value;
+
+        return client;
     }
 }

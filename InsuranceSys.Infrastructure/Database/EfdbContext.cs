@@ -26,6 +26,7 @@ namespace InsuranceSys.Infrastructure.Database
         public DbSet<PolicyPaymentDetailsEntity> EFPolicyPayment { get; set; }
         public DbSet<FirePolicyRiskDetailsEntity> EFFirePolicyRiskDetails { get; set; }
         public DbSet<BurglaryPolicyRiskDetailsEntity> EFBurglaryPolicyRiskDetails { get; set; }
+        public DbSet<CustomerNotificationLogEntity> EFCustomerNotificationLogs { get; set; }
         public DbSet<AppLogEntity> AppLogs { get; set; }
         
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -49,7 +50,36 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.Property(e => e.SmsReminderEnabled).HasDefaultValue(true);
                 entity.Property(e => e.EmailReminderEnabled).HasDefaultValue(true);
             });
-            modelBuilder.Entity<PolicyDetailsEntity>().ToTable("PolicyDetails");            
+            modelBuilder.Entity<PolicyDetailsEntity>(entity =>
+            {
+                entity.ToTable("PolicyDetails");
+                entity.Property(e => e.RenewalSmsEnabled).HasDefaultValue(true);
+                entity.Property(e => e.RenewalEmailEnabled).HasDefaultValue(true);
+            });
+            modelBuilder.Entity<CustomerNotificationLogEntity>(entity =>
+            {
+                entity.ToTable("CustomerNotificationLog");
+                entity.HasKey(e => e.CustomerNotificationLogId);
+                entity.Property(e => e.CustomerNotificationLogId).UseIdentityColumn();
+                entity.Property(e => e.Channel)
+                    .HasConversion<string>()
+                    .HasMaxLength(16)
+                    .IsRequired();
+                entity.Property(e => e.Occasion)
+                    .HasConversion<string>()
+                    .HasMaxLength(32)
+                    .IsRequired();
+                entity.Property(e => e.Status)
+                    .HasConversion<string>()
+                    .HasMaxLength(16)
+                    .IsRequired();
+                entity.Property(e => e.FailureReason).HasMaxLength(200);
+                entity.Property(e => e.OccasionDate).HasColumnType("date");
+                entity.Property(e => e.SentOnUtc).HasColumnType("datetime2");
+                entity.HasIndex(e => new { e.CustomerId, e.PolicyId, e.Channel, e.Occasion, e.OccasionDate })
+                    .IsUnique()
+                    .HasDatabaseName("UX_CustomerNotificationLog_Customer_Policy_Channel_Occasion_Date");
+            });            
             modelBuilder.Entity<PolicyVehicleDetailsEntity>().ToTable("VehicleDetails");
             modelBuilder.Entity<PolicyPaymentDetailsEntity>().ToTable("PolicyPayment");
             modelBuilder.Entity<FirePolicyRiskDetailsEntity>(entity =>

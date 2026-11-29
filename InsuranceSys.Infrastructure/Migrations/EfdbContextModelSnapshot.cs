@@ -326,6 +326,55 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.ToTable("CustomersInfo", (string)null);
                 });
 
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.CustomerNotificationLogEntity", b =>
+                {
+                    b.Property<long>("CustomerNotificationLogId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("CustomerNotificationLogId"));
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Occasion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateOnly>("OccasionDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("PolicyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SentOnUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("CustomerNotificationLogId");
+
+                    b.HasIndex("CustomerId", "PolicyId", "Channel", "Occasion", "OccasionDate")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CustomerNotificationLog_Customer_Policy_Channel_Occasion_Date")
+                        .HasFilter("[PolicyId] IS NOT NULL");
+
+                    b.ToTable("CustomerNotificationLog", (string)null);
+                });
+
             modelBuilder.Entity("InsuranceSys.Domain.Entities.FirePolicyRiskDetailsEntity", b =>
                 {
                     b.Property<int>("FirePolicyRiskDetailsId")
@@ -674,6 +723,16 @@ namespace InsuranceSys.Infrastructure.Migrations
 
                     b.Property<int?>("PremiumPaymentTermYears")
                         .HasColumnType("int");
+
+                    b.Property<bool>("RenewalEmailEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("RenewalSmsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<string>("SM")
                         .HasColumnType("nvarchar(max)");

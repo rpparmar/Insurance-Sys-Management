@@ -39,6 +39,8 @@
                                                 <option value="">All</option>
                                                 <option value="Due">Due</option>
                                                 <option value="Renewal">Renewal</option>
+                                                <option value="Birthday">Birthday</option>
+                                                <option value="Anniversary">Anniversary</option>
                                             </select>
                                         </div>
                                     </div>
@@ -48,13 +50,16 @@
                     </div>
                     <!--end::Search Form-->
                     <!--begin: Datatable-->
-                    <div class="datatable datatable-bordered datatable-head-custom" id="@Model.ElementId"></div>
+                    @Html.AntiForgeryToken()
+                    <div class="datatable datatable-bordered datatable-head-custom"
+                         id="@Model.ElementId"
+                         data-send-url="@Url.Action("SendReminder", "Dashboard")"></div>
                     <script type="application/json" id="@(Model.ElementId)-data">@Html.Raw(Model.ToClientJson())</script>
                     <!--end: Datatable-->
                 }
                 else
                 {
-                    <p class="text-muted mb-0">No policies are due or up for renewal in the next 30 days.</p>
+                    <p class="text-muted mb-0">No policies are due in the next 30 days, and no birthdays or anniversaries fall in the next 7 days.</p>
                 }
             </div>
         </div>
