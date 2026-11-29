@@ -2,14 +2,10 @@ namespace Insurancesys.web.Models.Dashboard;
 
 /// <summary>
 /// Page model for the executive dashboard.
-/// Stat tiles and sales charts stay on the static sample. The review list is loaded for the signed-in agency.
+/// Stat tiles and sales charts stay on the static sample. The review grids load on their own.
 /// </summary>
 public sealed class DashboardViewModel
 {
-    private const string UpcomingRenewalsElementId = "kt_dashboard_upcoming_renewals";
-    private const string UpcomingRenewalsTitle = "Upcoming Renewals & Due Premium";
-    private const string UpcomingRenewalsSubtitle = "Policies due in 30 days, and birthdays or anniversaries in the next 7 days";
-
     private static readonly string[] SampleSalesMonths = ["May", "Jun", "Jul", "Aug", "Sep", "Oct"];
 
     /// <summary>
@@ -28,18 +24,7 @@ public sealed class DashboardViewModel
     public IReadOnlyList<SalesColumnChartViewModel> SalesCharts { get; init; } = [];
 
     /// <summary>
-    /// Full-width renewals card under the charts. Items are empty when nothing is due.
-    /// </summary>
-    public UpcomingRenewalsWidgetViewModel UpcomingRenewals { get; init; } = new()
-    {
-        ElementId = UpcomingRenewalsElementId,
-        Title = UpcomingRenewalsTitle,
-        Subtitle = UpcomingRenewalsSubtitle
-    };
-
-    /// <summary>
     /// Builds the stat tiles and sales charts from static sample metrics.
-    /// The review list shell is empty here; the dashboard fills it from the signed-in agency.
     /// </summary>
     public static DashboardViewModel CreatePhaseOneSample()
     {
@@ -85,8 +70,7 @@ public sealed class DashboardViewModel
                     Theme = StatCardTheme.Warning,
                     Icon = StatCardIcon.DuePolicies
                 }
-            ],
-            UpcomingRenewals = CreateUpcomingRenewals()
+            ]
         };
     }
 
@@ -163,19 +147,6 @@ public sealed class DashboardViewModel
                     Values = [176000m, 168000m, 183000m, 191000m, 188000m, 204000m]
                 }
             ]
-        };
-    }
-
-    /// <summary>
-    /// Empty review-list shell. Live rows are assigned by the dashboard for the signed-in agency.
-    /// </summary>
-    private static UpcomingRenewalsWidgetViewModel CreateUpcomingRenewals()
-    {
-        return new UpcomingRenewalsWidgetViewModel
-        {
-            ElementId = UpcomingRenewalsElementId,
-            Title = UpcomingRenewalsTitle,
-            Subtitle = UpcomingRenewalsSubtitle
         };
     }
 }

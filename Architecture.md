@@ -149,17 +149,17 @@ Current API endpoints:
 - `PolicyForms/` — `PolicyFormCatalog.cs` (template registry) + `PolicyFormTemplateDefinition` (metadata per template)
 
 **Application** (`InsuranceSys.Application`)
-- Service interfaces in `Interface/` (20 interfaces):
+- Service interfaces in `Interface/` (21 interfaces):
   - Master DB: `IMasterLoginService`, `IAgencyOnboardingService`, `ISubUsersService`, `ITenantConnectionResolver`, `ITenantConnectionCache`
-  - Tenant DB: `ICustomerService`, `ILeadService`, `ILeadRepository`, `ILeadStatusService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `IDropDownBinderService`, `ILoginService`, `IPolicyFormResolver`, `IAgencyCommunicationSettingsService`, `IEmailSender`, `ITextMessageSender`, `IDashboardReminderReviewService`
+  - Tenant DB: `ICustomerService`, `ILeadService`, `ILeadRepository`, `ILeadStatusService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `IDropDownBinderService`, `ILoginService`, `IPolicyFormResolver`, `IAgencyCommunicationSettingsService`, `IEmailSender`, `ITextMessageSender`, `IDashboardReminderReviewService`, `IDashboardReviewGridService`
 - DTOs in `DTO/`: `AgencyDetailsDto`, `OnboardAgencyDto`, `SubUserUpsertDto`, `DropdownItemDto`, `TenantConnectionInfo`, `AgencyCommunicationSettingsDto`, `AgencyEmailSettingsDto`, `AgencySmsSettingsDto`, `MessageSendResult`
 - `PolicyForms/` — `PolicyFormDescriptor`, `PolicyFormResolver` (maps InsuranceTypeCode to slug/icon/partial/prefix)
 - `LeadService.cs` — only concrete application-layer service; wraps `ILeadRepository`. All other services are implemented directly by Infrastructure repositories.
 
 **Infrastructure** (`InsuranceSys.Infrastructure`)
-- `Repositories/` — 14 repository implementations:
+- `Repositories/` — 15 repository implementations:
   - Master DB repos: `MasterLoginRepository`, `AgencyOnboardingRepository`, `SubUsersRepository`
-  - Tenant DB repos: `CustomerRepository`, `LeadRepository`, `LeadStatusRepository`, `InsuranceTypeRepository`, `CompanyRepository`, `CountryRepository`, `StateRepository`, `DropDownBinderRepository`, `LoginRepository`, `AgencyCommunicationSettingsRepository`, `DashboardReminderReviewRepository`
+  - Tenant DB repos: `CustomerRepository`, `LeadRepository`, `LeadStatusRepository`, `InsuranceTypeRepository`, `CompanyRepository`, `CountryRepository`, `StateRepository`, `DropDownBinderRepository`, `LoginRepository`, `AgencyCommunicationSettingsRepository`, `DashboardReminderReviewRepository`, `DashboardReviewGridRepository`
 - `Messaging/` — `SmtpEmailSender` (MailKit) implements `IEmailSender`; `HttpTextMessageSender` implements `ITextMessageSender`
 - `Database/` — dual DB access:
   - EF Core: `EfdbContext` (tenant; DbSets include `EFFirePolicyRiskDetails`, `EFBurglaryPolicyRiskDetails`, `EFAgencyCommunicationSettings`, and `EFCustomerNotificationLogs`), `MasterDbContext` (master), `EFdbContextProvider`. `EfdbContextDesignTimeFactory.cs` is compiled for EF Core tools. It uses a placeholder connection and does not open a tenant database.
@@ -302,7 +302,13 @@ An AgencyAdmin GET loads the single tenant row `AgencyCommunicationSettings` (`A
 
 ### Dashboard reminder review
 
-The review list on `Dashboard/Index` is loaded from the signed-in agency's tenant. AgencyAdmin and Agent resolve `AgencyId` from the same claim other tenant pages use. SuperAdmin has no tenant database, sees the empty state on this card, and `Dashboard/SendReminder` rejects that role before a tenant connection is opened.
+The executive dashboard shows three server-side grids for the signed-in agency. The full-width card, "Upcoming Renewals & Due Premium", lists only policies due in the next 30 days. Under it, "Upcoming Anniversaries" is the left card and "Upcoming Birthdays" is the right card. Each is half width (`col-xl-6 col-lg-6 col-md-12 col-sm-12`) and covers the next 7 days. A narrow screen stacks those two cards.
+
+All three grids use the customer-list DataTables pattern (`LoadGridData`, the same pager, and horizontal plus vertical scrolling). They read the tenant through `Dashboard_PolicyRenewals_GetAll`, `Dashboard_Anniversaries_GetAll`, and `Dashboard_Birthdays_GetAll`. Those procedures do not take `AgencyId` and do not read the master database. `Dashboard/Index` renders the empty tables and does not query the tenant. AgencyAdmin and Agent post to one action per grid. SuperAdmin has no tenant database, so each post returns an empty grid before a tenant connection is opened, and `Dashboard/SendReminder` rejects that role. SuperAdmin cannot send.
+
+Stat tiles and both sales charts stay on `DashboardViewModel.CreatePhaseOneSample()`. They are not queried.
+
+Apply `Dashboard_PolicyRenewals_GetAll.sql`, `Dashboard_Anniversaries_GetAll.sql`, and `Dashboard_Birthdays_GetAll.sql` on each existing tenant. `001_TenentDB_Schema.sql` creates the same three procedures for a new tenant. Startup does not run them.
 
 A person sends the reminder from the row. There is no clock, hosted service, or automatic send, and the dashboard GET does not send. Renewal uses the customer channel switch (`Customer.SmsReminderEnabled` or `Customer.EmailReminderEnabled`) and the matching policy switch (`PolicyDetails.RenewalSmsEnabled` or `PolicyDetails.RenewalEmailEnabled`). Birthday and anniversary use the customer channel switch only.
 
@@ -339,6 +345,9 @@ Available stored procedures:
 - `StateMaster_GetAll` — state master grid
 - `AgencyDetails_GetAll` — agency list grid (Master DB)
 - `SubUsers_GetAll_By_AgencyId` — sub-users grid (Master DB, filtered by AgencyId)
+- `Dashboard_PolicyRenewals_GetAll` — policies due in the next 30 days (tenant)
+- `Dashboard_Anniversaries_GetAll` — anniversaries in the next 7 days (tenant)
+- `Dashboard_Birthdays_GetAll` — birthdays in the next 7 days (tenant)
 
 Customer list (`wwwroot/js/pages/customer/_customer.js`) uses `EncryptedCustomerId` for Edit, Delete, and the Policies count link.
 
@@ -489,7 +498,7 @@ Scripts are applied by hand. Startup does not execute them, and it does not migr
 
 - **Full baselines** (`Infrastructure/App_Data/Schema/`): `000_MasterDB_Schema.sql` and `001_TenentDB_Schema.sql`. Use these when scripting a new database. `001` includes `FirePolicyRiskDetails`, `BurglaryPolicyRiskDetails`, and nullable `PolicyTermYears` / `PremiumPaymentTermYears` on `PolicyDetails`. It is not the update for a tenant restored from the `.bak`.
 - **Master DB scripts** (`Infrastructure/App_Data/MasterDB/`): Schema creation, SuperAdmin seeding, tenant restore templates, agency grid SP, sub-user migration scripts (columns, indexes). Fire and Burglary risk tables are not master tables.
-- **Tenant DB scripts** (`Infrastructure/App_Data/SPs/`): Grid procedures for Customer, Lead, Company, Country, State, InsuranceType, SubUsers, plus numbered updates. `007_InsuranceTypeMaster_FormTemplate.sql` adds template key and icon columns. `008_FireAndBurglaryRiskDetails.sql` creates the two risk tables when they are missing (primary key and a unique `PolicyId`). Run `008` on each existing tenant database. `009_PolicyDetails_PolicyTermYears.sql` adds nullable `PolicyTermYears` and `PremiumPaymentTermYears` on `dbo.PolicyDetails` only when each column is absent. Run `009` on each existing tenant database. Do not add those columns to product tables. EF migration `AddPolicyTermYears` adds the same two columns. Its `Up` was trimmed so it does not recreate tables that already exist on a restored tenant. Do not run it in place of `009` on a live tenant. `010_AgencyCommunicationSettings.sql` creates `dbo.AgencyCommunicationSettings` when it is missing (one email and SMS gateway table per tenant). Run `010` on each existing tenant database. `011_CustomerNotificationLog.sql` creates `dbo.CustomerNotificationLog` when it is missing (unique key on customer, policy, channel, occasion, and occasion date) and adds `RenewalSmsEnabled` and `RenewalEmailEnabled` on `dbo.PolicyDetails` only when each column is absent. Run `011` on each existing tenant database. EF migration `AddCustomerNotificationLog` adds the same reminder objects. Do not run it in place of `011` on a live tenant, and do not edit the `.bak`.
+- **Tenant DB scripts** (`Infrastructure/App_Data/SPs/`): Grid procedures for Customer, Lead, Company, Country, State, InsuranceType, SubUsers, and the three dashboard review grids, plus numbered updates. `007_InsuranceTypeMaster_FormTemplate.sql` adds template key and icon columns. `008_FireAndBurglaryRiskDetails.sql` creates the two risk tables when they are missing (primary key and a unique `PolicyId`). Run `008` on each existing tenant database. `009_PolicyDetails_PolicyTermYears.sql` adds nullable `PolicyTermYears` and `PremiumPaymentTermYears` on `dbo.PolicyDetails` only when each column is absent. Run `009` on each existing tenant database. Do not add those columns to product tables. EF migration `AddPolicyTermYears` adds the same two columns. Its `Up` was trimmed so it does not recreate tables that already exist on a restored tenant. Do not run it in place of `009` on a live tenant. `010_AgencyCommunicationSettings.sql` creates `dbo.AgencyCommunicationSettings` when it is missing (one email and SMS gateway table per tenant). Run `010` on each existing tenant database. `011_CustomerNotificationLog.sql` creates `dbo.CustomerNotificationLog` when it is missing (unique key on customer, policy, channel, occasion, and occasion date) and adds `RenewalSmsEnabled` and `RenewalEmailEnabled` on `dbo.PolicyDetails` only when each column is absent. Run `011` on each existing tenant database. EF migration `AddCustomerNotificationLog` adds the same reminder objects. Do not run it in place of `011` on a live tenant, and do not edit the `.bak`. `Dashboard_PolicyRenewals_GetAll.sql`, `Dashboard_Anniversaries_GetAll.sql`, and `Dashboard_Birthdays_GetAll.sql` are the dashboard grids. Run them on each existing tenant. `001_TenentDB_Schema.sql` creates the same procedures for a new tenant. Startup does not run them.
 - **Sequences** (`Infrastructure/App_Data/Sequance/`): `LeadManagement_Seq`
 
 ### Docker

@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.Security.Claims;
+using Insurancesys.web.Helper;
+using Insurancesys.web.Models.Common;
 using Insurancesys.web.Models.Dashboard;
+using InsuranceSys.Application;
 using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain.Enums;
@@ -12,7 +15,7 @@ namespace Insurancesys.web.Controllers;
 
 /// <summary>
 /// Serves the executive dashboard. Stat tiles and sales charts stay on the static sample.
-/// The review list is loaded from the signed-in agency. A reminder is sent only from Send reminder.
+/// The three review grids load from their own posts. A reminder is sent only from Send reminder.
 /// </summary>
 [Authorize(
     AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
@@ -20,41 +23,73 @@ namespace Insurancesys.web.Controllers;
 public sealed class DashboardController : Controller
 {
     private readonly IDashboardReminderReviewService _review;
+    private readonly IDashboardReviewGridService _grids;
 
     /// <summary>Creates the dashboard for the current cookie session.</summary>
-    public DashboardController(IDashboardReminderReviewService review)
+    public DashboardController(IDashboardReminderReviewService review, IDashboardReviewGridService grids)
     {
         _review = review;
+        _grids = grids;
     }
 
     /// <summary>
-    /// Renders the executive dashboard. Does not send email or SMS.
-    /// SuperAdmin sees the empty review list and does not open a tenant database.
+    /// Renders the executive dashboard shells. Does not send email or SMS and does not open a tenant database.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public IActionResult Index()
     {
-        var sample = DashboardViewModel.CreatePhaseOneSample();
-        IReadOnlyList<UpcomingRenewalRowViewModel> items = [];
-        if (CanUseTenant())
-        {
-            var rows = await _review.GetReviewListAsync(cancellationToken);
-            items = rows.Select(MapRow).ToArray();
-        }
+        return View(DashboardViewModel.CreatePhaseOneSample());
+    }
 
-        return View(new DashboardViewModel
-        {
-            PageTitle = sample.PageTitle,
-            Stats = sample.Stats,
-            SalesCharts = sample.SalesCharts,
-            UpcomingRenewals = new UpcomingRenewalsWidgetViewModel
-            {
-                ElementId = sample.UpcomingRenewals.ElementId,
-                Title = sample.UpcomingRenewals.Title,
-                Subtitle = sample.UpcomingRenewals.Subtitle,
-                Items = items
-            }
-        });
+    /// <summary>
+    /// Returns policies due in the next 30 days.
+    /// SuperAdmin receives an empty grid and no tenant database is opened.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> PolicyRenewals()
+    {
+        if (!CanUseTenant())
+            return Json(new DataTableResponse());
+
+        var result = await DataTableHelper.BuildGridResponseAsync(
+            Request,
+            _grids.GetPolicyRenewalsAsync,
+            _ => KolkataGridParameters(KolkataReminderCalendar.DueWindowDays));
+        return Json(result);
+    }
+
+    /// <summary>
+    /// Returns anniversaries in the next 7 days.
+    /// SuperAdmin receives an empty grid and no tenant database is opened.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> Anniversaries()
+    {
+        if (!CanUseTenant())
+            return Json(new DataTableResponse());
+
+        var result = await DataTableHelper.BuildGridResponseAsync(
+            Request,
+            _grids.GetAnniversariesAsync,
+            _ => KolkataGridParameters(KolkataReminderCalendar.OccasionWindowDays));
+        return Json(result);
+    }
+
+    /// <summary>
+    /// Returns birthdays in the next 7 days.
+    /// SuperAdmin receives an empty grid and no tenant database is opened.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> Birthdays()
+    {
+        if (!CanUseTenant())
+            return Json(new DataTableResponse());
+
+        var result = await DataTableHelper.BuildGridResponseAsync(
+            Request,
+            _grids.GetBirthdaysAsync,
+            _ => KolkataGridParameters(KolkataReminderCalendar.OccasionWindowDays));
+        return Json(result);
     }
 
     /// <summary>
@@ -97,29 +132,17 @@ public sealed class DashboardController : Controller
         return int.TryParse(claim, NumberStyles.None, CultureInfo.InvariantCulture, out var agencyId) && agencyId > 0;
     }
 
-    private static UpcomingRenewalRowViewModel MapRow(DashboardReminderRow row)
+    /// <summary>
+    /// Kolkata business date and window length for a dashboard grid.
+    /// These values are not taken from the request.
+    /// </summary>
+    private static IDictionary<string, object> KolkataGridParameters(int windowDays)
     {
-        return new UpcomingRenewalRowViewModel
+        var today = KolkataReminderCalendar.Today(DateTime.UtcNow);
+        return new Dictionary<string, object>
         {
-            SerialNumber = row.SerialNumber,
-            PolicyType = row.PolicyType,
-            FirstName = row.FirstName,
-            LastName = row.LastName,
-            InsurerName = row.InsurerName,
-            PolicyNumber = row.PolicyNumber,
-            PremiumDate = row.PremiumDate,
-            LastPremium = row.LastPremium,
-            ObligationKind = MapKind(row.Occasion),
-            EncryptedCustomerId = row.EncryptedCustomerId,
-            PolicyId = row.PolicyId
+            ["@AsOfDate"] = today.ToDateTime(TimeOnly.MinValue),
+            ["@WindowDays"] = windowDays
         };
     }
-
-    private static PremiumObligationKind MapKind(InsuranceSys.Domain.Enums.NotificationOccasion occasion)
-        => occasion switch
-        {
-            InsuranceSys.Domain.Enums.NotificationOccasion.Birthday => PremiumObligationKind.Birthday,
-            InsuranceSys.Domain.Enums.NotificationOccasion.Anniversary => PremiumObligationKind.Anniversary,
-            _ => PremiumObligationKind.Due
-        };
 }

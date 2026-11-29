@@ -3,6 +3,11 @@
     Layout = User.IsInRole("SuperAdmin") ? "_SuperAdminLayout" : "_Layout";
     ViewData["Title"] = Model.PageTitle;
 }
+@section Styles {
+    <link href="~/assets/plugins/custom/datatables/datatables.bundle.min.css" rel="stylesheet" type="text/css" />
+    <link href="~/css/custom-datatable.css" rel="stylesheet" type="text/css" />
+    <link href="~/css/listing-grid-loading.css" rel="stylesheet" type="text/css" />
+}
 <!--begin::Subheader-->
 <div class="subheader py-2 py-lg-4 subheader-solid" id="kt_subheader">
     <div class="container-fluid d-flex align-items-center justify-content-between flex-wrap flex-sm-nowrap">
@@ -19,11 +24,20 @@
     <div class="container-fluid">
         @await Html.PartialAsync("Partials/_DashboardStatsRow", Model.Stats)
         @await Html.PartialAsync("Partials/_DashboardChartsRow", Model.SalesCharts)
-        @await Html.PartialAsync("Partials/_DashboardUpcomingRenewals", Model.UpcomingRenewals)
+        @await Html.PartialAsync("Partials/_DashboardReviewLists")
     </div>
 </div>
 <!--end::Entry-->
 @section Scripts {
     <script src="~/js/pages/dashboard/sales-column-charts.js" asp-append-version="true"></script>
-    <script src="~/js/pages/dashboard/upcoming-renewals-datatable.js" asp-append-version="true"></script>
+    @await Html.PartialAsync("_DataTableEssentials")
+    <script>
+        var dashboardGrids = {
+            policyUrl: "@Html.Raw(Url.Action("PolicyRenewals", "Dashboard"))",
+            anniversaryUrl: "@Html.Raw(Url.Action("Anniversaries", "Dashboard"))",
+            birthdayUrl: "@Html.Raw(Url.Action("Birthdays", "Dashboard"))",
+            sendUrl: "@Html.Raw(Url.Action("SendReminder", "Dashboard"))"
+        };
+    </script>
+    <script src="~/js/pages/dashboard/review-grids.js" asp-append-version="true"></script>
 }
