@@ -7,7 +7,7 @@ namespace InsuranceSys.Infrastructure.Migrations
 {
     /// <summary>
     /// Adds the reminder log and the two policy renewal switches.
-    /// Up does not recreate tables that already exist on a restored tenant. Do not run this in place of 010_CustomerNotificationLog.sql.
+    /// Up does not recreate tables that already exist on a restored tenant. Do not run this in place of 011_CustomerNotificationLog.sql.
     /// </summary>
     public partial class AddCustomerNotificationLog : Migration
     {

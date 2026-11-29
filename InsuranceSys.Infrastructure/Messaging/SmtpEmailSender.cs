@@ -1,98 +1,146 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
-using InsuranceSys.Infrastructure.Database.Interface;
+using InsuranceSys.Domain;
+using InsuranceSys.Domain.Entities;
 using InsuranceSys.Infrastructure.Utility;
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
+using Microsoft.Extensions.Logging;
 using MimeKit;
 
-namespace InsuranceSys.Infrastructure.Messaging;
-
-/// <summary>Sends a plain-text email with the agency SMTP settings. The password is decrypted only for the network call.</summary>
-public sealed class SmtpEmailSender : IEmailSender
+namespace InsuranceSys.Infrastructure.Messaging
 {
-    private readonly AgencyGatewaySettingsReader _settings;
-
-    /// <summary>Creates a sender that reads the signed-in agency SMTP row.</summary>
-    public SmtpEmailSender(IEFdbContextProvider contextProvider)
+    /// <summary>
+    /// Sends one plain-text message through the SMTP host stored for the agency.
+    /// </summary>
+    public class SmtpEmailSender : IEmailSender
     {
-        _settings = new AgencyGatewaySettingsReader(contextProvider);
-    }
+        #region Fields & Constants
 
-    /// <inheritdoc />
-    public async Task<OutboundDeliveryResult> SendAsync(
-        string to,
-        string subject,
-        string plainTextBody,
-        CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(to) || string.IsNullOrWhiteSpace(subject))
-            return OutboundDeliveryResult.Fail("Email is not configured.");
+        private readonly ILogger<SmtpEmailSender> _logger;
 
-        var snapshot = await _settings.ReadAsync(cancellationToken);
-        if (!IsConfigured(snapshot))
-            return OutboundDeliveryResult.Fail("Email is not configured.");
+        #endregion
 
-        string password;
-        try
+        #region Constructor
+
+        /// <summary>Creates the sender.</summary>
+        public SmtpEmailSender(ILogger<SmtpEmailSender> logger)
         {
-            password = Cryptography.DecryptUtf16(snapshot!.SmtpPassword!);
-        }
-        catch (Exception ex) when (ex is FormatException or CryptographicException or ArgumentException)
-        {
-            return OutboundDeliveryResult.Fail("Email is not configured.");
+            _logger = logger;
         }
 
-        if (string.IsNullOrEmpty(password))
-            return OutboundDeliveryResult.Fail("Email is not configured.");
+        #endregion
 
-        try
+        #region Public Methods
+
+        /// <summary>
+        /// Decrypts the stored password and sends one message. The password is not written to the result or the log.
+        /// </summary>
+        public async Task<MessageSendResult> SendAsync(
+            AgencyCommunicationSettingsEntity settings,
+            string to,
+            string subject,
+            string plainTextBody,
+            CancellationToken cancellationToken)
         {
-            var host = snapshot.SmtpHost ?? string.Empty;
-            var fromAddress = snapshot.SendAsAddress ?? string.Empty;
-            var port = snapshot.SmtpPort ?? 0;
-            var message = new MimeMessage();
-            message.From.Add(MailboxAddress.Parse(fromAddress));
-            message.To.Add(MailboxAddress.Parse(to.Trim()));
-            message.Subject = subject;
-            message.Body = new TextPart("plain") { Text = plainTextBody ?? string.Empty };
+            if (settings == null || !CanConnect(settings))
+                return MessageSendResult.Failed(Constants.CommunicationMessages.EmailNotConfigured);
 
-            using var client = new SmtpClient();
-            var timeoutSeconds = snapshot.ConnectionTimeoutSeconds is > 0 and <= 300
-                ? snapshot.ConnectionTimeoutSeconds.Value
-                : 30;
-            client.Timeout = timeoutSeconds * 1000;
+            var port = settings.SmtpPort ?? 0;
 
-            var socketOptions = snapshot.UseSsl
-                ? port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls
-                : SecureSocketOptions.None;
+            string password;
+            try
+            {
+                password = Unprotect(settings.SmtpPassword);
+            }
+            catch (Exception ex) when (ex is CryptographicException or FormatException or ArgumentException)
+            {
+                return MessageSendResult.Failed(Constants.CommunicationMessages.EmailSendFailed);
+            }
 
-            await client.ConnectAsync(host, port, socketOptions, cancellationToken);
-            var credential = string.IsNullOrWhiteSpace(snapshot.Domain)
-                ? new NetworkCredential(snapshot.UserName, password)
-                : new NetworkCredential(snapshot.UserName, password, snapshot.Domain);
-            await client.AuthenticateAsync(credential, cancellationToken);
-            await client.SendAsync(message, cancellationToken);
-            await client.DisconnectAsync(true, cancellationToken);
-            return OutboundDeliveryResult.Success();
+            try
+            {
+                using var client = new SmtpClient();
+                client.Timeout = ResolveTimeoutMilliseconds(settings.ConnectionTimeoutSeconds);
+                var socketOptions = settings.UseSsl ? SecureSocketOptions.Auto : SecureSocketOptions.None;
+                await client.ConnectAsync(settings.SmtpHost, port, socketOptions, cancellationToken).ConfigureAwait(false);
+
+                if (!string.IsNullOrWhiteSpace(settings.UserName))
+                {
+                    ICredentials credentials = string.IsNullOrWhiteSpace(settings.Domain)
+                        ? new NetworkCredential(settings.UserName, password)
+                        : new NetworkCredential(settings.UserName, password, settings.Domain);
+                    await client.AuthenticateAsync(credentials, cancellationToken).ConfigureAwait(false);
+                }
+
+                var message = new MimeMessage();
+                message.From.Add(MailboxAddress.Parse(settings.SendAsAddress));
+                message.To.Add(MailboxAddress.Parse(to));
+                message.Subject = subject;
+                message.Body = new TextPart("plain") { Text = plainTextBody };
+
+                await client.SendAsync(new SendRequest(message), cancellationToken).ConfigureAwait(false);
+                await client.DisconnectAsync(true, cancellationToken).ConfigureAwait(false);
+                return MessageSendResult.Succeeded();
+            }
+            catch (Exception ex) when (IsExpectedSendFailure(ex))
+            {
+                return MessageSendResult.Failed(Constants.CommunicationMessages.EmailSendFailed);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Settings test email failed.");
+                return MessageSendResult.Failed(Constants.CommunicationMessages.EmailSendFailed);
+            }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+
+        #endregion
+
+        #region Private Helpers
+
+        /// <summary>Host, port, and from-address are required before a connection is opened.</summary>
+        private static bool CanConnect(AgencyCommunicationSettingsEntity? settings)
         {
-            return OutboundDeliveryResult.Fail("Email could not be sent.");
+            return settings != null
+                && !string.IsNullOrWhiteSpace(settings.SmtpHost)
+                && settings.SmtpPort is >= 1 and <= 65535
+                && !string.IsNullOrWhiteSpace(settings.SendAsAddress);
         }
-    }
 
-    private static bool IsConfigured(AgencyGatewaySnapshot? snapshot)
-    {
-        if (snapshot == null)
-            return false;
+        /// <summary>Uses the saved timeout, or the default when the saved value is missing.</summary>
+        private static int ResolveTimeoutMilliseconds(int? timeoutSeconds)
+        {
+            var seconds = timeoutSeconds is >= 1 and <= 300
+                ? timeoutSeconds.Value
+                : Constants.CommunicationSettings.DefaultEmailTimeoutSeconds;
+            return seconds * 1000;
+        }
 
-        return !string.IsNullOrWhiteSpace(snapshot.SmtpHost)
-            && snapshot.SmtpPort is > 0 and <= 65535
-            && !string.IsNullOrWhiteSpace(snapshot.UserName)
-            && !string.IsNullOrWhiteSpace(snapshot.SmtpPassword)
-            && !string.IsNullOrWhiteSpace(snapshot.SendAsAddress);
+        /// <summary>Decrypts ciphertext immediately before authentication. An empty value stays empty.</summary>
+        private static string Unprotect(string? cipherText)
+        {
+            if (string.IsNullOrEmpty(cipherText))
+                return string.Empty;
+
+            return Cryptography.DecryptUtf16(cipherText);
+        }
+
+        /// <summary>Configuration and protocol failures are returned to the page and are not logged.</summary>
+        private static bool IsExpectedSendFailure(Exception ex)
+        {
+            return ex is AuthenticationException
+                or SmtpCommandException
+                or SmtpProtocolException
+                or FormatException
+                or IOException
+                or SocketException
+                or TimeoutException;
+        }
+
+        #endregion
     }
 }

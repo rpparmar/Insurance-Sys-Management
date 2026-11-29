@@ -25,7 +25,7 @@ dotnet ef migrations add <MigrationName> --context EfdbContext --startup-project
 dotnet ef database update --context EfdbContext --startup-project ../InsureSys.WebApp
 ```
 
-`EfdbContext` is not registered with `AddDbContext`. `Database/EfdbContextDesignTimeFactory.cs` is excluded from compilation in `InsuranceSys.Infrastructure.csproj`, so it is not part of the build and the running app does not use it. An already restored tenant is not updated by `database update` or by application startup. Apply the matching numbered script under `InsuranceSys.Infrastructure/App_Data/SPs/` on that tenant database. The latest of those is `010_CustomerNotificationLog.sql` (creates `dbo.CustomerNotificationLog` when it is missing, and adds `RenewalSmsEnabled` and `RenewalEmailEnabled` on `dbo.PolicyDetails` when each column is absent). `009_PolicyDetails_PolicyTermYears.sql` adds nullable `PolicyTermYears` and `PremiumPaymentTermYears` on `dbo.PolicyDetails`. `008_FireAndBurglaryRiskDetails.sql` creates `FirePolicyRiskDetails` and `BurglaryPolicyRiskDetails`. Do not edit `InsureSysManagement_Default.bak`.
+`EfdbContext` is not registered with `AddDbContext`. `Database/EfdbContextDesignTimeFactory.cs` is compiled for EF Core tools. It uses a placeholder connection and does not open a tenant database, and the running app does not use it. An already restored tenant is not updated by `database update` or by application startup. Apply the matching numbered script under `InsuranceSys.Infrastructure/App_Data/SPs/` on that tenant database. The latest of those are `010_AgencyCommunicationSettings.sql` (one `AgencyCommunicationSettings` row for the agency email and SMS gateway) and `011_CustomerNotificationLog.sql` (creates `dbo.CustomerNotificationLog` when it is missing, and adds `RenewalSmsEnabled` and `RenewalEmailEnabled` on `dbo.PolicyDetails` when each column is absent). `009_PolicyDetails_PolicyTermYears.sql` adds nullable `PolicyTermYears` and `PremiumPaymentTermYears` on `dbo.PolicyDetails`. `008_FireAndBurglaryRiskDetails.sql` creates `FirePolicyRiskDetails` and `BurglaryPolicyRiskDetails`. Do not edit `InsureSysManagement_Default.bak`.
 
 There are no automated tests in this project.
 
@@ -34,19 +34,20 @@ There are no automated tests in this project.
 ```
 Insurance-Sys-Management/
 ├── InsuranceSys.Domain/           # Entities, Constants, Enums, PolicyForm catalog
-│   ├── Constants.cs               # Shared message strings (Success/Error/Alert/Script)
+│   ├── Constants.cs               # Shared message strings (Success/Error/Alert/Script/Communication)
 │   ├── Entities/                  # EF entity classes (both Master DB and Tenant DB tables)
 │   ├── Enums/                     # InsuranceTypeCode, InsuranceTypeCodeExtensions, Roles
 │   └── PolicyForms/               # PolicyFormCatalog + PolicyFormTemplateDefinition
 ├── InsuranceSys.Application/      # Interfaces, DTOs, PolicyForm resolver contract
-│   ├── Interface/                 # 16 service interfaces
+│   ├── Interface/                 # 20 service interfaces
 │   ├── DTO/                       # AgencyDetailsDto, OnboardAgencyDto, SubUserUpsertDto, etc.
 │   ├── PolicyForms/               # PolicyFormDescriptor, PolicyFormResolver
 │   └── LeadService.cs             # Only concrete application-layer service
 ├── InsuranceSys.Infrastructure/   # Repositories, DB contexts, Utilities
 │   ├── Database/                  # EF contexts, ADO.NET, connection providers, tenant resolution
 │   │   └── Interface/             # IAdoNetDBContext, IEFdbContextProvider, ISqlConnectionProvider
-│   ├── Repositories/              # 12 repository implementations
+│   ├── Repositories/              # 14 repository implementations
+│   ├── Messaging/                 # SmtpEmailSender (MailKit), HttpTextMessageSender
 │   ├── Helper/                    # GetValues (ImmutableDictionary helper)
 │   ├── Utility/                   # PasswordHasher, Cryptography, MappingGenericObject
 │   ├── Migrations/                # EF migrations for tenant DB schema
@@ -142,25 +143,26 @@ Current API endpoints:
 **Domain** (`InsuranceSys.Domain`)
 - Entity classes mapped to DB tables:
   - **Master DB entities**: `AgencyDetailsEntity` (agencies), `AgencyUsersEntity` (all login users — SuperAdmin, AgencyAdmin, Agent)
-  - **Tenant DB entities**: `CustomerEntity`, `PolicyDetailsEntity`, `PolicyPaymentDetailsEntity`, `PolicyVehicleDetailsEntity`, `FirePolicyRiskDetailsEntity`, `BurglaryPolicyRiskDetailsEntity`, `CustomerNotificationLogEntity`, `LeadEntity`, `LeadStatusEntity`, `CompanyEntity`, `InsuranceTypeEntity`, `Mapping_Company_InsuranceType`, `CountryEntity`, `StateEntity`, `UsersEntity` (legacy tenant-side user table)
-- `Constants.cs` — shared message strings organized in nested static classes: `SuccessMessages`, `ErrorMessages`, `AlertMessages`, `ScriptMessages`, `Common`
+  - **Tenant DB entities**: `CustomerEntity`, `PolicyDetailsEntity`, `PolicyPaymentDetailsEntity`, `PolicyVehicleDetailsEntity`, `FirePolicyRiskDetailsEntity`, `BurglaryPolicyRiskDetailsEntity`, `CustomerNotificationLogEntity`, `AgencyCommunicationSettingsEntity` (one email and SMS gateway row per tenant database), `LeadEntity`, `LeadStatusEntity`, `CompanyEntity`, `InsuranceTypeEntity`, `Mapping_Company_InsuranceType`, `CountryEntity`, `StateEntity`, `UsersEntity` (legacy tenant-side user table)
+- `Constants.cs` — shared message strings organized in nested static classes: `SuccessMessages`, `ErrorMessages`, `AlertMessages`, `ScriptMessages`, `Common`, `CommunicationSettings`, `CommunicationMessages`
 - `Enums/` — `Roles` (SuperAdmin=1, AgencyAdmin=2, Agent=3), `InsuranceTypeCode` (legacy aliases), `InsuranceTypeCodeExtensions`
 - `PolicyForms/` — `PolicyFormCatalog.cs` (template registry) + `PolicyFormTemplateDefinition` (metadata per template)
 
 **Application** (`InsuranceSys.Application`)
-- Service interfaces in `Interface/` (16 interfaces):
+- Service interfaces in `Interface/` (20 interfaces):
   - Master DB: `IMasterLoginService`, `IAgencyOnboardingService`, `ISubUsersService`, `ITenantConnectionResolver`, `ITenantConnectionCache`
-  - Tenant DB: `ICustomerService`, `ILeadService`, `ILeadRepository`, `ILeadStatusService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `IDropDownBinderService`, `ILoginService`, `IPolicyFormResolver`
-- DTOs in `DTO/`: `AgencyDetailsDto`, `OnboardAgencyDto`, `SubUserUpsertDto`, `DropdownItemDto`, `TenantConnectionInfo`
+  - Tenant DB: `ICustomerService`, `ILeadService`, `ILeadRepository`, `ILeadStatusService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `IDropDownBinderService`, `ILoginService`, `IPolicyFormResolver`, `IAgencyCommunicationSettingsService`, `IEmailSender`, `ITextMessageSender`, `IDashboardReminderReviewService`
+- DTOs in `DTO/`: `AgencyDetailsDto`, `OnboardAgencyDto`, `SubUserUpsertDto`, `DropdownItemDto`, `TenantConnectionInfo`, `AgencyCommunicationSettingsDto`, `AgencyEmailSettingsDto`, `AgencySmsSettingsDto`, `MessageSendResult`
 - `PolicyForms/` — `PolicyFormDescriptor`, `PolicyFormResolver` (maps InsuranceTypeCode to slug/icon/partial/prefix)
 - `LeadService.cs` — only concrete application-layer service; wraps `ILeadRepository`. All other services are implemented directly by Infrastructure repositories.
 
 **Infrastructure** (`InsuranceSys.Infrastructure`)
-- `Repositories/` — 12 repository implementations:
+- `Repositories/` — 14 repository implementations:
   - Master DB repos: `MasterLoginRepository`, `AgencyOnboardingRepository`, `SubUsersRepository`
-  - Tenant DB repos: `CustomerRepository`, `LeadRepository`, `LeadStatusRepository`, `InsuranceTypeRepository`, `CompanyRepository`, `CountryRepository`, `StateRepository`, `DropDownBinderRepository`, `LoginRepository`
+  - Tenant DB repos: `CustomerRepository`, `LeadRepository`, `LeadStatusRepository`, `InsuranceTypeRepository`, `CompanyRepository`, `CountryRepository`, `StateRepository`, `DropDownBinderRepository`, `LoginRepository`, `AgencyCommunicationSettingsRepository`, `DashboardReminderReviewRepository`
+- `Messaging/` — `SmtpEmailSender` (MailKit) implements `IEmailSender`; `HttpTextMessageSender` implements `ITextMessageSender`
 - `Database/` — dual DB access:
-  - EF Core: `EfdbContext` (tenant; DbSets include `EFFirePolicyRiskDetails` and `EFBurglaryPolicyRiskDetails`), `MasterDbContext` (master), `EFdbContextProvider`. `EfdbContextDesignTimeFactory.cs` is excluded from compilation.
+  - EF Core: `EfdbContext` (tenant; DbSets include `EFFirePolicyRiskDetails`, `EFBurglaryPolicyRiskDetails`, `EFAgencyCommunicationSettings`, and `EFCustomerNotificationLogs`), `MasterDbContext` (master), `EFdbContextProvider`. `EfdbContextDesignTimeFactory.cs` is compiled for EF Core tools. It uses a placeholder connection and does not open a tenant database.
   - ADO.NET: `AdoNetDBContext`, `SqlConnectionProvider`
   - Base class: `SharedEFdbContextRepositoryBase`
   - Tenant resolution: `TenantConnectionResolver`, `TenantConnectionCache`
@@ -183,7 +185,7 @@ Current API endpoints:
   - Policy support: `PolicyBasicDetailsViewModel`, `PolicyPaymentDetailsViewModel`, `PolicyVehicleDetailsViewModel`, `FirePolicyRiskDetailsViewModel`, `BurglaryPolicyRiskDetailsViewModel`, `InsuranceTypePolicyGridItemViewModel`, `ICommonPolicyForm`
   - Agency/User: `AgencyOnboardingViewModel`, `SubUserViewModel`, `ChangePasswordViewModel`
   - Masters: `CompanyViewModel`, `CountryViewModel`, `StateViewModel`, `InsuranceTypeViewModel`, `LeadStatusViewModel`
-  - Settings: `SettingsViewModel`, `EmailSettingsViewModel` (Phase 1 — display only)
+  - Settings: `SettingsViewModel`, `EmailSettingsViewModel` (email gateway on the page; secret input stays blank). `SmsSettingsViewModel` remains for a later screen and is not rendered.
   - Common: `Models/Common/` (`DataTableRequest`, `DataTableResponse`, `SubmitButtonViewModel`)
   - Login: `Models/Login/` (`SignInViewModel`, `UsersViewModel`)
   - Enums: `Models/Enums/PolicyVehicleDropdownCodes.cs`, `Models/Enums/FireBurglaryPolicyDropdownCodes.cs`
@@ -199,7 +201,7 @@ Current API endpoints:
   - `Customer/` — ListOfCustomers, AddEditCustomer, CustomerPolicies, ListOfLeads, AddEditLeads, + policy partials
   - `SubUsers/` — SubUsersList, AddEditSubUser
   - `Masters/` — Company/, Country/, InsuranceType/, LeadStatus/, State/ (each has list + add/edit views)
-  - `Setting/` — Index (email settings, Phase 1)
+  - `Setting/` — Index (agency email and SMS gateway)
   - `Home/`, `Login/`, `Demo/`
   - `Shared/` — `_Layout.cshtml` (tenant), `_SuperAdminLayout.cshtml`, `_LoginLayout.cshtml`, `_CustomPaging.cshtml`, partials
 - **Frontend JS** in `wwwroot/js/`:
@@ -285,9 +287,18 @@ All roles can change their password via `AccountController.ChangePassword`:
 - `ChangePasswordViewModel` validates: required fields, min-length 8, complexity regex, no-same-as-old (`IValidatableObject`)
 - Updates hash and salt in `AgencyUsers` table
 
-### Settings Page (Phase 1)
+### Settings
 
-`SettingController.Index` renders an email configuration form (`SettingsViewModel` + `EmailSettingsViewModel`). Phase 1 is display-only — save and test-email POST actions are deferred to a later phase.
+`SettingController` configures the agency email gateway only. SMS columns remain on the tenant row for a later screen and are not shown or validated on this page. Customer reminders are sent by a person from the dashboard. This page does not schedule messages, read renewal switches, or send a customer birthday, anniversary, or renewal message.
+
+An AgencyAdmin GET loads the single tenant row `AgencyCommunicationSettings` (`AgencyCommunicationSettingsEntity` on `EfdbContext` only). SMTP password and SMS API key are stored only as ciphertext from the existing `Cryptography` helper. `GetAsync` replaces both secrets with empty strings, and the form never displays them. A later save that posts a blank password or API key keeps the stored ciphertext. A new value is encrypted before it is written. Secrets are not stored on `AgencyDetails`, in appsettings, or in a log.
+
+- `IAgencyCommunicationSettingsService` (`AgencyCommunicationSettingsRepository`) reads and saves that row in the current tenant database.
+- `IEmailSender` (`SmtpEmailSender`, MailKit) sends through the saved SMTP host, port, credentials, domain, SSL flag, timeout, and from-address. The password is decrypted only inside the sender, immediately before the network call.
+- `ITextMessageSender` (`HttpTextMessageSender`) posts one JSON body (`sender`, `to`, `text`) to the saved HTTPS gateway with the decrypted key in the `X-Api-Key` header. If SMS is disabled or the gateway URL is empty, the result fails and no HTTP call is made.
+- AgencyAdmin `POST` actions `SaveEmailSettings` and `SendTestEmail` are anti-forgery protected. Field validation is shown by the form validator beside the input. A settings-test email uses the saved SMTP row. `SaveSmsSettings` and `SendTestSms` remain for a later screen and are not posted by this page.
+- SuperAdmin may open the page. Any save or test post uses `/Account/AccessDenied` and does not resolve a tenant connection.
+- Existing tenant databases get the table from `InsuranceSys.Infrastructure/App_Data/SPs/010_AgencyCommunicationSettings.sql`. The EF migration `AddAgencyCommunicationSettings` is not applied by the application.
 
 ### Dashboard reminder review
 
@@ -295,7 +306,7 @@ The review list on `Dashboard/Index` is loaded from the signed-in agency's tenan
 
 A person sends the reminder from the row. There is no clock, hosted service, or automatic send, and the dashboard GET does not send. Renewal uses the customer channel switch (`Customer.SmsReminderEnabled` or `Customer.EmailReminderEnabled`) and the matching policy switch (`PolicyDetails.RenewalSmsEnabled` or `PolicyDetails.RenewalEmailEnabled`). Birthday and anniversary use the customer channel switch only.
 
-Each attempt writes one `CustomerNotificationLog` row per customer, policy, channel, occasion, and date. Birthday and anniversary store policy id 0. A row already marked Sent is not sent again. Dates use Asia/Kolkata. A 29 February birthday or anniversary is shown on 28 February when that year is not a leap year. Plain-text copy is `CustomerReminderTemplates`; the page does not post the message body. Apply `010_CustomerNotificationLog.sql` on each existing tenant. Startup does not run it, and the EF migration `AddCustomerNotificationLog` is not a substitute for that script on a database restored from the `.bak`.
+Each attempt writes one `CustomerNotificationLog` row per customer, policy, channel, occasion, and date. Birthday and anniversary store policy id 0. A row already marked Sent is not sent again. Dates use Asia/Kolkata. A 29 February birthday or anniversary is shown on 28 February when that year is not a leap year. Plain-text copy is `CustomerReminderTemplates`; the page does not post the message body. Apply `011_CustomerNotificationLog.sql` on each existing tenant. Startup does not run it, and the EF migration `AddCustomerNotificationLog` is not a substitute for that script on a database restored from the `.bak`.
 
 ### Caching
 
@@ -308,6 +319,7 @@ Each attempt writes one `CustomerNotificationLog` row per customer, policy, chan
 ### Encryption & Security
 
 - **Tenant DB passwords**: AES-256-CBC encryption via `Cryptography.cs` with PBKDF2 key derivation. Master key loaded from `appsettings.json` (`Encryption:MasterKey`) on startup via `Cryptography.Initialize()`.
+- **Agency gateway secrets**: the SMTP password and SMS API key use the same `Cryptography.EncryptUtf16` / `DecryptUtf16` helper. Ciphertext is stored only on `AgencyCommunicationSettings`.
 - **User passwords**: PBKDF2-SHA256 with 100K iterations and 16-byte random salt via `PasswordHasher.cs`. Hash and salt stored separately in `AgencyUsers`.
 - **Customer IDs**: AES-encrypted URL-safe tokens via `Cryptography.EncryptUtf16UrlSafe()` / `DecryptUtf16()`. Stored as `EncryptedCustomerId` on the customer row and used in query strings (`/Customer/Policies?cid=`), edit URLs (`/Customer/Edit/{id}`), and `HttpDelete Customer/Delete`. Never put raw numeric `CustomerID` in public links.
 
@@ -477,7 +489,7 @@ Scripts are applied by hand. Startup does not execute them, and it does not migr
 
 - **Full baselines** (`Infrastructure/App_Data/Schema/`): `000_MasterDB_Schema.sql` and `001_TenentDB_Schema.sql`. Use these when scripting a new database. `001` includes `FirePolicyRiskDetails`, `BurglaryPolicyRiskDetails`, and nullable `PolicyTermYears` / `PremiumPaymentTermYears` on `PolicyDetails`. It is not the update for a tenant restored from the `.bak`.
 - **Master DB scripts** (`Infrastructure/App_Data/MasterDB/`): Schema creation, SuperAdmin seeding, tenant restore templates, agency grid SP, sub-user migration scripts (columns, indexes). Fire and Burglary risk tables are not master tables.
-- **Tenant DB scripts** (`Infrastructure/App_Data/SPs/`): Grid procedures for Customer, Lead, Company, Country, State, InsuranceType, SubUsers, plus numbered updates. `007_InsuranceTypeMaster_FormTemplate.sql` adds template key and icon columns. `008_FireAndBurglaryRiskDetails.sql` creates the two risk tables when they are missing (primary key and a unique `PolicyId`). Run `008` on each existing tenant database. `009_PolicyDetails_PolicyTermYears.sql` adds nullable `PolicyTermYears` and `PremiumPaymentTermYears` on `dbo.PolicyDetails` only when each column is absent. Run `009` on each existing tenant database. Do not add those columns to product tables. EF migration `AddPolicyTermYears` adds the same two columns. Its `Up` was trimmed so it does not recreate tables that already exist on a restored tenant. Do not run it in place of `009` on a live tenant. `010_CustomerNotificationLog.sql` creates `dbo.CustomerNotificationLog` when it is missing (unique key on customer, policy, channel, occasion, and occasion date) and adds `RenewalSmsEnabled` and `RenewalEmailEnabled` on `dbo.PolicyDetails` only when each column is absent. Run `010` on each existing tenant database. EF migration `AddCustomerNotificationLog` adds the same objects. Do not run it in place of `010` on a live tenant, and do not edit the `.bak`.
+- **Tenant DB scripts** (`Infrastructure/App_Data/SPs/`): Grid procedures for Customer, Lead, Company, Country, State, InsuranceType, SubUsers, plus numbered updates. `007_InsuranceTypeMaster_FormTemplate.sql` adds template key and icon columns. `008_FireAndBurglaryRiskDetails.sql` creates the two risk tables when they are missing (primary key and a unique `PolicyId`). Run `008` on each existing tenant database. `009_PolicyDetails_PolicyTermYears.sql` adds nullable `PolicyTermYears` and `PremiumPaymentTermYears` on `dbo.PolicyDetails` only when each column is absent. Run `009` on each existing tenant database. Do not add those columns to product tables. EF migration `AddPolicyTermYears` adds the same two columns. Its `Up` was trimmed so it does not recreate tables that already exist on a restored tenant. Do not run it in place of `009` on a live tenant. `010_AgencyCommunicationSettings.sql` creates `dbo.AgencyCommunicationSettings` when it is missing (one email and SMS gateway table per tenant). Run `010` on each existing tenant database. `011_CustomerNotificationLog.sql` creates `dbo.CustomerNotificationLog` when it is missing (unique key on customer, policy, channel, occasion, and occasion date) and adds `RenewalSmsEnabled` and `RenewalEmailEnabled` on `dbo.PolicyDetails` only when each column is absent. Run `011` on each existing tenant database. EF migration `AddCustomerNotificationLog` adds the same reminder objects. Do not run it in place of `011` on a live tenant, and do not edit the `.bak`.
 - **Sequences** (`Infrastructure/App_Data/Sequance/`): `LeadManagement_Seq`
 
 ### Docker

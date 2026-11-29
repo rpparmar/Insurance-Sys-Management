@@ -1,14 +1,22 @@
-namespace InsuranceSys.Application.Interface;
+using InsuranceSys.Application.DTO;
+using InsuranceSys.Domain.Entities;
 
-/// <summary>Sends one plain-text SMS through the signed-in agency SMS gateway.</summary>
-public interface ITextMessageSender
+namespace InsuranceSys.Application.Interface
 {
     /// <summary>
-    /// Sends a plain-text message. Returns a failed result when SMS is disabled, the gateway URL is empty, or the send fails.
-    /// Does not throw for a failed delivery.
+    /// Sends one plain-text SMS through the agency HTTP gateway.
     /// </summary>
-    Task<DTO.OutboundDeliveryResult> SendAsync(
-        string toPhone,
-        string plainTextBody,
-        CancellationToken cancellationToken = default);
+    public interface ITextMessageSender
+    {
+        /// <summary>
+        /// Posts one message to the saved gateway URL.
+        /// Returns a failed result without calling HTTP when SMS is disabled or the URL is empty.
+        /// Decrypts the stored API key only for that call.
+        /// </summary>
+        Task<MessageSendResult> SendAsync(
+            AgencyCommunicationSettingsEntity settings,
+            string toPhone,
+            string plainTextBody,
+            CancellationToken cancellationToken);
+    }
 }

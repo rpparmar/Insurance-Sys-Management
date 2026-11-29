@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using InsuranceSys.Application;
 using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
+using InsuranceSys.Domain;
 using InsuranceSys.Domain.Entities;
 using InsuranceSys.Domain.Enums;
 using InsuranceSys.Infrastructure.Database;
@@ -22,6 +23,8 @@ namespace InsuranceSys.Infrastructure.Repositories;
 public sealed class DashboardReminderReviewRepository : SharedEFdbContextRepositoryBase, IDashboardReminderReviewService
 {
     private const int FailureReasonMaxLength = 200;
+    private const string EmailCouldNotBeSent = "Email could not be sent.";
+    private const string SmsCouldNotBeSent = "SMS could not be sent.";
 
     private readonly IEmailSender _emailSender;
     private readonly ITextMessageSender _textMessageSender;
@@ -109,9 +112,13 @@ public sealed class DashboardReminderReviewRepository : SharedEFdbContextReposit
         var smsPlan = PlanSms(reminder.Customer, reminder.Policy, renewal);
         var subject = SubjectFor(occasion);
         var body = BodyFor(reminder);
+        var settings = await context.EFAgencyCommunicationSettings
+            .AsNoTracking()
+            .FirstOrDefaultAsync(cancellationToken);
 
         var emailAttempt = await DeliverSafeAsync(
             context,
+            settings,
             reminder,
             NotificationChannel.Email,
             "email",
@@ -121,6 +128,7 @@ public sealed class DashboardReminderReviewRepository : SharedEFdbContextReposit
             cancellationToken);
         var smsAttempt = await DeliverSafeAsync(
             context,
+            settings,
             reminder,
             NotificationChannel.Sms,
             "SMS",
@@ -320,6 +328,7 @@ public sealed class DashboardReminderReviewRepository : SharedEFdbContextReposit
 
     private async Task<ReminderChannelAttempt> DeliverSafeAsync(
         EfdbContext context,
+        AgencyCommunicationSettingsEntity? settings,
         QualifiedReminder reminder,
         NotificationChannel channel,
         string label,
@@ -330,7 +339,7 @@ public sealed class DashboardReminderReviewRepository : SharedEFdbContextReposit
     {
         try
         {
-            return await DeliverChannelAsync(context, reminder, channel, label, plan, subject, body, cancellationToken);
+            return await DeliverChannelAsync(context, settings, reminder, channel, label, plan, subject, body, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -345,6 +354,7 @@ public sealed class DashboardReminderReviewRepository : SharedEFdbContextReposit
 
     private async Task<ReminderChannelAttempt> DeliverChannelAsync(
         EfdbContext context,
+        AgencyCommunicationSettingsEntity? settings,
         QualifiedReminder reminder,
         NotificationChannel channel,
         string label,
@@ -380,11 +390,28 @@ public sealed class DashboardReminderReviewRepository : SharedEFdbContextReposit
             return new ReminderChannelAttempt(label, ReminderChannelDisposition.Skipped, plan.BlockReason);
         }
 
-        var delivery = channel == NotificationChannel.Email
-            ? await _emailSender.SendAsync(plan.Address!, subject, body, cancellationToken)
-            : await _textMessageSender.SendAsync(plan.Address!, body, cancellationToken);
+        if (settings == null)
+        {
+            var missingReason = channel == NotificationChannel.Email
+                ? Constants.CommunicationMessages.EmailNotConfigured
+                : Constants.CommunicationMessages.SmsNotConfigured;
+            await SaveLogAsync(
+                context,
+                existing,
+                reminder,
+                policyKey,
+                channel,
+                NotificationDeliveryStatus.Failed,
+                missingReason,
+                cancellationToken);
+            return new ReminderChannelAttempt(label, ReminderChannelDisposition.Failed, null);
+        }
 
-        var status = delivery.Succeeded ? NotificationDeliveryStatus.Sent : NotificationDeliveryStatus.Failed;
+        var delivery = channel == NotificationChannel.Email
+            ? await _emailSender.SendAsync(settings, plan.Address!, subject, body, cancellationToken)
+            : await _textMessageSender.SendAsync(settings, plan.Address!, body, cancellationToken);
+
+        var status = delivery.Success ? NotificationDeliveryStatus.Sent : NotificationDeliveryStatus.Failed;
         await SaveLogAsync(
             context,
             existing,
@@ -392,12 +419,29 @@ public sealed class DashboardReminderReviewRepository : SharedEFdbContextReposit
             policyKey,
             channel,
             status,
-            delivery.Succeeded ? null : delivery.FailureReason,
+            delivery.Success ? null : ReminderFailureReason(channel, delivery.ErrorMessage),
             cancellationToken);
 
-        return delivery.Succeeded
+        return delivery.Success
             ? new ReminderChannelAttempt(label, ReminderChannelDisposition.Sent, null)
             : new ReminderChannelAttempt(label, ReminderChannelDisposition.Failed, null);
+    }
+
+    /// <summary>
+    /// Keeps a not-configured result and replaces settings-test failure text before it is stored on the log.
+    /// </summary>
+    private static string ReminderFailureReason(NotificationChannel channel, string errorMessage)
+    {
+        if (channel == NotificationChannel.Email)
+        {
+            return errorMessage == Constants.CommunicationMessages.EmailNotConfigured
+                ? Constants.CommunicationMessages.EmailNotConfigured
+                : EmailCouldNotBeSent;
+        }
+
+        return errorMessage == Constants.CommunicationMessages.SmsNotConfigured
+            ? Constants.CommunicationMessages.SmsNotConfigured
+            : SmsCouldNotBeSent;
     }
 
     /// <summary>Inserts or updates the one log row for this customer, policy, channel, occasion, and date.</summary>

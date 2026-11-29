@@ -1,15 +1,22 @@
-namespace InsuranceSys.Application.Interface;
+using InsuranceSys.Application.DTO;
+using InsuranceSys.Domain.Entities;
 
-/// <summary>Sends one plain-text email through the signed-in agency SMTP gateway.</summary>
-public interface IEmailSender
+namespace InsuranceSys.Application.Interface
 {
     /// <summary>
-    /// Sends a plain-text message. Returns a failed result when SMTP is not configured or the send fails.
-    /// Does not throw for a failed delivery.
+    /// Sends one plain-text email through the agency SMTP gateway.
     /// </summary>
-    Task<DTO.OutboundDeliveryResult> SendAsync(
-        string to,
-        string subject,
-        string plainTextBody,
-        CancellationToken cancellationToken = default);
+    public interface IEmailSender
+    {
+        /// <summary>
+        /// Connects to the host on <paramref name="settings"/> and sends one message.
+        /// Decrypts the stored SMTP password only for the network call.
+        /// </summary>
+        Task<MessageSendResult> SendAsync(
+            AgencyCommunicationSettingsEntity settings,
+            string to,
+            string subject,
+            string plainTextBody,
+            CancellationToken cancellationToken);
+    }
 }

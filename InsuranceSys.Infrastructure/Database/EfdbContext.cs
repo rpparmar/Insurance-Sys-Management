@@ -28,6 +28,7 @@ namespace InsuranceSys.Infrastructure.Database
         public DbSet<BurglaryPolicyRiskDetailsEntity> EFBurglaryPolicyRiskDetails { get; set; }
         public DbSet<CustomerNotificationLogEntity> EFCustomerNotificationLogs { get; set; }
         public DbSet<AppLogEntity> AppLogs { get; set; }
+        public DbSet<AgencyCommunicationSettingsEntity> EFAgencyCommunicationSettings { get; set; }
         
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {            
@@ -150,6 +151,23 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.Property(e => e.IncludeRSMD).HasDefaultValue(false);
             });
 
+            modelBuilder.Entity<AgencyCommunicationSettingsEntity>(entity =>
+            {
+                entity.ToTable("AgencyCommunicationSettings");
+                entity.HasKey(e => e.AgencyCommunicationSettingsId);
+                entity.Property(e => e.AgencyCommunicationSettingsId).UseIdentityColumn();
+                entity.Property(e => e.SmtpHost).HasMaxLength(255).IsRequired();
+                entity.Property(e => e.UserName).HasMaxLength(256).IsRequired();
+                entity.Property(e => e.SmtpPassword).HasColumnType("nvarchar(max)").IsRequired();
+                entity.Property(e => e.Domain).HasMaxLength(255).IsRequired();
+                entity.Property(e => e.UseSsl).HasDefaultValue(false);
+                entity.Property(e => e.SendAsAddress).HasMaxLength(256).IsRequired();
+                entity.Property(e => e.ReportingEmailAddress).HasMaxLength(500).IsRequired();
+                entity.Property(e => e.SmsEnabled).HasDefaultValue(false);
+                entity.Property(e => e.SmsGatewayUrl).HasMaxLength(500).IsRequired();
+                entity.Property(e => e.SmsSenderId).HasMaxLength(64).IsRequired();
+                entity.Property(e => e.SmsApiKeyProtected).HasColumnType("nvarchar(max)").IsRequired();
+            });
             modelBuilder.Entity<AppLogEntity>(entity =>
             {
                 entity.ToTable("AppLogs");
