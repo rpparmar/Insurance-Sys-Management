@@ -91,7 +91,7 @@ namespace Insurancesys.web.PolicyForms.Handlers
         /// <inheritdoc />
         public async Task RepopulateDropdownsAsync(
             PolicyDetailsViewModel model,
-            Func<int, string?, Task<List<SelectListItem>>> loadCompanies)
+            Func<int, int?, Task<List<SelectListItem>>> loadCompanies)
         {
             foreach (var item in GetList(model))
             {

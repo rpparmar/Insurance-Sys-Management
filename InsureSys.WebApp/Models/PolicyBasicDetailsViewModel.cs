@@ -27,8 +27,9 @@ namespace Insurancesys.web.Models
         [Range(1, 100, ErrorMessage = "Premium payment term must be whole years from 1 to 100.")]
         public int? PremiumPaymentTermYears { get; set; }
 
+        /// <summary>Selected insurer. Matches <c>CompanyMaster.CompanyID</c>.</summary>
         [Required(ErrorMessage = "Select insurer")]
-        public string Company { get; set; } = string.Empty;
+        public int? Company { get; set; }
 
         /// <summary>Populated server-side for Insurer dropdown; not posted.</summary>
         [BindNever]

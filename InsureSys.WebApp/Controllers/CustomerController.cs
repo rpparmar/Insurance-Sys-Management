@@ -386,10 +386,12 @@ namespace Insurancesys.web.Controllers
             return model;
         }
 
-        private async Task<List<SelectListItem>> GetCompanySelectListAsync(int insuranceTypeId, string? selectedCompanyId)
+        /// <summary>Builds the insurer list for one policy type and marks the saved company id.</summary>
+        private async Task<List<SelectListItem>> GetCompanySelectListAsync(int insuranceTypeId, int? selectedCompanyId)
         {
             var companies = await _dropDownBinderService.GetCompanyMappedWithInsuranceType(insuranceTypeId);
-            return DropdownMapper.ToSelectListItems(companies ?? new List<DropdownItemDto>(), selectedCompanyId);
+            var selected = selectedCompanyId is > 0 ? selectedCompanyId.Value.ToString() : null;
+            return DropdownMapper.ToSelectListItems(companies ?? new List<DropdownItemDto>(), selected);
         }
 
         private static string FormatCustomerDisplayName(CustomerEntity c)

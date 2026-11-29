@@ -265,25 +265,27 @@ public sealed class DashboardReminderReviewRepository : SharedEFdbContextReposit
         });
     }
 
-    private static async Task<Dictionary<string, string>> LoadInsurerNamesAsync(EfdbContext context, CancellationToken cancellationToken)
+    /// <summary>Loads insurer names keyed by <c>CompanyMaster.CompanyID</c>.</summary>
+    private static async Task<Dictionary<int, string>> LoadInsurerNamesAsync(EfdbContext context, CancellationToken cancellationToken)
     {
         var companies = await context.EFCompanies.AsNoTracking()
             .Select(company => new { company.CompanyID, company.CompanyName })
             .ToListAsync(cancellationToken);
 
         return companies.ToDictionary(
-            company => company.CompanyID.ToString(CultureInfo.InvariantCulture),
-            company => company.CompanyName ?? string.Empty,
-            StringComparer.Ordinal);
+            company => company.CompanyID,
+            company => company.CompanyName ?? string.Empty);
     }
 
-    private static string InsurerName(string? company, IReadOnlyDictionary<string, string> insurers)
+    /// <summary>Returns the insurer name for a policy company id, or the id when the company row is missing.</summary>
+    private static string InsurerName(int? companyId, IReadOnlyDictionary<int, string> insurers)
     {
-        if (string.IsNullOrWhiteSpace(company))
+        if (companyId is not > 0)
             return string.Empty;
 
-        var key = company.Trim();
-        return insurers.TryGetValue(key, out var name) && !string.IsNullOrWhiteSpace(name) ? name : key;
+        return insurers.TryGetValue(companyId.Value, out var name) && !string.IsNullOrWhiteSpace(name)
+            ? name
+            : companyId.Value.ToString(CultureInfo.InvariantCulture);
     }
 
     private async Task<(QualifiedReminder? Reminder, string? Error)> QualifyAsync(

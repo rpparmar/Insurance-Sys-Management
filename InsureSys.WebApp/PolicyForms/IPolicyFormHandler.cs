@@ -29,7 +29,7 @@ namespace Insurancesys.web.PolicyForms
         /// <summary>Rebuilds insurer dropdowns after a failed save.</summary>
         Task RepopulateDropdownsAsync(
             PolicyDetailsViewModel model,
-            Func<int, string?, Task<List<SelectListItem>>> loadCompanies);
+            Func<int, int?, Task<List<SelectListItem>>> loadCompanies);
 
         /// <summary>Renders existing instances for one insurance-type card.</summary>
         IHtmlContent RenderExisting(

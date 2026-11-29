@@ -27,7 +27,8 @@ namespace InsuranceSys.Domain.Entities
         /// <summary>Optional premium payment term in whole years. Null when no term was entered.</summary>
         public int? PremiumPaymentTermYears { get; set; }
 
-        public string Company { get; set; } = string.Empty;               
+        /// <summary>Insurer key. Matches <c>CompanyMaster.CompanyID</c>. Null when no insurer is stored.</summary>
+        public int? Company { get; set; }               
         public decimal? GrosssPremium { get; set; }        
         public decimal? NetPremium { get; set; }        
         public decimal? ODPremium { get; set; }        
