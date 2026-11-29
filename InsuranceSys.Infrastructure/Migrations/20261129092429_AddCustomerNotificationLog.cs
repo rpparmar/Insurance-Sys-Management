@@ -6,28 +6,15 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace InsuranceSys.Infrastructure.Migrations
 {
     /// <summary>
-    /// Adds the reminder log and the two policy renewal switches.
+    /// Adds the reminder log.
     /// Up does not recreate tables that already exist on a restored tenant. Do not run this in place of 010_CustomerNotificationLog.sql.
+    /// Policy renewal switches are added by AddPolicyRenewalReminderFlags.
     /// </summary>
     public partial class AddCustomerNotificationLog : Migration
     {
-        /// <summary>Adds RenewalSmsEnabled, RenewalEmailEnabled, and CustomerNotificationLog.</summary>
+        /// <summary>Adds CustomerNotificationLog.</summary>
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<bool>(
-                name: "RenewalEmailEnabled",
-                table: "PolicyDetails",
-                type: "bit",
-                nullable: false,
-                defaultValue: true);
-
-            migrationBuilder.AddColumn<bool>(
-                name: "RenewalSmsEnabled",
-                table: "PolicyDetails",
-                type: "bit",
-                nullable: false,
-                defaultValue: true);
-
             migrationBuilder.CreateTable(
                 name: "CustomerNotificationLog",
                 columns: table => new
@@ -61,14 +48,6 @@ namespace InsuranceSys.Infrastructure.Migrations
         {
             migrationBuilder.DropTable(
                 name: "CustomerNotificationLog");
-
-            migrationBuilder.DropColumn(
-                name: "RenewalEmailEnabled",
-                table: "PolicyDetails");
-
-            migrationBuilder.DropColumn(
-                name: "RenewalSmsEnabled",
-                table: "PolicyDetails");
         }
     }
 }

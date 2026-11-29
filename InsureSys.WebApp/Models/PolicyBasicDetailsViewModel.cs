@@ -53,6 +53,12 @@ namespace Insurancesys.web.Models
         public string? Dealer { get; set; }
         public string? SM { get; set; }
 
+        /// <summary>When true, a renewal SMS may be sent for this policy. Defaults to on.</summary>
+        public bool RenewalSmsEnabled { get; set; } = true;
+
+        /// <summary>When true, a renewal email may be sent for this policy. Defaults to on.</summary>
+        public bool RenewalEmailEnabled { get; set; } = true;
+
         public bool IsActive { get; set; }
         public bool IsDeleted { get; set; }
         public DateTime? CreatedOn { get; set; }

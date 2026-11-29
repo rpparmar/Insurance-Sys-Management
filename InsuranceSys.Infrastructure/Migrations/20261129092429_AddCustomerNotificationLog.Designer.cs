@@ -727,16 +727,6 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.Property<int?>("PremiumPaymentTermYears")
                         .HasColumnType("int");
 
-                    b.Property<bool>("RenewalEmailEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(true);
-
-                    b.Property<bool>("RenewalSmsEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(true);
-
                     b.Property<string>("SM")
                         .HasColumnType("nvarchar(max)");
 

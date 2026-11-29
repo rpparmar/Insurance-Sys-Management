@@ -97,3 +97,8 @@
                 placeholder: "Enter SM",
                 maxlength: 50)
     </div>
+
+    <div class="form-group row mt-3">
+        @Html.TwoColsHorizontalFormCheckBox("Renewal SMS", "RenewalSmsEnabled")
+        @Html.TwoColsHorizontalFormCheckBox("Renewal Email", "RenewalEmailEnabled")
+    </div>

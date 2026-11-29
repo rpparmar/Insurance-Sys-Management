@@ -34,6 +34,8 @@ namespace Insurancesys.web.PolicyForms
                 NCB = source.NCB,
                 Dealer = source.Dealer,
                 SM = source.SM,
+                RenewalSmsEnabled = source.RenewalSmsEnabled,
+                RenewalEmailEnabled = source.RenewalEmailEnabled,
                 CreatedOn = DateTime.UtcNow,
                 UpdatedOn = DateTime.UtcNow,
                 IsActive = true
