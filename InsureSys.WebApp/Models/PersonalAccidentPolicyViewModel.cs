@@ -52,7 +52,8 @@ namespace Insurancesys.web.Models
         //public DateTime? UpdatedOn { get; set; } 
         #endregion
 
-        public PolicyBasicDetailsViewModel BasicDetails { get; set; }
+        /// <summary>Shared policy fields. Null when the posted row has no basic details.</summary>
+        public PolicyBasicDetailsViewModel? BasicDetails { get; set; }
 
         //// Payment Details
         public PolicyPaymentDetailsViewModel? PolicyPaymentDetails { get; set; }

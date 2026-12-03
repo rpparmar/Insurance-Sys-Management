@@ -954,13 +954,14 @@ namespace Insurancesys.web.Helper
             return container;
         }
 
+        /// <summary>Renders a two-column decimal input. An empty value leaves the input blank.</summary>
         public static IHtmlContent TwoColsHorizontalFormDecimal(
             this IHtmlHelper htmlHelper,
             string label,
             string forExpression,
             bool isRequired = false,
             string placeholder = "0.00",
-            string value = null)
+            string? value = null)
         {
             var labelTag = new TagBuilder("label");
             labelTag.AddCssClass("col-lg-2 col-form-label text-right");

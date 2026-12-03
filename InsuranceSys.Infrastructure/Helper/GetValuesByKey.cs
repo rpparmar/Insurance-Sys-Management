@@ -9,8 +9,10 @@ namespace InsuranceSys.Infrastructure.Helper
 {
     public static class GetValues
     {
-        // Helper function to retrieve values from ImmutableDictionary safely
-        public static T GetValueOrDefault<T>(ImmutableDictionary<string, object> dict, string key, T defaultValue = default)
+        /// <summary>
+        /// Returns the stored value when the key exists and the value is a <typeparamref name="T"/>; otherwise returns <paramref name="defaultValue"/>.
+        /// </summary>
+        public static T? GetValueOrDefault<T>(ImmutableDictionary<string, object> dict, string key, T? defaultValue = default)
         {
             if (dict != null && dict.TryGetValue(key, out var value))
             {

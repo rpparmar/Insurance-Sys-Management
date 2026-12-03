@@ -32,7 +32,7 @@ namespace Insurancesys.web.PolicyForms
             Func<int, int?, Task<List<SelectListItem>>> loadCompanies);
 
         /// <summary>Renders existing instances for one insurance-type card.</summary>
-        IHtmlContent RenderExisting(
+        Task<IHtmlContent> RenderExisting(
             IHtmlHelper html,
             PolicyDetailsViewModel model,
             InsuranceTypePolicyGridItemViewModel gridItem);

@@ -84,8 +84,8 @@ namespace Insurancesys.web.PolicyForms.Handlers
         public IEnumerable<PolicyBasicDetailsViewModel> EnumeratePostedBasics(PolicyDetailsViewModel model)
         {
             return GetList(model)
-                .Where(item => item.BasicDetails != null)
-                .Select(item => item.BasicDetails);
+                .Select(item => item.BasicDetails)
+                .OfType<PolicyBasicDetailsViewModel>();
         }
 
         /// <inheritdoc />
@@ -105,7 +105,7 @@ namespace Insurancesys.web.PolicyForms.Handlers
         }
 
         /// <inheritdoc />
-        public IHtmlContent RenderExisting(
+        public async Task<IHtmlContent> RenderExisting(
             IHtmlHelper html,
             PolicyDetailsViewModel model,
             InsuranceTypePolicyGridItemViewModel gridItem)
@@ -125,7 +125,7 @@ namespace Insurancesys.web.PolicyForms.Handlers
                 html.ViewContext.ViewData["PolicyType"] = gridItem.BindingPolicyType;
                 html.ViewContext.ViewData["PolicySlug"] = gridItem.Slug;
                 html.ViewContext.ViewData["PolicyDisplayTitle"] = gridItem.DisplayName;
-                builder.AppendHtml(html.Partial(Definition.PartialViewName, item));
+                builder.AppendHtml(await html.PartialAsync(Definition.PartialViewName, item));
             }
 
             return builder;

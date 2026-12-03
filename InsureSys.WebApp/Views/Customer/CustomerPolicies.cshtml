@@ -72,7 +72,7 @@
                                 @if (Model.HasAnyInsuranceTypes)
                                 {
                                     <div class="policy-type-grid">
-                                        @foreach (var t in Model.InsuranceTypesForGrid)
+                                        @foreach (var t in Model.InsuranceTypesForGrid ?? new List<Insurancesys.web.Models.InsuranceTypePolicyGridItemViewModel>())
                                         {
                                             var cardClass = "policy-card" + (t.IsActive ? "" : " policy-card-disabled");
                                             var iconClass = string.IsNullOrWhiteSpace(t.IconClass) ? PolicyFormCatalog.DefaultIconClass : t.IconClass;
@@ -112,7 +112,7 @@
                                             </div>
 
                                             <div id="@(t.Slug)-policies-container">
-                                                @PolicyFormRegistry.Get(t.FormTemplateKey).RenderExisting(Html, Model, t)
+                                                @await PolicyFormRegistry.Get(t.FormTemplateKey).RenderExisting(Html, Model, t)
                                             </div>
 
                                             @if (t.IsActive)
