@@ -320,6 +320,10 @@ namespace Insurancesys.web.Controllers
 
         #endregion
 
+        /// <summary>
+        /// Inserts or updates a customer. A new row stores the creator's AgencyUsers.UserId; an edit does not change it.
+        /// A customer created from a lead stores the person who saved the customer.
+        /// </summary>
         private async Task<CustomerEntity?> SaveOrUpdateCustomer(CustomerViewModel model)
         {
             await HydrateLocationNamesFromIdsAsync(model);
@@ -332,6 +336,7 @@ namespace Insurancesys.web.Controllers
                 return await _customerService.UpdateCustomerAsync(customer);
             }
 
+            customer.UserId = User.GetCreatorAgencyUserId();
             customer.CustomerID = await _customerService.AddCustomer(customer);
             await UpdateCustomerIdForEncryptedValue(customer.CustomerID);
             return customer;

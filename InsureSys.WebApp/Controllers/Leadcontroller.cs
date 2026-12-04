@@ -133,6 +133,7 @@ namespace Insurancesys.web.Controllers
             else
             {
                 #region Insert
+                lead.UserId = User.GetCreatorAgencyUserId();
                 int rowsaffected = await _leadService.AddAsync(lead);
                 TempData["RowsAffected"] = rowsaffected;
                 if (rowsaffected > 0)

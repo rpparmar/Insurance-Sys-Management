@@ -27,6 +27,11 @@ namespace InsuranceSys.Domain.Entities
 		public string? Notes { get; set; }
 		public string? Address { get; set; }
 		public bool? IsActive { get; set; }
-		public bool? IsDeleted { get; set; }	
+		public bool? IsDeleted { get; set; }
+
+        /// <summary>
+        /// The creator's AgencyUsers.UserId. Existing rows stay null, and an update preserves the value.
+        /// </summary>
+        public int? UserId { get; set; }
     }
 }

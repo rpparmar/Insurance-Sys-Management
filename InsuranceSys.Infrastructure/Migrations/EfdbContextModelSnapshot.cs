@@ -396,10 +396,16 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.Property<DateTime>("UpdatedOn")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ZipCode")
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("CustomerID");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_CustomersInfo_UserId");
 
                     b.ToTable("CustomersInfo", (string)null);
                 });
@@ -681,7 +687,13 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.Property<int?>("PolicyTypeID")
                         .HasColumnType("int");
 
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
                     b.HasKey("LeadID");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_LeadManagement_UserId");
 
                     b.ToTable("LeadManagement", (string)null);
                 });

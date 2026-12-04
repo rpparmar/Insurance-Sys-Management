@@ -43,6 +43,7 @@ BEGIN
 			,Cust.[Email]
 			,Cust.[DOB]
 			,Cust.[IsActive]
+			,Cust.[UserId]
 			,COUNT(Plc.PolicyID) AS PolicyCount
 			
 		FROM CustomersInfo AS Cust
@@ -72,7 +73,8 @@ BEGIN
 			Cust.Phone,
 			Cust.Email,
 			Cust.DOB,
-			Cust.IsActive
+			Cust.IsActive,
+			Cust.UserId
 		ORDER BY '' + CONVERT(VARCHAR(50), @SortExp) + ''
 		OFFSET '' + CONVERT(VARCHAR(10), @PageNumber) + '' ROWS FETCH NEXT '' + CONVERT(VARCHAR(10), @PageSize) + '' ROWS ONLY;
 	''
@@ -134,6 +136,7 @@ BEGIN
 			,Cust.[Email]
 			,Cust.[DOB]
 			,Cust.[IsActive]
+			,Cust.[UserId]
 			,COUNT(Plc.PolicyID) AS PolicyCount
 			
 		FROM CustomersInfo AS Cust
@@ -163,7 +166,8 @@ BEGIN
 			Cust.Phone,
 			Cust.Email,
 			Cust.DOB,
-			Cust.IsActive
+			Cust.IsActive,
+			Cust.UserId
 		ORDER BY '' + CONVERT(VARCHAR(50), @SortExp) + ''
 		OFFSET '' + CONVERT(VARCHAR(10), @PageNumber) + '' ROWS FETCH NEXT '' + CONVERT(VARCHAR(10), @PageSize) + '' ROWS ONLY;
 	''

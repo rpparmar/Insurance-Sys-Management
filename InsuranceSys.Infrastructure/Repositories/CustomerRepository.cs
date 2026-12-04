@@ -144,6 +144,9 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
+        /// <summary>
+        /// Updates customer fields one by one. UserId, the creator's AgencyUsers.UserId, is left unchanged.
+        /// </summary>
         public async Task<CustomerEntity?> UpdateCustomerAsync(CustomerEntity incoming)
         {
             return await ExecuteWriteAsync(async context =>
