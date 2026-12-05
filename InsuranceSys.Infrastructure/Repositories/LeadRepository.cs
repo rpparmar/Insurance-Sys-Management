@@ -34,6 +34,9 @@ namespace InsuranceSys.Infrastructure.Repositories
                 .FirstOrDefaultAsync(c => c.LeadID == LeadID);
             });
         }
+        /// <summary>
+        /// Inserts a lead, including the mapped AgencyUsers.UserId already set on the entity.
+        /// </summary>
         public async Task<int> AddAsync(LeadEntity lead)
         {            
             return await ExecuteWriteAsync(async context =>
@@ -44,20 +47,13 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
         /// <summary>
-        /// Updates the lead and keeps UserId, the creator's AgencyUsers.UserId.
+        /// Updates the lead. The caller sets UserId to the mapped AgencyUsers.UserId before this write.
         /// </summary>
         public async Task<int> UpdateAsync(LeadEntity lead)
         {            
             return await ExecuteWriteAsync(async context =>
             {
-                var existing = await context.EFLeads
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(item => item.LeadID == lead.LeadID);
-                if (existing != null)
-                    lead.UserId = existing.UserId;
-
                 context.EFLeads.Update(lead);
-
                 return await context.SaveChangesAsync();
             });
         }

@@ -145,7 +145,8 @@ namespace InsuranceSys.Infrastructure.Repositories
         }
 
         /// <summary>
-        /// Updates customer fields one by one. UserId, the creator's AgencyUsers.UserId, is left unchanged.
+        /// Updates customer fields one by one and stores the UserId the caller resolved.
+        /// The value is the mapped AgencyUsers.UserId.
         /// </summary>
         public async Task<CustomerEntity?> UpdateCustomerAsync(CustomerEntity incoming)
         {
@@ -173,6 +174,7 @@ namespace InsuranceSys.Infrastructure.Repositories
                 existing.IsActive = incoming.IsActive;
                 existing.SmsReminderEnabled = incoming.SmsReminderEnabled;
                 existing.EmailReminderEnabled = incoming.EmailReminderEnabled;
+                existing.UserId = incoming.UserId;
                 existing.UpdatedOn = DateTime.UtcNow;
 
                 await context.SaveChangesAsync();

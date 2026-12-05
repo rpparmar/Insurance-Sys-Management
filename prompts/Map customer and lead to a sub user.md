@@ -1,42 +1,50 @@
 Prompt name: Map customer and lead to a sub user
 
-Act as a Principal .NET solution architect. While an Agency Admin saves a customer or a lead, let them choose one sub user of their own agency and store that person on the record. Follow Insurance-Sys-Management/Architecture.md. Do not build a performance report.
+Act as a Principal .NET solution architect. While an Agency Admin saves a customer or a lead, let them choose one sub user of their own agency and store that person on the record. Follow Insurance-Sys-Management/Architecture.md and the .cursor/rules already in the repository. Do not build a performance report.
 
-WHAT IS STORED
+CURRENT FACTS
 
-Login users live in the master table AgencyUsers. ClaimTypes.NameIdentifier is that user's UserId. The AgencyId claim is the agency. Sub users are AgencyUsers rows with IsSubUser = true and Role Agent. Tenant databases do not contain AgencyUsers.
+development-copy already stores this id. CustomerEntity.UserId and LeadEntity.UserId are nullable ints. Migration 20261204031710_AddUserIdToCustomerAndLead exists. 012_CustomerAndLead_UserId.sql adds the columns and the nonclustered indexes when they are absent. Customer_GetAll.sql, Lead_GetAll.sql, and 001_TenentDB_Schema.sql already select UserId. Do not add a column, a migration, a script, an index, or a list-page column.
 
-CustomersInfo.UserId and LeadManagement.UserId are nullable ints. They store AgencyUsers.UserId of the mapped person. They are not foreign keys. Do not add a constraint from a tenant database to the master database.
+Login users live in the master table AgencyUsers. ClaimTypes.NameIdentifier is that user's UserId. The AgencyId claim is the agency. Sub users are AgencyUsers rows with IsSubUser = true and Role = Agent (Roles.Agent). Tenant databases do not contain AgencyUsers. UserId is not a foreign key. Do not add a constraint from a tenant database to the master database.
 
-If those two columns are already present, keep them. If they are not, add them. Do not add a second owner column.
+The insert path stamps the signed-in user today, and an edit keeps that value:
 
-LeadManagement.AssignedTo stays the assignee. The lead form already has an Assignee dropdown filled by LeadController.GetUserDropdown with the placeholder items "Default User" and "User 2". Leave that dropdown, that method, and AssignedTo unchanged. The new choice is a separate field.
+- CustomerController.SaveOrUpdateCustomer sets customer.UserId = User.GetCreatorAgencyUserId() only when the customer is new. GetCreatorAgencyUserId returns null for SuperAdmin and for a missing or non-positive NameIdentifier.
+- LeadController.SaveLead sets lead.UserId = User.GetCreatorAgencyUserId() only on insert.
+- CustomerRepository.UpdateCustomerAsync assigns columns one by one and does not assign UserId.
+- LeadRepository.UpdateAsync loads the existing lead and copies existing.UserId onto the posted lead before EFLeads.Update.
+- ViewModelDtoMapping ignores UserId on LeadViewModel to LeadEntity and on CustomerViewModel to CustomerEntity. The reverse maps do not ignore it. CustomerViewModel and LeadViewModel do not yet have UserId.
+- ISubUsersService.GetSubUserByIdAsync returns one AgencyUsers row for that UserId and AgencyId when it is not deleted and IsSubUser is true. It does not filter IsActive and it does not filter Role. It returns null for a deleted row.
+- LeadController.GetUserDropdown still returns the placeholders "Default User" and "User 2" for LeadManagement.AssignedTo. Leave that dropdown, that method, and AssignedTo unchanged.
+
+CustomerController allows SuperAdmin and AgencyAdmin. LeadController also allows Agent. Do not give Agents access to customers.
 
 WHO CAN CHOOSE
 
 Show the Sub user dropdown only when the signed-in role is AgencyAdmin and the AgencyId claim is a positive int.
 
-- An Agent saving a lead does not see the dropdown. On insert, store that Agent's ClaimTypes.NameIdentifier. On update, keep the UserId already stored. Ignore any UserId posted by an Agent.
+- An Agent saving a lead does not see the dropdown. On insert, store that Agent's ClaimTypes.NameIdentifier through the existing GetCreatorAgencyUserId. On update, keep the UserId already stored. Ignore any UserId posted by an Agent.
 - SuperAdmin has no agency. Do not load sub users and do not show the dropdown. On insert store null. On update keep the stored UserId. Ignore a posted UserId.
-- CustomerController remains SuperAdmin and AgencyAdmin only. Do not give Agents access to customers.
+- A customer created from a lead uses the customer form's own choice. Do not copy the lead's UserId or AssignedTo.
 
 THE DROPDOWN
 
-Add GetActiveSubUsersAsync(int agencyId) to ISubUsersService and implement it in SubUsersRepository against MasterDbContext. Return only UserId and a display name. The query filters AgencyId, IsSubUser = true, IsDeleted = false, and IsActive = true. Do not read password hash or salt. Display FirstName and LastName when either is present, otherwise DisplayName, otherwise Username. Order by that label.
+Add GetActiveSubUsersAsync(int agencyId) to ISubUsersService and implement it in SubUsersRepository against MasterDbContext. Return a type that exposes only UserId and a display label. Do not return AgencyUsersEntity and do not read PasswordHash or PasswordSalt. The query filters AgencyId, IsSubUser = true, Role = (int)Roles.Agent, IsDeleted = false, and IsActive = true. Display FirstName and LastName when either is present, otherwise DisplayName, otherwise Username. Order by that label.
 
-On an edit, if the stored UserId belongs to this agency but that sub user is inactive or deleted, add that one person to the list with " (Inactive)" on the label so the current mapping stays visible. Do not list any other inactive user.
+On an edit, if the stored UserId belongs to this agency and that person is a sub user but is inactive or deleted, add that one person to the list with " (Inactive)" on the label. Do not list any other inactive or deleted user. GetSubUserByIdAsync cannot load a deleted row, so this one lookup may read that row directly. Do not change GetSubUserByIdAsync, and do not change sub-user create, edit, or the sub-user grid.
 
-Customer form: Views/Customer/AddEditCustomer.cshtml, Customer Details card, same row as Gender, using TwoColsHorizontalDropdown. Label "Sub user". First option is blank and the field is not required.
+Customer form: Views/Customer/AddEditCustomer.cshtml, Customer Details card, in the same form-group row as Gender, using TwoColsHorizontalDropdown. Label "Sub user". First option is blank and the field is not required.
 
-Lead form: Views/Customer/AddEditLeads.cshtml, Basic Information accordion, after Company, using AccordianBaseDropdown. Label "Sub user". First option is blank and the field is not required.
+Lead form: Views/Customer/AddEditLeads.cshtml, Basic Information accordion, after Company and before Assignee, using AccordianBaseDropdown. Label "Sub user". First option is blank and the field is not required.
 
-Put int? UserId on CustomerViewModel and LeadViewModel. Rebuild the select list on every GET and on every invalid POST. Do not map the select list onto the entity.
+Put int? UserId on CustomerViewModel and LeadViewModel. Keep the existing AutoMapper ignore from each view model to its entity, and set the resolved UserId after Map. Leave the entity-to-view-model maps so an edit receives the stored UserId. Rebuild the select list from PopulateCountryStateDropdownsAsync and from LeadController.BindDropdowns, which already run on GET and on an invalid POST. Do not map the select list onto the entity.
 
 HOW A SAVE RESOLVES USERID
 
-Resolve the value in CustomerController.SaveCustomer and LeadController.SaveLead before the repository writes the row. Never trust the posted number by itself.
+Resolve the value before the repository writes the row. Never trust the posted number by itself. Treat a missing value or 0 as blank.
 
-Accept a posted UserId only when the signed-in user is an AgencyAdmin and GetSubUserByIdAsync confirms that id is a sub user of the signed-in AgencyId. An inactive sub user is acceptable only when that same id is already stored on the record being edited. Any other posted id fails validation with "Select a sub user from this agency." and the form is shown again.
+Accept a posted UserId only when the signed-in user is an AgencyAdmin and the id is an active sub user of the signed-in AgencyId from GetActiveSubUsersAsync. An inactive or deleted sub user of this agency is acceptable only when that same id is already stored on the record being edited. Any other posted id fails validation with "Select a sub user from this agency." and the form is shown again with the dropdown rebuilt.
 
 When the posted value is blank:
 
@@ -45,49 +53,40 @@ When the posted value is blank:
 - Insert by an Agent stores the Agent's own UserId.
 - Update by an Agent or by SuperAdmin keeps the stored UserId.
 
-A customer created from a lead uses the customer form's own choice. Do not copy the lead's UserId.
+Replace the insert stamp. SaveOrUpdateCustomer must store the resolved value instead of calling GetCreatorAgencyUserId on every insert. SaveLead must do the same. A blank AgencyAdmin insert may still use GetCreatorAgencyUserId for that admin's own id.
 
 PERSISTENCE
 
-CustomerRepository.UpdateCustomerAsync assigns columns one by one. Assign the UserId the controller resolved. Do not assign a raw posted value.
+CustomerRepository.UpdateCustomerAsync assigns the UserId the controller resolved. It must no longer leave UserId untouched, or an Agency Admin's selection would be discarded. Do not assign a raw posted value.
 
-LeadRepository.UpdateAsync attaches the posted lead and would overwrite UserId with a default. Set the resolved UserId on the entity before that update. AddAsync persists the resolved UserId on insert.
+LeadRepository.UpdateAsync must stop copying existing.UserId over the entity. Persist the UserId already resolved on the lead. AddAsync already persists UserId on insert.
 
 Rows that already exist stay null until an AgencyAdmin selects a sub user. Do not backfill them. Editing a name, a phone, or AssignedTo without a new Sub user selection must not change UserId.
 
-SCHEMA
-
-Change EfdbContext only when the columns are missing. Do not change MasterDbContext.
-
-From InsuranceSys.Infrastructure, add the migration only if the columns are not already in a migration, and do not apply it:
-
-dotnet ef migrations add AddUserIdToCustomerAndLead --context EfdbContext --startup-project ../InsureSys.WebApp
-
-Add a tenant script under InsuranceSys.Infrastructure/App_Data/SPs that adds nullable int UserId to dbo.CustomersInfo and dbo.LeadManagement only when the column is absent, plus a nonclustered index on each new column. Update InsuranceSys.Infrastructure/App_Data/Schema/001_TenentDB_Schema.sql so a new schema script includes both columns. Do not edit InsureSysManagement_Default.bak and do not run dotnet ef database update.
-
-LIST QUERIES
-
-Customer_GetAll and Lead_GetAll build their row SQL in both the CREATE and the ALTER body. Include UserId in each SELECT and in the customer GROUP BY if it is not already there. Do not add a column to either list page. Paging, search, and sort stay as they are.
-
 ARCHITECTURE NOTE
 
-In Architecture.md, state that CustomersInfo.UserId and LeadManagement.UserId store an AgencyUsers.UserId, that an Agency Admin may map the record to an active sub user of the same agency, that a blank choice keeps the creator on insert and the stored value on update, and that an Agent cannot choose a different user. Note that LeadManagement.AssignedTo is unchanged.
+In Architecture.md, replace the statement that an update always preserves the creator. State that CustomersInfo.UserId and LeadManagement.UserId store an AgencyUsers.UserId, that an Agency Admin may map the record to an active sub user of the same agency, that a blank choice keeps the creator on insert and the stored value on update, and that an Agent cannot choose a different user. Note that LeadManagement.AssignedTo is unchanged and that 012_CustomerAndLead_UserId.sql is unchanged.
 
 BOUNDARIES
 
 - Do not add a performance page, a chart, or a filter by user.
-- Do not change sub-user create, edit, or the sub-user grid.
 - Do not change authorization, customer encryption, or the Assignee placeholder.
+- Do not add a NuGet package, a test project, or a migration.
+- Do not edit InsureSysManagement_Default.bak and do not run dotnet ef database update.
+- Do not run the web app. .cursor/rules/change-discipline.mdc leaves verification to the developer.
 - Do not log the user id as a new information message.
-- New members get a short XML summary that says the value is the mapped AgencyUsers.UserId.
+- New public members get a short XML summary that says the value is the mapped AgencyUsers.UserId.
+- prompts/Map customer and lead to a sub user.md is an earlier draft. Replace that file with this prompt. Do not add a second prompt file.
 
 DONE WHEN
 
-- An Agency Admin saving a customer or a lead sees only the active sub users of their own agency, and choosing one stores that UserId.
+- An Agency Admin saving a customer or a lead sees only the active Agent sub users of their own agency, and choosing one stores that UserId.
 - Leaving Sub user blank on a new record stores the Agency Admin's own UserId. Leaving it blank on an edit keeps the stored UserId.
-- A posted UserId from another agency, or a user who is not a sub user, is rejected and nothing is saved.
+- A posted UserId from another agency, or a user who is not an active sub user, is rejected and nothing is saved. The one exception is the inactive or deleted sub user already stored on the record being edited.
 - An Agent saving a lead does not see Sub user. A new lead stores the Agent's UserId. Editing that lead does not move UserId.
 - The Assignee dropdown still offers Default User and User 2, and AssignedTo is unchanged.
 - The customer list and the lead list show the same columns as they do now.
 - SuperAdmin sees no Sub user dropdown, and a customer that SuperAdmin creates stores a null UserId.
+- No second UserId column and no new migration.
 
+Open one pull request from branch map-customer-lead-to-subuser into development-copy. If the change cannot be completed inside the current architecture, stop and do not open a pull request.

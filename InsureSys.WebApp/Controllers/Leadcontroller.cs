@@ -27,15 +27,18 @@ namespace Insurancesys.web.Controllers
     {
         private readonly ILeadService _leadService;
         private readonly IDropDownBinderService _dropDownBinderService;
+        private readonly ISubUsersService _subUsersService;
         private readonly IMapper _mapper;
         public LeadController(
              ILeadService leadService,
              IMapper mapper,
-             IDropDownBinderService dropDownBinderService)
+             IDropDownBinderService dropDownBinderService,
+             ISubUsersService subUsersService)
         {
             _leadService = leadService;
             _mapper = mapper;
             _dropDownBinderService = dropDownBinderService;
+            _subUsersService = subUsersService;
         }
         [Route("Leads")]
         public IActionResult ListOfLeads()
@@ -96,16 +99,30 @@ namespace Insurancesys.web.Controllers
                 model.IsActive = true;
                 //HttpContext.Session.SetString("Original_CountryName", "");
             }
-            model = await BindDropdowns(model);
+            model = await BindDropdowns(model, model.UserId);
             return View("../Customer/AddEditLeads", model);
         }
 
+        /// <summary>
+        /// Inserts or updates a lead. UserId is the mapped AgencyUsers.UserId resolved before the write.
+        /// </summary>
         [HttpPost]
         public async Task<IActionResult> SaveLead(LeadViewModel model, bool saveAndExit = true)
         {
-            if (!ModelState.IsValid)
+            var isEdit = model.IsEditMode && model.LeadID > 0;
+            var storedUserId = await GetStoredLeadUserIdAsync(model);
+            var resolution = await MappedAgencyUser.ResolveAsync(
+                User, _subUsersService, model.UserId, isEdit, storedUserId);
+
+            if (!ModelState.IsValid || !resolution.IsValid)
             {
-                model = await BindDropdowns(model);
+                if (!resolution.IsValid)
+                {
+                    TempData["Message"] = Constants.SubUserMapping.SelectFromAgency;
+                    TempData["RowsAffected"] = 0;
+                }
+
+                model = await BindDropdowns(model, storedUserId);
                 // Extract all model state errors
                 var errors = ModelState
                     .Where(x => x.Value?.Errors?.Count > 0)
@@ -116,10 +133,15 @@ namespace Insurancesys.web.Controllers
                 {
                     ModelState.AddModelError(error.Key, error.ErrorMessage);
                 }
+
+                if (!resolution.IsValid)
+                    ModelState.AddModelError(nameof(model.UserId), Constants.SubUserMapping.SelectFromAgency);
+
                 return View("../Customer/AddEditLeads", model);
             }
             var lead = _mapper.Map<LeadEntity>(model);
-            if (model.IsEditMode)
+            lead.UserId = resolution.UserId;
+            if (isEdit)
             {
                 #region Update
                 int rowsaffected = await _leadService.UpdateAsync(lead);
@@ -133,7 +155,6 @@ namespace Insurancesys.web.Controllers
             else
             {
                 #region Insert
-                lead.UserId = User.GetCreatorAgencyUserId();
                 int rowsaffected = await _leadService.AddAsync(lead);
                 TempData["RowsAffected"] = rowsaffected;
                 if (rowsaffected > 0)
@@ -168,14 +189,28 @@ namespace Insurancesys.web.Controllers
             return await GetCompanyDropdown(insuranceTypeId);
         }
         #region Helper methods
-        private async Task<LeadViewModel> BindDropdowns(LeadViewModel model)
+        private async Task<LeadViewModel> BindDropdowns(LeadViewModel model, int? storedUserId)
         {
             int.TryParse(model.PolicyTypeID, out int insuranceTypeId);
             model.lstCompanies = await GetCompanyDropdown(insuranceTypeId);
             model.lstInsuranceType = await GetInsuranceTypeDropdown(model);
             model.lstLeadStatus = await GetLeadStatusDropdown(model);
             model.lstUsers = GetUserDropdown();
+            model.SubUserSelectList = await MappedAgencyUser.BuildSelectListAsync(
+                User, _subUsersService, model.UserId, storedUserId, model.IsEditMode && model.LeadID > 0);
             return model;
+        }
+
+        /// <summary>
+        /// The UserId already stored on the lead being edited. Null on insert.
+        /// </summary>
+        private async Task<int?> GetStoredLeadUserIdAsync(LeadViewModel model)
+        {
+            if (!model.IsEditMode || model.LeadID <= 0)
+                return null;
+
+            var existing = await _leadService.GetByIdAsync(model.LeadID);
+            return existing?.UserId;
         }
         private async Task<List<SelectListItem>> GetCompanyDropdown(int insuranceTypeId)
         {

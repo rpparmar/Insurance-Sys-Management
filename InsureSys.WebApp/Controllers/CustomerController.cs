@@ -24,7 +24,8 @@ namespace Insurancesys.web.Controllers
         IDropDownBinderService dropDownBinderService,
         IInsuranceTypeService insuranceTypeService,
         IPolicyFormResolver policyFormResolver,
-        IPolicyFormRegistry policyFormRegistry) : Controller
+        IPolicyFormRegistry policyFormRegistry,
+        ISubUsersService subUsersService) : Controller
     {
         private readonly IMapper _mapper = mapper;
         private readonly ICustomerService _customerService = customerService;
@@ -32,6 +33,7 @@ namespace Insurancesys.web.Controllers
         private readonly IInsuranceTypeService _insuranceTypeService = insuranceTypeService;
         private readonly IPolicyFormResolver _policyFormResolver = policyFormResolver;
         private readonly IPolicyFormRegistry _policyFormRegistry = policyFormRegistry;
+        private readonly ISubUsersService _subUsersService = subUsersService;
 
         [Route("Customers")]
         public IActionResult ListOfCustomers()
@@ -164,15 +166,24 @@ namespace Insurancesys.web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveCustomer(CustomerViewModel model)
         {
+            var storedUserId = await GetStoredCustomerUserIdAsync(model);
+            var isEdit = model.IsEditMode && model.CustomerID > 0;
+            var resolution = await MappedAgencyUser.ResolveAsync(
+                User, _subUsersService, model.UserId, isEdit, storedUserId);
+            if (!resolution.IsValid)
+                ModelState.AddModelError(nameof(model.UserId), Constants.SubUserMapping.SelectFromAgency);
+
             if (!ModelState.IsValid)
             {
-                TempData["Message"] = "Please correct the errors and try again.";
+                TempData["Message"] = resolution.IsValid
+                    ? "Please correct the errors and try again."
+                    : Constants.SubUserMapping.SelectFromAgency;
                 TempData["RowsAffected"] = "0";
                 await PopulateCountryStateDropdownsAsync(model);
                 return View("AddEditCustomer", model);
             }
 
-            var customer = await SaveOrUpdateCustomer(model);
+            var customer = await SaveOrUpdateCustomer(model, resolution.UserId);
             if (customer is null || customer.CustomerID <= 0)
             {
                 TempData["Message"] = "Failed to save customer. Please try again.";
@@ -321,13 +332,14 @@ namespace Insurancesys.web.Controllers
         #endregion
 
         /// <summary>
-        /// Inserts or updates a customer. A new row stores the creator's AgencyUsers.UserId; an edit does not change it.
-        /// A customer created from a lead stores the person who saved the customer.
+        /// Inserts or updates a customer. <paramref name="mappedUserId"/> is the mapped AgencyUsers.UserId.
+        /// A customer created from a lead uses this choice, not the lead's UserId.
         /// </summary>
-        private async Task<CustomerEntity?> SaveOrUpdateCustomer(CustomerViewModel model)
+        private async Task<CustomerEntity?> SaveOrUpdateCustomer(CustomerViewModel model, int? mappedUserId)
         {
             await HydrateLocationNamesFromIdsAsync(model);
             var customer = _mapper.Map<CustomerEntity>(model);
+            customer.UserId = mappedUserId;
 
             if (model.IsEditMode && model.CustomerID > 0)
             {
@@ -336,10 +348,21 @@ namespace Insurancesys.web.Controllers
                 return await _customerService.UpdateCustomerAsync(customer);
             }
 
-            customer.UserId = User.GetCreatorAgencyUserId();
             customer.CustomerID = await _customerService.AddCustomer(customer);
             await UpdateCustomerIdForEncryptedValue(customer.CustomerID);
             return customer;
+        }
+
+        /// <summary>
+        /// The UserId already stored on the customer being edited. Null on insert.
+        /// </summary>
+        private async Task<int?> GetStoredCustomerUserIdAsync(CustomerViewModel model)
+        {
+            if (!model.IsEditMode || model.CustomerID <= 0)
+                return null;
+
+            var existing = await _customerService.GetCustomerByIdAsync(model.CustomerID);
+            return existing?.UserId;
         }
 
         private async Task UpdateCustomerIdForEncryptedValue(int customerId = 0)
@@ -573,6 +596,11 @@ namespace Insurancesys.web.Controllers
                     Selected = model.StateID.HasValue && x.Value == model.StateID.Value.ToString()
                 }).ToList();
             }
+
+            var storedUserId = await GetStoredCustomerUserIdAsync(model);
+            var isEdit = model.IsEditMode && model.CustomerID > 0;
+            model.SubUserSelectList = await MappedAgencyUser.BuildSelectListAsync(
+                User, _subUsersService, model.UserId, storedUserId, isEdit);
         }
 
         private async Task HydrateLocationNamesFromIdsAsync(CustomerViewModel model)

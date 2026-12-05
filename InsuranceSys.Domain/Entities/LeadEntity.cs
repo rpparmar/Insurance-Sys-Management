@@ -30,7 +30,7 @@ namespace InsuranceSys.Domain.Entities
 		public bool? IsDeleted { get; set; }
 
         /// <summary>
-        /// The creator's AgencyUsers.UserId. Existing rows stay null, and an update preserves the value.
+        /// The value is the mapped AgencyUsers.UserId.
         /// </summary>
         public int? UserId { get; set; }
     }

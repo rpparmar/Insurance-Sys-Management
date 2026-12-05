@@ -47,7 +47,7 @@ namespace InsuranceSys.Domain.Entities
         public bool EmailReminderEnabled { get; set; } = true;
 
         /// <summary>
-        /// The creator's AgencyUsers.UserId. Existing rows stay null, and an update preserves the value.
+        /// The value is the mapped AgencyUsers.UserId.
         /// </summary>
         public int? UserId { get; set; }
 

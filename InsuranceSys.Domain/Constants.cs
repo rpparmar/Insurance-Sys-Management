@@ -23,6 +23,18 @@ namespace InsuranceSys.Domain
             public const string MsgPasswordChangeFailed = "Unable to update password. Please sign in again.";
             public const string MsgNewPasswordSameAsOld = "New password must be different from the current password";
         }
+
+        /// <summary>
+        /// Messages and labels for mapping a customer or a lead to an AgencyUsers.UserId.
+        /// </summary>
+        public static class SubUserMapping
+        {
+            /// <summary>Shown when a posted sub user is not an active sub user of this agency.</summary>
+            public const string SelectFromAgency = "Select a sub user from this agency.";
+
+            /// <summary>Appended when the stored sub user is inactive or deleted.</summary>
+            public const string InactiveLabelSuffix = " (Inactive)";
+        }
         public static class AlertMessages
         {
             public const string MsgNoRecords = "No such record exists";

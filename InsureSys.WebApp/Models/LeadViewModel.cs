@@ -33,6 +33,16 @@ namespace Insurancesys.web.Models
         #region Dropdown
         public string? CompanyID { get; set; }
         public List<SelectListItem> lstCompanies { get; set; }
+
+        /// <summary>
+        /// The value is the mapped AgencyUsers.UserId.
+        /// </summary>
+        public int? UserId { get; set; }
+
+        /// <summary>
+        /// Active sub users of the signed-in agency. Null hides the Sub user dropdown.
+        /// </summary>
+        public List<SelectListItem>? SubUserSelectList { get; set; }
         [Required(ErrorMessage = "Select type of insurance")]
         public string PolicyTypeID { get; set; } = string.Empty;
         public List<SelectListItem> lstInsuranceType { get; set; }
