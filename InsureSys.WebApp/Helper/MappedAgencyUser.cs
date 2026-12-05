@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 namespace Insurancesys.web.Helper
 {
     /// <summary>
-    /// Resolves the AgencyUsers.UserId stored on a customer or a lead.
+    /// Resolves the AgencyUsers.UserId stored in AssignedTo on a customer or a lead.
     /// A posted id is accepted only from an Agency Admin, and only when it is a sub user of their agency.
     /// </summary>
     public static class MappedAgencyUser
@@ -56,7 +56,7 @@ namespace Insurancesys.web.Helper
         }
 
         /// <summary>
-        /// Builds the Sub user dropdown. Returns null when the signed-in user must not see it.
+        /// Builds the Assigned To dropdown. Returns null when the signed-in user must not see it.
         /// </summary>
         public static async Task<List<SelectListItem>?> BuildSelectListAsync(
             ClaimsPrincipal? user,

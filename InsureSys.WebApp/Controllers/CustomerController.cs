@@ -166,12 +166,12 @@ namespace Insurancesys.web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveCustomer(CustomerViewModel model)
         {
-            var storedUserId = await GetStoredCustomerUserIdAsync(model);
+            var storedAssignedTo = await GetStoredCustomerAssignedToAsync(model);
             var isEdit = model.IsEditMode && model.CustomerID > 0;
             var resolution = await MappedAgencyUser.ResolveAsync(
-                User, _subUsersService, model.UserId, isEdit, storedUserId);
+                User, _subUsersService, model.AssignedTo, isEdit, storedAssignedTo);
             if (!resolution.IsValid)
-                ModelState.AddModelError(nameof(model.UserId), Constants.SubUserMapping.SelectFromAgency);
+                ModelState.AddModelError(nameof(model.AssignedTo), Constants.SubUserMapping.SelectFromAgency);
 
             if (!ModelState.IsValid)
             {
@@ -332,14 +332,15 @@ namespace Insurancesys.web.Controllers
         #endregion
 
         /// <summary>
-        /// Inserts or updates a customer. <paramref name="mappedUserId"/> is the mapped AgencyUsers.UserId.
-        /// A customer created from a lead uses this choice, not the lead's UserId.
+        /// Inserts or updates a customer. <paramref name="mappedUserId"/> is the assignee's AgencyUsers.UserId.
+        /// A customer created from a lead uses this choice, not the lead's AssignedTo.
+        /// CreatedByUserId is set only on insert from the signed-in user and is not copied from the lead.
         /// </summary>
         private async Task<CustomerEntity?> SaveOrUpdateCustomer(CustomerViewModel model, int? mappedUserId)
         {
             await HydrateLocationNamesFromIdsAsync(model);
             var customer = _mapper.Map<CustomerEntity>(model);
-            customer.UserId = mappedUserId;
+            customer.AssignedTo = mappedUserId;
 
             if (model.IsEditMode && model.CustomerID > 0)
             {
@@ -348,21 +349,22 @@ namespace Insurancesys.web.Controllers
                 return await _customerService.UpdateCustomerAsync(customer);
             }
 
+            customer.CreatedByUserId = User.GetCreatorAgencyUserId();
             customer.CustomerID = await _customerService.AddCustomer(customer);
             await UpdateCustomerIdForEncryptedValue(customer.CustomerID);
             return customer;
         }
 
         /// <summary>
-        /// The UserId already stored on the customer being edited. Null on insert.
+        /// The AssignedTo already stored on the customer being edited. Null on insert.
         /// </summary>
-        private async Task<int?> GetStoredCustomerUserIdAsync(CustomerViewModel model)
+        private async Task<int?> GetStoredCustomerAssignedToAsync(CustomerViewModel model)
         {
             if (!model.IsEditMode || model.CustomerID <= 0)
                 return null;
 
             var existing = await _customerService.GetCustomerByIdAsync(model.CustomerID);
-            return existing?.UserId;
+            return existing?.AssignedTo;
         }
 
         private async Task UpdateCustomerIdForEncryptedValue(int customerId = 0)
@@ -597,10 +599,10 @@ namespace Insurancesys.web.Controllers
                 }).ToList();
             }
 
-            var storedUserId = await GetStoredCustomerUserIdAsync(model);
+            var storedAssignedTo = await GetStoredCustomerAssignedToAsync(model);
             var isEdit = model.IsEditMode && model.CustomerID > 0;
             model.SubUserSelectList = await MappedAgencyUser.BuildSelectListAsync(
-                User, _subUsersService, model.UserId, storedUserId, isEdit);
+                User, _subUsersService, model.AssignedTo, storedAssignedTo, isEdit);
         }
 
         private async Task HydrateLocationNamesFromIdsAsync(CustomerViewModel model)

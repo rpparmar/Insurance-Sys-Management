@@ -22,6 +22,10 @@ namespace InsuranceSys.Domain.Entities
 		public DateTime? InquiryDate { get; set; }
 		public short? LeadStatus { get; set; }
 		public string? LeadSource { get; set; }
+
+		/// <summary>
+		/// The assignee's AgencyUsers.UserId.
+		/// </summary>
 		public int? AssignedTo { get; set; }
 		public DateTime? NextFollowUpDate { get; set; }
 		public string? Notes { get; set; }
@@ -30,8 +34,8 @@ namespace InsuranceSys.Domain.Entities
 		public bool? IsDeleted { get; set; }
 
         /// <summary>
-        /// The value is the mapped AgencyUsers.UserId.
+        /// The value is the inserter's AgencyUsers.UserId.
         /// </summary>
-        public int? UserId { get; set; }
+        public int? CreatedByUserId { get; set; }
     }
 }

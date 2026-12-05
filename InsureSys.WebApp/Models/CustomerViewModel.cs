@@ -43,12 +43,12 @@ namespace Insurancesys.web.Models
         public string? Gender { get; set; }
 
         /// <summary>
-        /// The value is the mapped AgencyUsers.UserId.
+        /// The assignee's AgencyUsers.UserId.
         /// </summary>
-        public int? UserId { get; set; }
+        public int? AssignedTo { get; set; }
 
         /// <summary>
-        /// Active sub users of the signed-in agency. Null hides the Sub user dropdown.
+        /// Active sub users of the signed-in agency. Null hides the Assigned To dropdown.
         /// </summary>
         public List<SelectListItem>? SubUserSelectList { get; set; }
         public string? AddressLine1 { get; set; }

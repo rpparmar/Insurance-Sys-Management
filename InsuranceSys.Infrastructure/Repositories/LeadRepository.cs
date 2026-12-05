@@ -35,7 +35,7 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
         /// <summary>
-        /// Inserts a lead, including the mapped AgencyUsers.UserId already set on the entity.
+        /// Inserts a lead. AssignedTo is the assignee and CreatedByUserId is the inserter, both already set on the entity.
         /// </summary>
         public async Task<int> AddAsync(LeadEntity lead)
         {            
@@ -47,12 +47,17 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
         /// <summary>
-        /// Updates the lead. The caller sets UserId to the mapped AgencyUsers.UserId before this write.
+        /// Updates the lead. The caller sets AssignedTo to the mapped AgencyUsers.UserId before this write.
+        /// CreatedByUserId is read back from the stored row so a null on the incoming entity cannot clear the inserter.
         /// </summary>
         public async Task<int> UpdateAsync(LeadEntity lead)
         {            
             return await ExecuteWriteAsync(async context =>
             {
+                lead.CreatedByUserId = await context.EFLeads.AsNoTracking()
+                    .Where(existing => existing.LeadID == lead.LeadID)
+                    .Select(existing => existing.CreatedByUserId)
+                    .FirstOrDefaultAsync();
                 context.EFLeads.Update(lead);
                 return await context.SaveChangesAsync();
             });

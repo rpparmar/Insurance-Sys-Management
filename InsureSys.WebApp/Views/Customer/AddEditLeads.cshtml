@@ -79,9 +79,8 @@
                                                 @Html.AccordianBaseDropdown("Company", nameof(Model.CompanyID), Model.lstCompanies, isRequired: false, isRegExpression: false)
                                                 @if (Model.SubUserSelectList != null)
                                                 {
-                                                    @Html.AccordianBaseDropdown("Sub user", nameof(Model.UserId), Model.SubUserSelectList, isRequired: false, isRegExpression: true, optionLabel: "")
+                                                    @Html.AccordianBaseDropdown("Assigned To", nameof(Model.AssignedTo), Model.SubUserSelectList, isRequired: false, isRegExpression: true)
                                                 }
-                                                @Html.AccordianBaseDropdown("Assignee", nameof(Model.AssignedTo), Model.lstUsers, isRequired: true, isRegExpression: false)
                                                 
                                             </div>
                                         </div>

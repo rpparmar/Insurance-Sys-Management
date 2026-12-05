@@ -127,7 +127,7 @@
                                                                                                 , isRequired: false, isRegExpression: false)
                                                 @if (Model.SubUserSelectList != null)
                                                 {
-                                                    @Html.TwoColsHorizontalDropdown("Sub user", nameof(Model.UserId), Model.SubUserSelectList, isRequired: false, placeholder: "", isRegExpression: true)
+                                                    @Html.TwoColsHorizontalDropdown("Assigned To", nameof(Model.AssignedTo), Model.SubUserSelectList, isRequired: false, isRegExpression: true)
                                                 }
                                                                                                 </div>
                                             <div class="form-group row">

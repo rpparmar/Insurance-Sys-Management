@@ -145,8 +145,8 @@ namespace InsuranceSys.Infrastructure.Repositories
         }
 
         /// <summary>
-        /// Updates customer fields one by one and stores the UserId the caller resolved.
-        /// The value is the mapped AgencyUsers.UserId.
+        /// Updates customer fields one by one and stores the AssignedTo the caller resolved.
+        /// The value is the assignee's AgencyUsers.UserId. CreatedByUserId is not assigned, so the stored inserter stays.
         /// </summary>
         public async Task<CustomerEntity?> UpdateCustomerAsync(CustomerEntity incoming)
         {
@@ -174,7 +174,7 @@ namespace InsuranceSys.Infrastructure.Repositories
                 existing.IsActive = incoming.IsActive;
                 existing.SmsReminderEnabled = incoming.SmsReminderEnabled;
                 existing.EmailReminderEnabled = incoming.EmailReminderEnabled;
-                existing.UserId = incoming.UserId;
+                existing.AssignedTo = incoming.AssignedTo;
                 existing.UpdatedOn = DateTime.UtcNow;
 
                 await context.SaveChangesAsync();

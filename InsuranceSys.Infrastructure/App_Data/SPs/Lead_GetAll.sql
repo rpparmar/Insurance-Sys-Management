@@ -29,7 +29,6 @@ SELECT COUNT(*) AS TotalRecords FROM LeadManagement WHERE ISNULL(IsDeleted,0)<>1
 		,LeadStatus.[LeadStatus]
 		,[LeadSource]
 		,[AssignedTo]
-		,[UserId]
 		,[InquiryDate]
 		,[NextFollowUpDate]
 		,[Notes]
@@ -92,7 +91,6 @@ SELECT COUNT(*) AS TotalRecords FROM LeadManagement WHERE ISNULL(IsDeleted,0)<>1
 		,LeadStatus.[LeadStatus]
 		,[LeadSource]
 		,[AssignedTo]
-		,[UserId]
 		,[InquiryDate]
 		,[NextFollowUpDate]
 		,[Notes]
@@ -122,5 +120,4 @@ SELECT COUNT(*) AS TotalRecords FROM LeadManagement WHERE ISNULL(IsDeleted,0)<>1
 	,@SortExp=@SortExp  
    
 END  
-')
-end
+')end

@@ -9,7 +9,6 @@ namespace Insurancesys.web.Models
         {
             lstCompanies = new();
             lstInsuranceType = new();
-            lstUsers = new();
             lstLeadStatus = new();
         }
         public int LeadID { get; set; }
@@ -35,12 +34,7 @@ namespace Insurancesys.web.Models
         public List<SelectListItem> lstCompanies { get; set; }
 
         /// <summary>
-        /// The value is the mapped AgencyUsers.UserId.
-        /// </summary>
-        public int? UserId { get; set; }
-
-        /// <summary>
-        /// Active sub users of the signed-in agency. Null hides the Sub user dropdown.
+        /// Active sub users of the signed-in agency. Null hides the Assigned To dropdown.
         /// </summary>
         public List<SelectListItem>? SubUserSelectList { get; set; }
         [Required(ErrorMessage = "Select type of insurance")]
@@ -48,9 +42,11 @@ namespace Insurancesys.web.Models
         public List<SelectListItem> lstInsuranceType { get; set; }
         public string? LeadStatus { get; set; }
         public List<SelectListItem> lstLeadStatus{ get; set; }
-        [Required(ErrorMessage = "Select any one assignee")]
-        public string AssignedTo { get; set; } = string.Empty;
-        public List<SelectListItem> lstUsers { get; set; }
+
+        /// <summary>
+        /// The assignee's AgencyUsers.UserId.
+        /// </summary>
+        public int? AssignedTo { get; set; }
         #endregion
     }
 }
