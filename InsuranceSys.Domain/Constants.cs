@@ -35,6 +35,30 @@ namespace InsuranceSys.Domain
             /// <summary>Appended when the stored sub user is inactive or deleted.</summary>
             public const string InactiveLabelSuffix = " (Inactive)";
         }
+
+        /// <summary>
+        /// Messages and limits for creating a customer directly from a lead.
+        /// </summary>
+        public static class LeadConversion
+        {
+            /// <summary>Shown when the lead id does not match a live lead.</summary>
+            public const string LeadNotFound = "Lead not found.";
+
+            /// <summary>Shown when a non-deleted customer is already linked to the lead.</summary>
+            public const string AlreadyCustomer = "This lead is already a customer.";
+
+            /// <summary>Shown after the customer row is created.</summary>
+            public const string Converted = "Lead converted to a customer.";
+
+            /// <summary>Shown when conversion cannot be completed.</summary>
+            public const string Failed = "Conversion failed. Please try again.";
+
+            /// <summary>Ten-digit mobile numbers accepted on CustomersInfo.Phone.</summary>
+            public const string MobilePhonePattern = @"^[6-9][0-9]{9}$";
+
+            /// <summary>CustomersInfo address line length. A longer lead address continues on the second line.</summary>
+            public const int AddressLineLength = 250;
+        }
         public static class AlertMessages
         {
             public const string MsgNoRecords = "No such record exists";

@@ -145,6 +145,20 @@ namespace InsuranceSys.Infrastructure.Repositories
         }
 
         /// <summary>
+        /// The non-deleted customer for that LeadID. The smallest CustomerID wins.
+        /// </summary>
+        public async Task<CustomerEntity?> GetCustomerByLeadIdAsync(int leadId)
+        {
+            return await ExecuteReadAsync(async context =>
+            {
+                return await context.EFCustomers.AsNoTracking()
+                    .Where(c => c.LeadID == leadId && !c.IsDeleted)
+                    .OrderBy(c => c.CustomerID)
+                    .FirstOrDefaultAsync();
+            });
+        }
+
+        /// <summary>
         /// Updates customer fields one by one and stores the AssignedTo the caller resolved.
         /// The value is the assignee's AgencyUsers.UserId. CreatedByUserId is not assigned, so the stored inserter stays.
         /// </summary>

@@ -37,6 +37,7 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.ToTable("LeadManagement");
                 entity.HasIndex(e => e.AssignedTo).HasDatabaseName("IX_LeadManagement_AssignedTo");
                 entity.HasIndex(e => e.CreatedByUserId).HasDatabaseName("IX_LeadManagement_CreatedByUserId");
+                entity.HasIndex(e => e.ConvertedCustomerID).HasDatabaseName("IX_LeadManagement_ConvertedCustomerID");
             });
             modelBuilder.Entity<UsersEntity>().ToTable("UsersInfo");
             modelBuilder.Entity<CompanyEntity>().ToTable("CompanyMaster");

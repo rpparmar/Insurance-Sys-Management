@@ -12,7 +12,8 @@ namespace Insurancesys.web.Utility
             CreateMap<UsersViewModel, UsersEntity>();
             CreateMap<LeadViewModel, LeadEntity>()
                 .ForMember(dest => dest.AssignedTo, opt => opt.Ignore())
-                .ForMember(dest => dest.CreatedByUserId, opt => opt.Ignore());
+                .ForMember(dest => dest.CreatedByUserId, opt => opt.Ignore())
+                .ForMember(dest => dest.ConvertedCustomerID, opt => opt.Ignore());
             CreateMap<CompanyViewModel, CompanyEntity>();
             CreateMap<InsuranceTypeViewModel, InsuranceTypeEntity>();
             CreateMap<LeadStatusViewModel, LeadStatusEntity>();

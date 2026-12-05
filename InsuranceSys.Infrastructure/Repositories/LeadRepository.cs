@@ -48,16 +48,19 @@ namespace InsuranceSys.Infrastructure.Repositories
         }
         /// <summary>
         /// Updates the lead. The caller sets AssignedTo to the mapped AgencyUsers.UserId before this write.
-        /// CreatedByUserId is read back from the stored row so a null on the incoming entity cannot clear the inserter.
+        /// CreatedByUserId, ConvertedCustomerID, and InquiryDate are read back from the stored row so a null on the incoming entity cannot clear them.
         /// </summary>
         public async Task<int> UpdateAsync(LeadEntity lead)
         {            
             return await ExecuteWriteAsync(async context =>
             {
-                lead.CreatedByUserId = await context.EFLeads.AsNoTracking()
+                var stored = await context.EFLeads.AsNoTracking()
                     .Where(existing => existing.LeadID == lead.LeadID)
-                    .Select(existing => existing.CreatedByUserId)
+                    .Select(existing => new { existing.CreatedByUserId, existing.ConvertedCustomerID, existing.InquiryDate })
                     .FirstOrDefaultAsync();
+                lead.CreatedByUserId = stored?.CreatedByUserId;
+                lead.ConvertedCustomerID = stored?.ConvertedCustomerID;
+                lead.InquiryDate = stored?.InquiryDate;
                 context.EFLeads.Update(lead);
                 return await context.SaveChangesAsync();
             });
@@ -87,6 +90,23 @@ namespace InsuranceSys.Infrastructure.Repositories
                     lead.IsActive = status;                    
                 }
                 return await context.SaveChangesAsync();
+            });
+        }
+
+        /// <summary>
+        /// Stores the customer created from this lead. Only ConvertedCustomerID changes. Returns 0 when the lead is missing or deleted.
+        /// </summary>
+        public async Task<int> SetConvertedCustomerAsync(int leadId, int customerId)
+        {
+            return await ExecuteWriteAsync(async context =>
+            {
+                var lead = await context.EFLeads.FirstOrDefaultAsync(row => row.LeadID == leadId);
+                if (lead == null || lead.IsDeleted == true)
+                    return 0;
+
+                lead.ConvertedCustomerID = customerId;
+                await context.SaveChangesAsync();
+                return 1;
             });
         }
         

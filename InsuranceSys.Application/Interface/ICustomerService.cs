@@ -15,6 +15,11 @@ namespace InsuranceSys.Application.Interface
 
         Task<int> AddCustomer(CustomerEntity customer);
         Task<CustomerEntity?> GetCustomerByIdAsync(int customerId);
+
+        /// <summary>
+        /// The non-deleted customer for that LeadID, choosing the smallest CustomerID, or null.
+        /// </summary>
+        Task<CustomerEntity?> GetCustomerByLeadIdAsync(int leadId);
         Task<CustomerEntity?> UpdateCustomerAsync(CustomerEntity customer);
         Task UpdateEncryptedIdAsync(int customerId, string encryptedCustomerId);
         /// <summary>Soft-deletes the customer (sets <c>IsDeleted</c>). Returns rows affected (0 or 1).</summary>
