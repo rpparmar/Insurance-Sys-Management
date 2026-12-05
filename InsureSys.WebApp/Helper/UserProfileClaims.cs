@@ -58,6 +58,18 @@ namespace Insurancesys.web.Helper
             return null;
         }
 
+        /// <summary>
+        /// The AgencyId claim as a positive int. A missing or non-positive claim, including SuperAdmin, is null.
+        /// </summary>
+        public static int? GetSignedInAgencyId(this ClaimsPrincipal? user)
+        {
+            var claim = user?.FindFirstValue("AgencyId");
+            if (int.TryParse(claim, out var agencyId) && agencyId > 0)
+                return agencyId;
+
+            return null;
+        }
+
         public static string GetAvatarLetter(this ClaimsPrincipal? user, string fallback = "?")
         {
             var name = GetDisplayName(user);

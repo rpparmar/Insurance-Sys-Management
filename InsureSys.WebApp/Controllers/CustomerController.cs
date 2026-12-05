@@ -252,8 +252,9 @@ namespace Insurancesys.web.Controllers
                 return View("CustomerPolicies", model);
             }
 
+            var agencyId = User.GetSignedInAgencyId();
             foreach (var handler in _policyFormRegistry.All)
-                await handler.SavePostedAsync(model, customerId);
+                await handler.SavePostedAsync(model, customerId, agencyId);
 
             TempData["Message"] = "Policy details saved successfully.";
             TempData["RowsAffected"] = "1";

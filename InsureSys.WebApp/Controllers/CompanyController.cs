@@ -181,7 +181,7 @@ namespace Insurancesys.web.Controllers
             else
             {
                 #region Insert
-                var rowsaffected = await _companyService.AddAsync(company);
+                var rowsaffected = await _companyService.AddAsync(company, User.GetSignedInAgencyId());
                 TempData["RowsAffected"] = rowsaffected;
                 if (rowsaffected > 0)
                     TempData["Message"] = Constants.SuccessMessages.MsgInsertSuccess;

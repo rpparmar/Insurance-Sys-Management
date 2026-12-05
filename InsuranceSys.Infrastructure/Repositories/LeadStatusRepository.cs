@@ -42,7 +42,8 @@ namespace InsuranceSys.Infrastructure.Repositories
                 .FirstOrDefaultAsync(c => c.LeadStatusID == LeadStatusID);
             });
         }
-        public async Task<int> AddAsync(LeadStatusEntity leadstatus)
+        /// <summary>Inserts the lead status and stores <paramref name="agencyId"/> in AgencyID.</summary>
+        public async Task<int> AddAsync(LeadStatusEntity leadstatus, int? agencyId)
         {
             #region Old
             //using var _efdbcontext = await CreateContextAsync();
@@ -56,6 +57,7 @@ namespace InsuranceSys.Infrastructure.Repositories
             {
                 leadstatus.CreatedOn = DateTime.UtcNow;
                 leadstatus.UpdatedOn = DateTime.UtcNow;
+                leadstatus.AgencyID = agencyId;
 
                 await context.EFLeadStatus.AddAsync(leadstatus);
                 return await context.SaveChangesAsync();
@@ -72,6 +74,10 @@ namespace InsuranceSys.Infrastructure.Repositories
 
             return await ExecuteWriteAsync(async context =>
             {
+                leadstatus.AgencyID = await context.EFLeadStatus.AsNoTracking()
+                    .Where(c => c.LeadStatusID == leadstatus.LeadStatusID)
+                    .Select(c => c.AgencyID)
+                    .FirstOrDefaultAsync();
                 leadstatus.UpdatedOn = DateTime.UtcNow;
                 context.EFLeadStatus.Update(leadstatus);
                 return await context.SaveChangesAsync();

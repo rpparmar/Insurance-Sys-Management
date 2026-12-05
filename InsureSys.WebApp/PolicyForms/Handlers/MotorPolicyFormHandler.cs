@@ -48,7 +48,7 @@ namespace Insurancesys.web.PolicyForms.Handlers
         }
 
         /// <inheritdoc />
-        protected override Task AfterSaveAsync(int policyId, MotorPolicyViewModel item) =>
-            _persistence.SaveVehicleAsync(policyId, item.VehicleDetails);
+        protected override Task AfterSaveAsync(int policyId, MotorPolicyViewModel item, int? agencyId) =>
+            _persistence.SaveVehicleAsync(policyId, item.VehicleDetails, agencyId);
     }
 }

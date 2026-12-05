@@ -51,7 +51,7 @@ namespace Insurancesys.web.PolicyForms.Handlers
         }
 
         /// <inheritdoc />
-        public virtual async Task SavePostedAsync(PolicyDetailsViewModel model, int customerId)
+        public virtual async Task SavePostedAsync(PolicyDetailsViewModel model, int customerId, int? agencyId)
         {
             var items = GetList(model);
             if (items.Count == 0)
@@ -70,13 +70,13 @@ namespace Insurancesys.web.PolicyForms.Handlers
                     continue;
 
                 var basic = PolicyFormPersistence.CopyForSave(item.BasicDetails, customerId, typeId);
-                var policyId = await _persistence.SaveBasicDetailsAsync(basic);
+                var policyId = await _persistence.SaveBasicDetailsAsync(basic, agencyId);
                 if (policyId <= 0)
                     continue;
 
                 item.BasicDetails.PolicyId = policyId;
-                await _persistence.SavePaymentAsync(policyId, item.PolicyPaymentDetails);
-                await AfterSaveAsync(policyId, item);
+                await _persistence.SavePaymentAsync(policyId, item.PolicyPaymentDetails, agencyId);
+                await AfterSaveAsync(policyId, item, agencyId);
             }
         }
 
@@ -146,7 +146,7 @@ namespace Insurancesys.web.PolicyForms.Handlers
         /// <summary>Standard handler skips rows whose type is not a Standard template.</summary>
         protected virtual Task<bool> ShouldSaveAsync(TViewModel item) => Task.FromResult(true);
 
-        /// <summary>Hook for extra child rows (vehicle details).</summary>
-        protected virtual Task AfterSaveAsync(int policyId, TViewModel item) => Task.CompletedTask;
+        /// <summary>Hook for extra child rows (vehicle details). New rows store <paramref name="agencyId"/>.</summary>
+        protected virtual Task AfterSaveAsync(int policyId, TViewModel item, int? agencyId) => Task.CompletedTask;
     }
 }

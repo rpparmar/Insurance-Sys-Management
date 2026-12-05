@@ -18,5 +18,10 @@ namespace InsuranceSys.Domain.Entities
         public bool IsDeleted { get; set; }
         public DateTime CreatedOn { get; set; }
         public DateTime UpdatedOn { get; set; }
+
+        /// <summary>
+        /// The signed-in AgencyId claim. Set on insert and preserved on update.
+        /// </summary>
+        public int? AgencyID { get; set; }
     }
 }

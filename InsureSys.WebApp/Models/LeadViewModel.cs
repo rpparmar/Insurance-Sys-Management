@@ -18,7 +18,9 @@ namespace Insurancesys.web.Models
         public string? LastName { get; set; }
         [EmailAddress(ErrorMessage = "Invalid email address")]
         public string? Email { get; set; }
-        [Required(ErrorMessage = "Enter phone number")]
+        [Required(ErrorMessage = "Phone number is required")]
+        [RegularExpression(@"^[6-9][0-9]{9}$", ErrorMessage = "Please enter a valid 10-digit mobile number")]
+        [StringLength(10, MinimumLength = 10, ErrorMessage = "Mobile number must be exactly 10 digits")]
         public string PhoneNumber { get; set; } = string.Empty;
         public string? Address { get; set; }
         public DateTime? InquiryDate { get; set; }

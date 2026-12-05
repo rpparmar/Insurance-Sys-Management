@@ -11,12 +11,19 @@ namespace Insurancesys.web.PolicyForms
         private readonly ICustomerService _customerService = customerService;
         private readonly IMapper _mapper = mapper;
 
-        /// <summary>Copies posted basic details for insert/update without mutating the posted model.</summary>
+        /// <summary>
+        /// Copies posted basic details for insert/update without mutating the posted model.
+        /// When start date and term are both present, the due date is start date plus that many calendar years.
+        /// </summary>
         public static PolicyBasicDetailsViewModel CopyForSave(
             PolicyBasicDetailsViewModel source,
             int customerId,
             int insuranceTypeId)
         {
+            var dueDate = source.PolicyDueDate;
+            if (source.PolicyStartDate is DateTime startDate && source.PolicyTermYears is int termYears)
+                dueDate = startDate.AddYears(termYears);
+
             return new PolicyBasicDetailsViewModel
             {
                 CustomerID = customerId,
@@ -24,9 +31,8 @@ namespace Insurancesys.web.PolicyForms
                 InsuranceTypeID = insuranceTypeId,
                 PolicyNumber = source.PolicyNumber,
                 PolicyStartDate = source.PolicyStartDate,
-                PolicyDueDate = source.PolicyDueDate,
+                PolicyDueDate = dueDate,
                 PolicyTermYears = source.PolicyTermYears,
-                PremiumPaymentTermYears = source.PremiumPaymentTermYears,
                 Company = source.Company,
                 GrosssPremium = source.GrosssPremium,
                 NetPremium = source.NetPremium,
@@ -40,8 +46,8 @@ namespace Insurancesys.web.PolicyForms
             };
         }
 
-        /// <summary>Inserts or updates <c>PolicyDetails</c> and returns the persisted policy id.</summary>
-        public async Task<int> SaveBasicDetailsAsync(PolicyBasicDetailsViewModel basic)
+        /// <summary>Inserts or updates <c>PolicyDetails</c> and returns the persisted policy id. A new row stores <paramref name="agencyId"/>.</summary>
+        public async Task<int> SaveBasicDetailsAsync(PolicyBasicDetailsViewModel basic, int? agencyId)
         {
             var entity = _mapper.Map<PolicyDetailsEntity>(basic);
             if (basic.PolicyId > 0)
@@ -50,11 +56,11 @@ namespace Insurancesys.web.PolicyForms
                 return entity.PolicyId;
             }
 
-            return await _customerService.AddPolicyDetails(entity);
+            return await _customerService.AddPolicyDetails(entity, agencyId);
         }
 
-        /// <summary>Inserts or updates payment details when a view model is posted.</summary>
-        public async Task SavePaymentAsync(int policyId, PolicyPaymentDetailsViewModel? payment)
+        /// <summary>Inserts or updates payment details when a view model is posted. A new row stores <paramref name="agencyId"/>.</summary>
+        public async Task SavePaymentAsync(int policyId, PolicyPaymentDetailsViewModel? payment, int? agencyId)
         {
             if (payment == null || policyId <= 0)
                 return;
@@ -68,11 +74,11 @@ namespace Insurancesys.web.PolicyForms
             if (existing != null)
                 await _customerService.UpdatePolicyPaymentDetailsAsync(entity);
             else
-                await _customerService.AddPolicyPaymentDetails(entity);
+                await _customerService.AddPolicyPaymentDetails(entity, agencyId);
         }
 
-        /// <summary>Inserts or updates vehicle details when a view model is posted.</summary>
-        public async Task SaveVehicleAsync(int policyId, PolicyVehicleDetailsViewModel? vehicle)
+        /// <summary>Inserts or updates vehicle details when a view model is posted. A new row stores <paramref name="agencyId"/>.</summary>
+        public async Task SaveVehicleAsync(int policyId, PolicyVehicleDetailsViewModel? vehicle, int? agencyId)
         {
             if (vehicle == null || policyId <= 0)
                 return;
@@ -86,7 +92,7 @@ namespace Insurancesys.web.PolicyForms
             if (existing != null)
                 await _customerService.UpdateVehicleDetailsAsync(entity);
             else
-                await _customerService.AddVehicleDetails(entity);
+                await _customerService.AddVehicleDetails(entity, agencyId);
         }
 
         /// <summary>Maps stored vehicle details for a policy, if any.</summary>

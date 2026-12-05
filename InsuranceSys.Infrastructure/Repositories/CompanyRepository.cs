@@ -35,12 +35,14 @@ namespace InsuranceSys.Infrastructure.Repositories
                 .FirstOrDefaultAsync(c => c.CompanyID == companyId && !c.IsDeleted);
             });
         }        
-        public async Task<int> AddAsync(CompanyEntity company)
+        /// <summary>Inserts the company and stores <paramref name="agencyId"/> in AgencyID.</summary>
+        public async Task<int> AddAsync(CompanyEntity company, int? agencyId)
         {
             return await ExecuteWriteAsync(async context =>
             {
                 company.CreatedOn = DateTime.UtcNow;
                 company.UpdatedOn = DateTime.UtcNow;
+                company.AgencyID = agencyId;
 
                 await context.EFCompanies.AddAsync(company);
                 return await context.SaveChangesAsync();
@@ -50,6 +52,10 @@ namespace InsuranceSys.Infrastructure.Repositories
         {
             return await ExecuteWriteAsync(async context =>
             {
+                company.AgencyID = await context.EFCompanies.AsNoTracking()
+                    .Where(c => c.CompanyID == company.CompanyID)
+                    .Select(c => c.AgencyID)
+                    .FirstOrDefaultAsync();
                 company.UpdatedOn = DateTime.UtcNow;
 
                 context.EFCompanies.Update(company);

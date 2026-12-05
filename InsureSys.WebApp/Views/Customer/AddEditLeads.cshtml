@@ -74,7 +74,7 @@
                                             <div class="card-body">                                                
                                                 @Html.AccordianBaseTextBox("First Name", nameof(Model.FirstName), true, "Enter first name", 20)
                                                 @Html.AccordianBaseTextBox("Last Name", nameof(Model.LastName), false, "Enter last name", 20)
-                                                @Html.AccordianBaseTextBox("Phone Number", nameof(Model.PhoneNumber), true, "Enter phone number", 20)                                                
+                                                @Html.AccordianBasePhoneNumberWithCode("Phone Number", nameof(Model.PhoneNumber), isRequired: true, placeholder: "Enter 10-digit phone number")                                                
                                                 @Html.AccordianBaseDropdown("Type of insurance", nameof(Model.PolicyTypeID), Model.lstInsuranceType, isRequired: true, isRegExpression:false)
                                                 @Html.AccordianBaseDropdown("Company", nameof(Model.CompanyID), Model.lstCompanies, isRequired: false, isRegExpression: false)
                                                 @if (Model.SubUserSelectList != null)

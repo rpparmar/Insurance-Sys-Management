@@ -20,8 +20,8 @@ namespace Insurancesys.web.PolicyForms
         /// <summary>Adds an existing policy to the correct collection on <paramref name="model"/>.</summary>
         Task AppendLoadedPolicyAsync(PolicyDetailsViewModel model, PolicyFormLoadContext context);
 
-        /// <summary>Persists posted rows for this template.</summary>
-        Task SavePostedAsync(PolicyDetailsViewModel model, int customerId);
+        /// <summary>Persists posted rows for this template. New rows store <paramref name="agencyId"/>.</summary>
+        Task SavePostedAsync(PolicyDetailsViewModel model, int customerId, int? agencyId);
 
         /// <summary>Posted basic-detail rows (for master validation).</summary>
         IEnumerable<PolicyBasicDetailsViewModel> EnumeratePostedBasics(PolicyDetailsViewModel model);

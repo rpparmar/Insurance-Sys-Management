@@ -45,6 +45,6 @@ public sealed class FirePolicyFormHandler(
     }
 
     /// <inheritdoc />
-    protected override Task AfterSaveAsync(int policyId, FirePolicyViewModel item) =>
+    protected override Task AfterSaveAsync(int policyId, FirePolicyViewModel item, int? agencyId) =>
         _persistence.SaveFireRiskAsync(policyId, item.RiskDetails);
 }

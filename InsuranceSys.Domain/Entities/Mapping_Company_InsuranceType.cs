@@ -19,5 +19,9 @@ namespace InsuranceSys.Domain.Entities
         public DateTime? UpdatedOn { get; set; }        
         public bool IsActive { get; set; }
 
+        /// <summary>
+        /// The signed-in AgencyId claim. Set on insert and preserved on update.
+        /// </summary>
+        public int? AgencyID { get; set; }
     }
 }

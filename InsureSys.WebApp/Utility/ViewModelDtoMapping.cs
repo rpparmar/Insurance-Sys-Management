@@ -23,7 +23,9 @@ namespace Insurancesys.web.Utility
                 .ForMember(dest => dest.EncryptedCustomerId, opt => opt.Ignore())
                 .ForMember(dest => dest.AssignedTo, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedByUserId, opt => opt.Ignore());
-            CreateMap<PolicyBasicDetailsViewModel, PolicyDetailsEntity>();
+            CreateMap<PolicyBasicDetailsViewModel, PolicyDetailsEntity>()
+                .ForMember(dest => dest.PolicyStartDate, opt => opt.MapFrom(src => src.PolicyStartDate))
+                .ForMember(dest => dest.PolicyDueDate, opt => opt.MapFrom(src => src.PolicyDueDate));
             CreateMap<PolicyVehicleDetailsViewModel, PolicyVehicleDetailsEntity>();
             CreateMap<PolicyPaymentDetailsViewModel, PolicyPaymentDetailsEntity>();
             CreateMap<FirePolicyRiskDetailsViewModel, FirePolicyRiskDetailsEntity>();
@@ -39,7 +41,10 @@ namespace Insurancesys.web.Utility
             CreateMap<CountryEntity, CountryViewModel>();
             CreateMap<StateEntity, StateViewModel>();
             CreateMap<CustomerEntity, CustomerViewModel>();
-            CreateMap<PolicyDetailsEntity, PolicyBasicDetailsViewModel>();
+            CreateMap<PolicyDetailsEntity, PolicyBasicDetailsViewModel>()
+                .ForMember(dest => dest.PolicyStartDate, opt => opt.MapFrom(src => src.PolicyStartDate))
+                .ForMember(dest => dest.PolicyDueDate, opt => opt.MapFrom(src => src.PolicyDueDate))
+                .ForMember(dest => dest.PolicyTermYears, opt => opt.MapFrom(src => src.PolicyTermYears ?? 1));
             CreateMap<PolicyVehicleDetailsEntity, PolicyVehicleDetailsViewModel>();
             CreateMap<PolicyPaymentDetailsEntity, PolicyPaymentDetailsViewModel>();
             CreateMap<FirePolicyRiskDetailsEntity, FirePolicyRiskDetailsViewModel>();

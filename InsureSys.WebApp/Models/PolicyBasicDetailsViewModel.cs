@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace Insurancesys.web.Models
 {
-    public class PolicyBasicDetailsViewModel : IValidatableObject
+    public class PolicyBasicDetailsViewModel
     {
         public int PolicyId { get; set; }
         public int CustomerID { get; set; }
@@ -14,18 +14,15 @@ namespace Insurancesys.web.Models
         public string PolicyNumber { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Select policy start date ")]
-        public DateTime PolicyStartDate { get; set; }
+        public DateTime? PolicyStartDate { get; set; }
 
         [Required(ErrorMessage = "Select policy due date ")]
-        public DateTime PolicyDueDate { get; set; }
+        public DateTime? PolicyDueDate { get; set; }
 
-        /// <summary>Optional policy term in whole years. Empty remains valid.</summary>
+        /// <summary>Policy term in whole years. A new row starts at 1. A missing stored term is shown as 1.</summary>
+        [Required(ErrorMessage = "Policy term must be whole years from 1 to 100.")]
         [Range(1, 100, ErrorMessage = "Policy term must be whole years from 1 to 100.")]
-        public int? PolicyTermYears { get; set; }
-
-        /// <summary>Optional premium payment term in whole years. Empty remains valid.</summary>
-        [Range(1, 100, ErrorMessage = "Premium payment term must be whole years from 1 to 100.")]
-        public int? PremiumPaymentTermYears { get; set; }
+        public int? PolicyTermYears { get; set; } = 1;
 
         /// <summary>Selected insurer. Matches <c>CompanyMaster.CompanyID</c>.</summary>
         [Required(ErrorMessage = "Select insurer")]
@@ -58,20 +55,5 @@ namespace Insurancesys.web.Models
         public bool IsDeleted { get; set; }
         public DateTime? CreatedOn { get; set; }
         public DateTime? UpdatedOn { get; set; }
-
-        /// <summary>
-        /// When both terms are entered, the premium payment term cannot exceed the policy term.
-        /// </summary>
-        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-        {
-            if (PolicyTermYears.HasValue
-                && PremiumPaymentTermYears.HasValue
-                && PremiumPaymentTermYears.Value > PolicyTermYears.Value)
-            {
-                yield return new ValidationResult(
-                    "Premium payment term cannot be longer than the policy term.",
-                    new[] { nameof(PremiumPaymentTermYears) });
-            }
-        }
     }
 }
