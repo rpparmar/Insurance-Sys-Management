@@ -126,6 +126,7 @@ namespace Insurancesys.web.Controllers
             }
             else
             {
+                insuranceType.AgencyID = User.GetAgencyId();
                 var rowsAffected = await _insuranceTypeService.AddAsync(insuranceType);
                 TempData["RowsAffected"] = rowsAffected;
                 TempData["Message"] = rowsAffected > 0

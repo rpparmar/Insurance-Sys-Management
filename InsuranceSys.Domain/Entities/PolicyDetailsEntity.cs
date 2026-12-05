@@ -21,11 +21,8 @@ namespace InsuranceSys.Domain.Entities
         public DateTime? PolicyStartDate { get; set; }        
         public DateTime? PolicyDueDate { get; set; }
 
-        /// <summary>Optional policy term in whole years. Null when no term was entered.</summary>
+        /// <summary>Policy term in whole years. A new row starts at 1.</summary>
         public int? PolicyTermYears { get; set; }
-
-        /// <summary>Optional premium payment term in whole years. Null when no term was entered.</summary>
-        public int? PremiumPaymentTermYears { get; set; }
 
         /// <summary>Insurer key. Matches <c>CompanyMaster.CompanyID</c>. Null when no insurer is stored.</summary>
         public int? Company { get; set; }               
@@ -51,5 +48,9 @@ namespace InsuranceSys.Domain.Entities
         public DateTime? CreatedOn { get; set; }
         public DateTime? UpdatedOn { get; set; }
 
+        /// <summary>
+        /// The signed-in AgencyId claim. Set on insert and preserved on update.
+        /// </summary>
+        public int? AgencyID { get; set; }
     }
 }

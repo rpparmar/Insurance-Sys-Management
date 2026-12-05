@@ -252,8 +252,9 @@ namespace Insurancesys.web.Controllers
                 return View("CustomerPolicies", model);
             }
 
+            var agencyId = User.GetAgencyId();
             foreach (var handler in _policyFormRegistry.All)
-                await handler.SavePostedAsync(model, customerId);
+                await handler.SavePostedAsync(model, customerId, agencyId);
 
             TempData["Message"] = "Policy details saved successfully.";
             TempData["RowsAffected"] = "1";
@@ -306,7 +307,11 @@ namespace Insurancesys.web.Controllers
 
             ApplyDescriptorViewBag(descriptor, index, policyNumber);
 
-            var basic = new PolicyBasicDetailsViewModel { InsuranceTypeID = insuranceTypeId };
+            var basic = new PolicyBasicDetailsViewModel
+            {
+                InsuranceTypeID = insuranceTypeId,
+                PolicyTermYears = 1
+            };
             basic.CompanySelectList = await GetCompanySelectListAsync(basic.InsuranceTypeID, basic.Company);
 
             var handler = _policyFormRegistry.Get(descriptor.FormTemplateKey);
@@ -350,6 +355,7 @@ namespace Insurancesys.web.Controllers
             }
 
             customer.CreatedByUserId = User.GetCreatorAgencyUserId();
+            customer.AgencyID = User.GetAgencyId();
             customer.CustomerID = await _customerService.AddCustomer(customer);
             await UpdateCustomerIdForEncryptedValue(customer.CustomerID);
             return customer;
@@ -395,6 +401,8 @@ namespace Insurancesys.web.Controllers
             foreach (var policy in policies)
             {
                 var basicDetails = _mapper.Map<PolicyBasicDetailsViewModel>(policy);
+                if (basicDetails.PolicyTermYears is null)
+                    basicDetails.PolicyTermYears = 1;
                 var payment = await _customerService.GetPolicyPaymentsByPollicyAsync(policy.PolicyId);
                 var paymentVm = payment != null ? _mapper.Map<PolicyPaymentDetailsViewModel>(payment) : null;
 

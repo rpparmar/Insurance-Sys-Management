@@ -50,6 +50,10 @@ namespace InsuranceSys.Infrastructure.Repositories
         {
             return await ExecuteWriteAsync(async context =>
             {
+                company.AgencyID = await context.EFCompanies.AsNoTracking()
+                    .Where(c => c.CompanyID == company.CompanyID)
+                    .Select(c => c.AgencyID)
+                    .FirstOrDefaultAsync();
                 company.UpdatedOn = DateTime.UtcNow;
 
                 context.EFCompanies.Update(company);

@@ -181,6 +181,7 @@ namespace Insurancesys.web.Controllers
             else
             {
                 #region Insert
+                company.AgencyID = User.GetAgencyId();
                 var rowsaffected = await _companyService.AddAsync(company);
                 TempData["RowsAffected"] = rowsaffected;
                 if (rowsaffected > 0)

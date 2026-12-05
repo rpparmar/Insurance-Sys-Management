@@ -72,6 +72,10 @@ namespace InsuranceSys.Infrastructure.Repositories
 
             return await ExecuteWriteAsync(async context =>
             {
+                leadstatus.AgencyID = await context.EFLeadStatus.AsNoTracking()
+                    .Where(c => c.LeadStatusID == leadstatus.LeadStatusID)
+                    .Select(c => c.AgencyID)
+                    .FirstOrDefaultAsync();
                 leadstatus.UpdatedOn = DateTime.UtcNow;
                 context.EFLeadStatus.Update(leadstatus);
                 return await context.SaveChangesAsync();

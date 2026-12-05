@@ -15,6 +15,27 @@
         }
     }
 
+    function parsePolicyPickerDate(text) {
+        var match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec((text || '').toString().trim());
+        if (!match) {
+            return null;
+        }
+        var year = parseInt(match[1], 10);
+        var month = parseInt(match[2], 10);
+        var day = parseInt(match[3], 10);
+        var date = new Date(year, month - 1, day);
+        if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day || year <= 1) {
+            return null;
+        }
+        return date;
+    }
+
+    function formatPolicyPickerDate(date) {
+        var month = ('0' + (date.getMonth() + 1)).slice(-2);
+        var day = ('0' + date.getDate()).slice(-2);
+        return date.getFullYear() + '/' + month + '/' + day;
+    }
+
     const PolicyManager = {
         gridConfig: [],
         /** slug -> tracked indices (for badges / remove); standard bucket uses global StandardPolicies indices */
@@ -473,6 +494,46 @@
                     minView: 2
                 });
             });
+            this.bindPolicyDueDate($container);
+        },
+
+        bindPolicyDueDate: function ($policy) {
+            var self = this;
+            var $start = $policy.find('input[name$="PolicyStartDate"]').first();
+            var $term = $policy.find('input[name$="PolicyTermYears"]').first();
+            var fill = function () {
+                self.fillPolicyDueDate($policy);
+            };
+            $start.add($start.closest('.date'))
+                .off('change.policyDue changeDate.policyDue')
+                .on('change.policyDue changeDate.policyDue', fill);
+            $term.off('change.policyDue input.policyDue')
+                .on('change.policyDue input.policyDue', fill);
+        },
+
+        fillPolicyDueDate: function ($policy) {
+            var $start = $policy.find('input[name$="PolicyStartDate"]').first();
+            var $term = $policy.find('input[name$="PolicyTermYears"]').first();
+            var $due = $policy.find('input[name$="PolicyDueDate"]').first();
+            if (!$start.length || !$due.length) {
+                return;
+            }
+
+            var startText = ($start.val() || '').toString().trim();
+            if (!startText) {
+                $due.val('');
+                return;
+            }
+
+            var start = parsePolicyPickerDate(startText);
+            var term = parseInt(($term.val() || '').toString().trim(), 10);
+            if (!start || isNaN(term) || term < 1 || term > 100) {
+                return;
+            }
+
+            var due = new Date(start.getTime());
+            due.setFullYear(due.getFullYear() + term);
+            $due.val(formatPolicyPickerDate(due));
         },
 
         initializeBootstrapMaxlength: function ($container) {

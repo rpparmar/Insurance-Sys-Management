@@ -55,7 +55,7 @@ namespace InsuranceSys.Infrastructure.Repositories
             return await ExecuteWriteAsync(async context =>
             {
                 policyDetails.CreatedOn = DateTime.UtcNow;
-                policyDetails.UpdatedOn = DateTime.UtcNow;                 
+                policyDetails.UpdatedOn = DateTime.UtcNow;
                 await context.EFPolicyDetails.AddAsync(policyDetails);
                 await context.SaveChangesAsync();
 
@@ -279,7 +279,6 @@ namespace InsuranceSys.Infrastructure.Repositories
                 existing.PolicyStartDate = policyDetails.PolicyStartDate;
                 existing.PolicyDueDate = policyDetails.PolicyDueDate;
                 existing.PolicyTermYears = policyDetails.PolicyTermYears;
-                existing.PremiumPaymentTermYears = policyDetails.PremiumPaymentTermYears;
                 existing.Company = policyDetails.Company;
                 existing.GrosssPremium = policyDetails.GrosssPremium;
                 existing.NetPremium = policyDetails.NetPremium;

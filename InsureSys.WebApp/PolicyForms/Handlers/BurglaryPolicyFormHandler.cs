@@ -45,6 +45,6 @@ public sealed class BurglaryPolicyFormHandler(
     }
 
     /// <inheritdoc />
-    protected override Task AfterSaveAsync(int policyId, BurglaryPolicyViewModel item) =>
+    protected override Task AfterSaveAsync(int policyId, BurglaryPolicyViewModel item, int? agencyId) =>
         _persistence.SaveBurglaryRiskAsync(policyId, item.RiskDetails);
 }

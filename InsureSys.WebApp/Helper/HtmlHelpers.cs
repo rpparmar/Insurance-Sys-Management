@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
@@ -787,24 +788,11 @@ namespace Insurancesys.web.Helper
             input.Attributes.Add("data-date-format", "yyyy-mm-dd");
             input.AddCssClass("form-control kt_datetimepicker_6");
 
-            // ---- VALUE (for edit / prefill) ----
-            string? valueToRender = null;
-            if (htmlHelper.ViewData.ModelState.TryGetValue(fullName, out var entry) && entry != null)
-            {
-                valueToRender = entry.AttemptedValue;
-            }
-            else
-            {
-                var currentValue = htmlHelper.ViewData.Eval(forExpression);
-                if (currentValue is DateTime dt)
-                {
-                    valueToRender = dt.ToString("yyyy/MM/dd");
-                }
-                else if (currentValue != null)
-                {
-                    valueToRender = currentValue.ToString();
-                }
-            }
+            // A null date and DateTime.MinValue stay blank. A real stored date is yyyy/MM/dd.
+            var valueToRender = ResolveDatePickerValue(
+                htmlHelper.ViewData.ModelState.TryGetValue(fullName, out var entry) ? entry?.AttemptedValue : null,
+                entry != null,
+                htmlHelper.ViewData.Eval(forExpression));
             if (!string.IsNullOrWhiteSpace(valueToRender))
             {
                 input.Attributes["value"] = valueToRender;
@@ -1420,6 +1408,40 @@ namespace Insurancesys.web.Helper
 
             switchSpan.InnerHtml.AppendHtml(labelInner);
             return switchSpan;
+        }
+
+        /// <summary>
+        /// Date picker text. A posted value is kept, except a blank or <see cref="DateTime.MinValue"/> which renders no value.
+        /// </summary>
+        private static string? ResolveDatePickerValue(string? attemptedValue, bool hasModelStateEntry, object? currentValue)
+        {
+            if (hasModelStateEntry)
+                return OmitMinDate(attemptedValue);
+
+            if (currentValue is DateTime date)
+                return date.Date == DateTime.MinValue.Date
+                    ? null
+                    : date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+
+            return currentValue == null ? null : OmitMinDate(currentValue.ToString());
+        }
+
+        /// <summary>Returns null when the text is empty or is 0001-01-01. Any other text is returned unchanged.</summary>
+        private static string? OmitMinDate(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return null;
+
+            var trimmed = text.Trim();
+            if (DateTime.TryParseExact(trimmed, "yyyy/MM/dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var exact)
+                && exact.Date == DateTime.MinValue.Date)
+                return null;
+
+            if (DateTime.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+                && parsed.Date == DateTime.MinValue.Date)
+                return null;
+
+            return trimmed;
         }
 
         private static string? GetFormattedDateTime(string forExpression, object? model)

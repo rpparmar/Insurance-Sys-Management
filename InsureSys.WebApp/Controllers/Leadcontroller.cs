@@ -118,6 +118,7 @@ namespace Insurancesys.web.Controllers
                     SmsReminderEnabled = true,
                     EmailReminderEnabled = true,
                     CreatedByUserId = creatorId,
+                    AgencyID = User.GetAgencyId(),
                     AssignedTo = lead.AssignedTo
                 };
 
@@ -240,6 +241,7 @@ namespace Insurancesys.web.Controllers
             {
                 #region Insert
                 lead.CreatedByUserId = User.GetCreatorAgencyUserId();
+                lead.AgencyID = User.GetAgencyId();
                 int rowsaffected = await _leadService.AddAsync(lead);
                 TempData["RowsAffected"] = rowsaffected;
                 if (rowsaffected > 0)

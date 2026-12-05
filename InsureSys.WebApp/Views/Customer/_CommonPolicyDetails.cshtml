@@ -37,24 +37,19 @@
         forExpression: "PolicyStartDate",
         placeholder: "Select date",
                 isRequired: true)
+        @Html.TwoColsHorizontalFormWholeNumber(
+                label: "Policy Term (Years)",
+        forExpression: "PolicyTermYears",
+                isRequired: true,
+                placeholder: "1")
+    </div>
+
+    <div class="form-group row mt-3">
         @Html.TwoColsHorizontalDatePicker(
                 label: "Policy Due Date",
         forExpression: "PolicyDueDate",
         placeholder: "Select date",
                 isRequired: true)
-    </div>
-
-    <div class="form-group row mt-3">
-        @Html.TwoColsHorizontalFormWholeNumber(
-                label: "Policy Term (Years)",
-        forExpression: "PolicyTermYears",
-                isRequired: false,
-                placeholder: "0")
-        @Html.TwoColsHorizontalFormWholeNumber(
-                label: "Premium Payment Term (Years)",
-        forExpression: "PremiumPaymentTermYears",
-                isRequired: false,
-                placeholder: "0")
     </div>
 
     <div class="form-group row mt-3">
