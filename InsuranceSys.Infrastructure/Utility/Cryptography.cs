@@ -52,13 +52,7 @@ namespace InsuranceSys.Infrastructure.Utility
             aes.KeySize = KeySizeBits;
             aes.Mode = CipherMode.CBC;
             aes.Padding = PaddingMode.PKCS7;
-            using var kdf = new Rfc2898DeriveBytes(
-                GetMasterPassword(),
-                salt.ToArray(),
-                Pbkdf2Iterations,
-                HashAlgorithmName.SHA256);
-            aes.Key = kdf.GetBytes(aes.KeySize / 8);
-            aes.IV = kdf.GetBytes(IvSizeBytes);
+            ApplyKeyAndIv(aes, salt.ToArray());
             using var decryptor = aes.CreateDecryptor();
             byte[] plainBytes = decryptor.TransformFinalBlock(cipher.ToArray(), 0, cipher.Length);
             return Encoding.Unicode.GetString(plainBytes);
@@ -72,13 +66,7 @@ namespace InsuranceSys.Infrastructure.Utility
             aes.KeySize = KeySizeBits;
             aes.Mode = CipherMode.CBC;
             aes.Padding = PaddingMode.PKCS7;
-            using var kdf = new Rfc2898DeriveBytes(
-                GetMasterPassword(),
-                salt,
-                Pbkdf2Iterations,
-                HashAlgorithmName.SHA256);
-            aes.Key = kdf.GetBytes(aes.KeySize / 8);
-            aes.IV = kdf.GetBytes(IvSizeBytes);
+            ApplyKeyAndIv(aes, salt);
             using var encryptor = aes.CreateEncryptor();
             byte[] cipherBytes = encryptor.TransformFinalBlock(plainBytes, 0, plainBytes.Length);
             // Format: [salt | cipher]
@@ -86,6 +74,22 @@ namespace InsuranceSys.Infrastructure.Utility
             Buffer.BlockCopy(salt, 0, packed, 0, salt.Length);
             Buffer.BlockCopy(cipherBytes, 0, packed, salt.Length, cipherBytes.Length);
             return packed;
+        }
+
+        /// <summary>
+        /// Fills the AES key and IV from one PBKDF2-SHA256 stream, matching two consecutive <c>GetBytes</c> calls.
+        /// </summary>
+        private static void ApplyKeyAndIv(Aes aes, byte[] salt)
+        {
+            int keyBytes = aes.KeySize / 8;
+            byte[] derived = Rfc2898DeriveBytes.Pbkdf2(
+                GetMasterPassword(),
+                salt,
+                Pbkdf2Iterations,
+                HashAlgorithmName.SHA256,
+                keyBytes + IvSizeBytes);
+            aes.Key = derived[..keyBytes];
+            aes.IV = derived[keyBytes..];
         }
 
         private static string Base64UrlEncode(byte[] bytes)

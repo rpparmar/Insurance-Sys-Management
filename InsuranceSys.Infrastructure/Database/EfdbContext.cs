@@ -32,7 +32,11 @@ namespace InsuranceSys.Infrastructure.Database
         
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {            
-            modelBuilder.Entity<LeadEntity>().ToTable("LeadManagement");
+            modelBuilder.Entity<LeadEntity>(entity =>
+            {
+                entity.ToTable("LeadManagement");
+                entity.HasIndex(e => e.UserId).HasDatabaseName("IX_LeadManagement_UserId");
+            });
             modelBuilder.Entity<UsersEntity>().ToTable("UsersInfo");
             modelBuilder.Entity<CompanyEntity>().ToTable("CompanyMaster");
             modelBuilder.Entity<InsuranceTypeEntity>(entity =>
@@ -50,6 +54,7 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.ToTable("CustomersInfo");
                 entity.Property(e => e.SmsReminderEnabled).HasDefaultValue(true);
                 entity.Property(e => e.EmailReminderEnabled).HasDefaultValue(true);
+                entity.HasIndex(e => e.UserId).HasDatabaseName("IX_CustomersInfo_UserId");
             });
             modelBuilder.Entity<PolicyDetailsEntity>(entity =>
             {

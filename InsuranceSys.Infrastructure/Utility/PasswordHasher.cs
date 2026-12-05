@@ -25,15 +25,17 @@ namespace InsuranceSys.Infrastructure.Utility
             return CryptographicOperations.FixedTimeEquals(expectedHash, actualHash);
         }
 
+        /// <summary>
+        /// Derives the password hash with PBKDF2-SHA256. Same bytes as the previous <c>Rfc2898DeriveBytes</c> instance.
+        /// </summary>
         private static byte[] DeriveKey(string password, byte[] salt)
         {
-            using var kdf = new Rfc2898DeriveBytes(
+            return Rfc2898DeriveBytes.Pbkdf2(
                 password,
                 salt,
                 Iterations,
-                HashAlgorithmName.SHA256);
-
-            return kdf.GetBytes(HashSizeBytes);
+                HashAlgorithmName.SHA256,
+                HashSizeBytes);
         }
     }
 }

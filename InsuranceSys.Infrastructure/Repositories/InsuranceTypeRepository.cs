@@ -124,18 +124,21 @@ namespace InsuranceSys.Infrastructure.Repositories
                     int newInsuranceTypeId = insuranceType.InsuranceTypeId;
 
                     // Split and map company IDs
-                    var companyMappings = insuranceType.AssociationWithCompanyIDs
-                        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                        .Select(id => int.TryParse(id, out var companyId) ? new Mapping_Company_InsuranceType
+                    var companyMappings = new List<Mapping_Company_InsuranceType>();
+                    foreach (var id in insuranceType.AssociationWithCompanyIDs.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    {
+                        if (!int.TryParse(id, out var companyId))
+                            continue;
+
+                        companyMappings.Add(new Mapping_Company_InsuranceType
                         {
                             CompanyID = companyId,
                             InsuranceTypeId = newInsuranceTypeId,
                             CreatedOn = DateTime.UtcNow,
                             UpdatedOn = DateTime.UtcNow,
                             IsActive = true
-                        } : null)
-                        .Where(mapping => mapping != null)
-                        .ToList();
+                        });
+                    }
 
                     // Add all mappings in one go
                     if (companyMappings.Any())
@@ -217,12 +220,15 @@ namespace InsuranceSys.Infrastructure.Repositories
                     .ToListAsync();
 
                 // Parse the new set of company IDs from AssociationWithCompanyIDs
-                var newCompanyIds = insuranceType.AssociationWithCompanyIDs?
-                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Select(id => int.TryParse(id, out var cid) ? cid : (int?)null)
-                    .Where(cid => cid.HasValue)
-                    .Select(cid => cid.Value)
-                    .ToHashSet() ?? new HashSet<int>();
+                var newCompanyIds = new HashSet<int>();
+                if (insuranceType.AssociationWithCompanyIDs is not null)
+                {
+                    foreach (var id in insuranceType.AssociationWithCompanyIDs.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    {
+                        if (int.TryParse(id, out var cid))
+                            newCompanyIds.Add(cid);
+                    }
+                }
 
                 var now = DateTime.UtcNow;
 
