@@ -13,7 +13,8 @@ namespace Insurancesys.web.Utility
             CreateMap<LeadViewModel, LeadEntity>()
                 .ForMember(dest => dest.AssignedTo, opt => opt.Ignore())
                 .ForMember(dest => dest.CreatedByUserId, opt => opt.Ignore())
-                .ForMember(dest => dest.ConvertedCustomerID, opt => opt.Ignore());
+                .ForMember(dest => dest.ConvertedCustomerID, opt => opt.Ignore())
+                .ForMember(dest => dest.AgencyID, opt => opt.Ignore());
             CreateMap<CompanyViewModel, CompanyEntity>();
             CreateMap<InsuranceTypeViewModel, InsuranceTypeEntity>();
             CreateMap<LeadStatusViewModel, LeadStatusEntity>();
@@ -22,7 +23,8 @@ namespace Insurancesys.web.Utility
             CreateMap<CustomerViewModel, CustomerEntity>()
                 .ForMember(dest => dest.EncryptedCustomerId, opt => opt.Ignore())
                 .ForMember(dest => dest.AssignedTo, opt => opt.Ignore())
-                .ForMember(dest => dest.CreatedByUserId, opt => opt.Ignore());
+                .ForMember(dest => dest.CreatedByUserId, opt => opt.Ignore())
+                .ForMember(dest => dest.AgencyID, opt => opt.Ignore());
             CreateMap<PolicyBasicDetailsViewModel, PolicyDetailsEntity>();
             CreateMap<PolicyVehicleDetailsViewModel, PolicyVehicleDetailsEntity>();
             CreateMap<PolicyPaymentDetailsViewModel, PolicyPaymentDetailsEntity>();

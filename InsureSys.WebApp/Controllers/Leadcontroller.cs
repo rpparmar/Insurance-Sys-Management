@@ -189,6 +189,7 @@ namespace Insurancesys.web.Controllers
         /// <summary>
         /// Inserts or updates a lead. AssignedTo is the mapped AgencyUsers.UserId resolved before the write.
         /// CreatedByUserId is the inserter and is taken from the signed-in user on insert only.
+        /// AgencyID is the signed-in agency. A stored value is kept on update.
         /// </summary>
         [HttpPost]
         public async Task<IActionResult> SaveLead(LeadViewModel model, bool saveAndExit = true)
@@ -225,6 +226,7 @@ namespace Insurancesys.web.Controllers
             }
             var lead = _mapper.Map<LeadEntity>(model);
             lead.AssignedTo = resolution.UserId;
+            lead.AgencyID = User.GetAgencyId();
             if (isEdit)
             {
                 #region Update
@@ -241,7 +243,6 @@ namespace Insurancesys.web.Controllers
             {
                 #region Insert
                 lead.CreatedByUserId = User.GetCreatorAgencyUserId();
-                lead.AgencyID = User.GetAgencyId();
                 int rowsaffected = await _leadService.AddAsync(lead);
                 TempData["RowsAffected"] = rowsaffected;
                 if (rowsaffected > 0)

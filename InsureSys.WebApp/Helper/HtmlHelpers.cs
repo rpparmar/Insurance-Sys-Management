@@ -785,7 +785,7 @@ namespace Insurancesys.web.Helper
             input.Attributes.Add("id", fullId);
             input.Attributes.Add("name", fullName);
             input.Attributes.Add("placeholder", placeholder);
-            input.Attributes.Add("data-date-format", "yyyy-mm-dd");
+            input.Attributes.Add("data-date-format", "yyyy/mm/dd");
             input.AddCssClass("form-control kt_datetimepicker_6");
 
             // A null date and DateTime.MinValue stay blank. A real stored date is yyyy/MM/dd.
@@ -986,14 +986,16 @@ namespace Insurancesys.web.Helper
         }
 
         /// <summary>
-        /// Two-column whole-number text input. No decimal attribute and no maxlength, so a year is not rewritten as a premium.
+        /// Two-column whole-number text input. Digits only, so a year is not rewritten as a premium.
+        /// When the model and the posted value are both empty, <paramref name="defaultValue"/> is written into the input.
         /// </summary>
         public static IHtmlContent TwoColsHorizontalFormWholeNumber(
             this IHtmlHelper htmlHelper,
             string label,
             string forExpression,
             bool isRequired = false,
-            string placeholder = "0")
+            string placeholder = "0",
+            int? defaultValue = null)
         {
             var labelTag = new TagBuilder("label");
             labelTag.AddCssClass("col-lg-2 col-form-label text-right");
@@ -1005,10 +1007,22 @@ namespace Insurancesys.web.Helper
             {
                 { "class", "form-control" },
                 { "placeholder", placeholder },
-                { "type", "text" }
+                { "type", "text" },
+                { "inputmode", "numeric" },
+                { "data-whole-number", "true" }
             };
 
-            var inputTag = htmlHelper.TextBox(forExpression, null, htmlAttributes);
+            if (defaultValue.HasValue)
+                htmlAttributes["data-default"] = defaultValue.Value.ToString(CultureInfo.InvariantCulture);
+
+            var fullName = htmlHelper.ViewContext.ViewData.TemplateInfo.GetFullHtmlFieldName(forExpression);
+            var hasAttempt = htmlHelper.ViewData.ModelState.TryGetValue(fullName, out var stateEntry)
+                && stateEntry?.AttemptedValue != null;
+            object? explicitValue = null;
+            if (!hasAttempt && htmlHelper.ViewData.Eval(forExpression) == null && defaultValue.HasValue)
+                explicitValue = defaultValue.Value;
+
+            var inputTag = htmlHelper.TextBox(forExpression, explicitValue, htmlAttributes);
 
             var inputColumn = new TagBuilder("div");
             inputColumn.AddCssClass("col-lg-3");

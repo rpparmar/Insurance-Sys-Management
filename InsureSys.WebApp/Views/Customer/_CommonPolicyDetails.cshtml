@@ -41,7 +41,8 @@
                 label: "Policy Term (Years)",
         forExpression: "PolicyTermYears",
                 isRequired: true,
-                placeholder: "1")
+                placeholder: "1",
+                defaultValue: 1)
     </div>
 
     <div class="form-group row mt-3">
@@ -50,41 +51,41 @@
         forExpression: "PolicyDueDate",
         placeholder: "Select date",
                 isRequired: true)
-    </div>
-
-    <div class="form-group row mt-3">
         @Html.TwoColsHorizontalFormDecimal(
                 label: "Gross Premium(with tax)",
         forExpression: "GrosssPremium",
                 isRequired: true,
                 placeholder: "0.00")
+    </div>
+
+    <div class="form-group row mt-3">
         @Html.TwoColsHorizontalFormDecimal(
                 label: "Net Premium",
         forExpression: "NetPremium",
                 isRequired: false,
                 placeholder: "0.00")
-    </div>
-
-    <div class="form-group row mt-3">
         @Html.TwoColsHorizontalFormDecimal(
                 label: "OD Premium",
         forExpression: "ODPremium",
                 isRequired: false,
                 placeholder: "0.00")
+    </div>
+
+    <div class="form-group row mt-3">
         @Html.TwoColsHorizontalFormDecimal(
                 label: "No Claim Bonus",
         forExpression: "NCB",
                 isRequired: false,
                 placeholder: "0.00")
-    </div>
-
-    <div class="form-group row mt-3">
         @Html.TwoColsHorizontalFormTextBox(
                 label: "Dealer",
         forExpression: "Dealer",
         isRequired: false,
                 placeholder: "Enter dealer",
                 maxlength: 50)
+    </div>
+
+    <div class="form-group row mt-3">
         @Html.TwoColsHorizontalFormTextBox(
                 label: "SM",
         forExpression: "SM",

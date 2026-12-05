@@ -35,6 +35,7 @@ namespace InsuranceSys.Infrastructure.Database
             modelBuilder.Entity<LeadEntity>(entity =>
             {
                 entity.ToTable("LeadManagement");
+                entity.Property(e => e.AgencyID).HasColumnName("AgencyID");
                 entity.HasIndex(e => e.AssignedTo).HasDatabaseName("IX_LeadManagement_AssignedTo");
                 entity.HasIndex(e => e.CreatedByUserId).HasDatabaseName("IX_LeadManagement_CreatedByUserId");
                 entity.HasIndex(e => e.ConvertedCustomerID).HasDatabaseName("IX_LeadManagement_ConvertedCustomerID");
@@ -54,6 +55,7 @@ namespace InsuranceSys.Infrastructure.Database
             modelBuilder.Entity<CustomerEntity>(entity =>
             {
                 entity.ToTable("CustomersInfo");
+                entity.Property(e => e.AgencyID).HasColumnName("AgencyID");
                 entity.Property(e => e.SmsReminderEnabled).HasDefaultValue(true);
                 entity.Property(e => e.EmailReminderEnabled).HasDefaultValue(true);
                 entity.HasIndex(e => e.AssignedTo).HasDatabaseName("IX_CustomersInfo_AssignedTo");
@@ -189,6 +191,12 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.Property(e => e.Properties).HasColumnType("nvarchar(max)");
             });
 
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                var agencyId = entityType.FindProperty(nameof(CustomerEntity.AgencyID));
+                if (agencyId != null)
+                    agencyId.SetColumnName(nameof(CustomerEntity.AgencyID));
+            }
         }
     }
 }

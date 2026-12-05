@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Infrastructure.Database.Interface;
 using Microsoft.AspNetCore.Http;
@@ -50,6 +51,7 @@ namespace InsuranceSys.Infrastructure.Database
             // KEY: UseModel(_sharedModel) ensures all tenants share the same compiled EF
             // metadata instead of EF Core compiling a new model per unique DbContextOptions instance.
             var optionsBuilder = new DbContextOptionsBuilder<EfdbContext>();
+            optionsBuilder.AddInterceptors(new TenantAgencyStampInterceptor(ReadSignedInAgencyId()));
             optionsBuilder.UseSqlServer(
                 connectionString,
                 sqlOptions =>
@@ -103,6 +105,16 @@ namespace InsuranceSys.Infrastructure.Database
                     "Tenant connection string not found. User may not be authenticated or tenant is not assigned.");
 
             return _connectionString;
+        }
+
+        /// <summary>The signed-in AgencyId claim. Missing or non-positive values stay null.</summary>
+        private int? ReadSignedInAgencyId()
+        {
+            var claim = _httpContextAccessor.HttpContext?.User?.FindFirstValue("AgencyId");
+            if (int.TryParse(claim, out var agencyId) && agencyId > 0)
+                return agencyId;
+
+            return null;
         }
 
         private async Task<string?> ResolveTenantConnectionStringAsync()

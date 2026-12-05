@@ -16,7 +16,7 @@
     }
 
     function parsePolicyPickerDate(text) {
-        var match = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec((text || '').toString().trim());
+        var match = /^(\d{4})[\/-](\d{2})[\/-](\d{2})$/.exec((text || '').toString().trim());
         if (!match) {
             return null;
         }
@@ -165,6 +165,13 @@
             });
             $('#frmCustomerPolicies').on('submit', function (e) {
                 return self.validateBeforeSubmit(e);
+            });
+
+            $(document).on('changeDate.policyDue change.policyDue hide.policyDue', '.policy-instance input[name$="PolicyStartDate"]', function () {
+                self.fillPolicyDueDate($(this).closest('.policy-instance'));
+            });
+            $(document).on('input.policyDue change.policyDue', '.policy-instance input[name$="PolicyTermYears"]', function () {
+                self.fillPolicyDueDate($(this).closest('.policy-instance'));
             });
         },
 
@@ -462,6 +469,8 @@
             this.initializeDateTimePicker($policy);
             this.initializeBootstrapMaxlength($policy);
             this.initializeDecimalInputs($policy);
+            this.initializeWholeNumberInputs($policy);
+            this.fillPolicyDueDate($policy);
             this.refreshValidation();
         },
 
@@ -480,6 +489,7 @@
         },
 
         initializeDateTimePicker: function ($container) {
+            var self = this;
             $container.find('.kt_datetimepicker_6').each(function () {
                 var $datepicker = $(this);
                 if ($datepicker.data('datetimepicker')) {
@@ -492,23 +502,44 @@
                     todayBtn: true,
                     format: 'yyyy/mm/dd',
                     minView: 2
+                }).off('changeDate.policyDue').on('changeDate.policyDue', function () {
+                    self.fillPolicyDueDate($datepicker.closest('.policy-instance'));
                 });
             });
-            this.bindPolicyDueDate($container);
         },
 
-        bindPolicyDueDate: function ($policy) {
-            var self = this;
-            var $start = $policy.find('input[name$="PolicyStartDate"]').first();
-            var $term = $policy.find('input[name$="PolicyTermYears"]').first();
-            var fill = function () {
-                self.fillPolicyDueDate($policy);
-            };
-            $start.add($start.closest('.date'))
-                .off('change.policyDue changeDate.policyDue')
-                .on('change.policyDue changeDate.policyDue', fill);
-            $term.off('change.policyDue input.policyDue')
-                .on('change.policyDue input.policyDue', fill);
+        initializeWholeNumberInputs: function ($container) {
+            $container.find('input[data-whole-number="true"]').each(function () {
+                var $input = $(this);
+                if ($input.data('whole-number-initialized')) {
+                    return;
+                }
+                $input.data('whole-number-initialized', true);
+
+                var keepDigits = function () {
+                    var digits = ($input.val() || '').toString().replace(/\D/g, '');
+                    var fallback = ($input.attr('data-default') || '').toString();
+                    if (!digits && fallback) {
+                        digits = fallback;
+                    }
+                    if (($input.val() || '').toString() !== digits) {
+                        $input.val(digits);
+                    }
+                };
+
+                $input.on('keypress.wholeNumber', function (e) {
+                    if (e.ctrlKey || e.metaKey || e.altKey) {
+                        return;
+                    }
+                    var char = String.fromCharCode(e.which);
+                    if (e.which !== 8 && !/\d/.test(char)) {
+                        e.preventDefault();
+                    }
+                });
+                $input.on('input.wholeNumber', keepDigits);
+                $input.on('blur.wholeNumber', keepDigits);
+                keepDigits();
+            });
         },
 
         fillPolicyDueDate: function ($policy) {

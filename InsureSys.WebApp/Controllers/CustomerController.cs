@@ -340,12 +340,14 @@ namespace Insurancesys.web.Controllers
         /// Inserts or updates a customer. <paramref name="mappedUserId"/> is the assignee's AgencyUsers.UserId.
         /// A customer created from a lead uses this choice, not the lead's AssignedTo.
         /// CreatedByUserId is set only on insert from the signed-in user and is not copied from the lead.
+        /// AgencyID is the signed-in agency. A stored value is kept on update.
         /// </summary>
         private async Task<CustomerEntity?> SaveOrUpdateCustomer(CustomerViewModel model, int? mappedUserId)
         {
             await HydrateLocationNamesFromIdsAsync(model);
             var customer = _mapper.Map<CustomerEntity>(model);
             customer.AssignedTo = mappedUserId;
+            customer.AgencyID = User.GetAgencyId();
 
             if (model.IsEditMode && model.CustomerID > 0)
             {
@@ -355,7 +357,6 @@ namespace Insurancesys.web.Controllers
             }
 
             customer.CreatedByUserId = User.GetCreatorAgencyUserId();
-            customer.AgencyID = User.GetAgencyId();
             customer.CustomerID = await _customerService.AddCustomer(customer);
             await UpdateCustomerIdForEncryptedValue(customer.CustomerID);
             return customer;
