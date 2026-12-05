@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Security.Claims;
+using InsuranceSys.Domain.Enums;
 
 namespace Insurancesys.web.Helper
 {
@@ -39,6 +40,22 @@ namespace Insurancesys.web.Helper
         public static string GetRoleName(this ClaimsPrincipal? user)
         {
             return user?.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
+        }
+
+        /// <summary>
+        /// The creator's AgencyUsers.UserId from ClaimTypes.NameIdentifier.
+        /// SuperAdmin has no tenant user, so the value is null. A missing or non-positive claim is also null.
+        /// </summary>
+        public static int? GetCreatorAgencyUserId(this ClaimsPrincipal? user)
+        {
+            if (string.Equals(user?.FindFirstValue(ClaimTypes.Role), nameof(Roles.SuperAdmin), StringComparison.Ordinal))
+                return null;
+
+            var claim = user?.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (int.TryParse(claim, out var userId) && userId > 0)
+                return userId;
+
+            return null;
         }
 
         public static string GetAvatarLetter(this ClaimsPrincipal? user, string fallback = "?")

@@ -58,6 +58,9 @@ namespace InsuranceSys.Infrastructure.Repositories
                 return await context.SaveChangesAsync();
             });
         }
+        /// <summary>
+        /// Updates the lead and keeps UserId, the creator's AgencyUsers.UserId.
+        /// </summary>
         public async Task<int> UpdateAsync(LeadEntity lead)
         {
             #region Old
@@ -67,6 +70,12 @@ namespace InsuranceSys.Infrastructure.Repositories
             #endregion
             return await ExecuteWriteAsync(async context =>
             {
+                var existing = await context.EFLeads
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(item => item.LeadID == lead.LeadID);
+                if (existing != null)
+                    lead.UserId = existing.UserId;
+
                 context.EFLeads.Update(lead);
 
                 return await context.SaveChangesAsync();
