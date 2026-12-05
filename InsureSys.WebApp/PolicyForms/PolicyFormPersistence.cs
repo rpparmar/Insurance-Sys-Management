@@ -56,7 +56,8 @@ namespace Insurancesys.web.PolicyForms
                 return entity.PolicyId;
             }
 
-            return await _customerService.AddPolicyDetails(entity, agencyId);
+            entity.AgencyID = agencyId;
+            return await _customerService.AddPolicyDetails(entity);
         }
 
         /// <summary>Inserts or updates payment details when a view model is posted. A new row stores <paramref name="agencyId"/>.</summary>
@@ -74,7 +75,10 @@ namespace Insurancesys.web.PolicyForms
             if (existing != null)
                 await _customerService.UpdatePolicyPaymentDetailsAsync(entity);
             else
-                await _customerService.AddPolicyPaymentDetails(entity, agencyId);
+            {
+                entity.AgencyID = agencyId;
+                await _customerService.AddPolicyPaymentDetails(entity);
+            }
         }
 
         /// <summary>Inserts or updates vehicle details when a view model is posted. A new row stores <paramref name="agencyId"/>.</summary>
@@ -92,7 +96,10 @@ namespace Insurancesys.web.PolicyForms
             if (existing != null)
                 await _customerService.UpdateVehicleDetailsAsync(entity);
             else
-                await _customerService.AddVehicleDetails(entity, agencyId);
+            {
+                entity.AgencyID = agencyId;
+                await _customerService.AddVehicleDetails(entity);
+            }
         }
 
         /// <summary>Maps stored vehicle details for a policy, if any.</summary>

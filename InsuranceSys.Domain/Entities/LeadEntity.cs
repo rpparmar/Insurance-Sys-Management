@@ -42,5 +42,10 @@ namespace InsuranceSys.Domain.Entities
         /// ConvertedCustomerID is the customer created from this lead. Existing rows stay null.
         /// </summary>
         public int? ConvertedCustomerID { get; set; }
+
+        /// <summary>
+        /// The signed-in AgencyId claim. Set on insert and preserved on update.
+        /// </summary>
+        public int? AgencyID { get; set; }
     }
 }

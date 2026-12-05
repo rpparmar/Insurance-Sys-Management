@@ -48,7 +48,7 @@ namespace InsuranceSys.Infrastructure.Repositories
         }
         /// <summary>
         /// Updates the lead. The caller sets AssignedTo to the mapped AgencyUsers.UserId before this write.
-        /// CreatedByUserId, ConvertedCustomerID, and InquiryDate are read back from the stored row so a null on the incoming entity cannot clear them.
+        /// CreatedByUserId, ConvertedCustomerID, InquiryDate, and AgencyID are read back from the stored row so a null on the incoming entity cannot clear them.
         /// </summary>
         public async Task<int> UpdateAsync(LeadEntity lead)
         {            
@@ -56,11 +56,12 @@ namespace InsuranceSys.Infrastructure.Repositories
             {
                 var stored = await context.EFLeads.AsNoTracking()
                     .Where(existing => existing.LeadID == lead.LeadID)
-                    .Select(existing => new { existing.CreatedByUserId, existing.ConvertedCustomerID, existing.InquiryDate })
+                    .Select(existing => new { existing.CreatedByUserId, existing.ConvertedCustomerID, existing.InquiryDate, existing.AgencyID })
                     .FirstOrDefaultAsync();
                 lead.CreatedByUserId = stored?.CreatedByUserId;
                 lead.ConvertedCustomerID = stored?.ConvertedCustomerID;
                 lead.InquiryDate = stored?.InquiryDate;
+                lead.AgencyID = stored?.AgencyID;
                 context.EFLeads.Update(lead);
                 return await context.SaveChangesAsync();
             });

@@ -31,14 +31,9 @@ namespace InsuranceSys.Application.Interface
         /// </summary>
         Task<int> UpdateStatusAsync(int customerId, bool isActive);
         Task<bool> SoftDeletePolicyAsync(int policyId, int customerId);
-        /// <summary>Inserts policy details and stores <paramref name="agencyId"/> in AgencyID.</summary>
-        Task<int> AddPolicyDetails(PolicyDetailsEntity policyDetails, int? agencyId);
-
-        /// <summary>Inserts vehicle details and stores <paramref name="agencyId"/> in AgencyID.</summary>
-        Task<int> AddVehicleDetails(PolicyVehicleDetailsEntity vehicleDetails, int? agencyId);
-
-        /// <summary>Inserts payment details and stores <paramref name="agencyId"/> in AgencyID.</summary>
-        Task<int> AddPolicyPaymentDetails(PolicyPaymentDetailsEntity policyPayment, int? agencyId);
+        Task<int> AddPolicyDetails(PolicyDetailsEntity policyDetails);
+        Task<int> AddVehicleDetails(PolicyVehicleDetailsEntity vehicleDetails);
+        Task<int> AddPolicyPaymentDetails(PolicyPaymentDetailsEntity policyPayment);
         Task<List<PolicyDetailsEntity>> GetPolicyDetailsByCustomerAsync(int customerId);
         Task UpdatePolicyDetailsAsync(PolicyDetailsEntity policyDetails);
         Task UpdateVehicleDetailsAsync(PolicyVehicleDetailsEntity vehicleDetails);

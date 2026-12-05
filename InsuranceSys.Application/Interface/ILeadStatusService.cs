@@ -13,8 +13,7 @@ namespace InsuranceSys.Application.Interface
     {
         Task<DataSet> GetAllAsync(ImmutableDictionary<string, object> paramCollections);
         Task<LeadStatusEntity?> GetByIdAsync(int LeadStatusID);
-        /// <summary>Inserts the lead status and stores <paramref name="agencyId"/> in AgencyID.</summary>
-        Task<int> AddAsync(LeadStatusEntity model, int? agencyId);
+        Task<int> AddAsync(LeadStatusEntity model);
         Task<int> UpdateAsync(LeadStatusEntity model);
         Task<int> DeleteAsync(int LeadStatusID);
         Task<int> UpdateStatusAsync(int LeadStatusID, bool status);

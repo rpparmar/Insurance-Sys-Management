@@ -118,7 +118,7 @@ namespace Insurancesys.web.Controllers
 
             if (model.IsEditMode)
             {
-                var rowsAffected = await _insuranceTypeService.UpdateAsync(insuranceType, User.GetSignedInAgencyId());
+                var rowsAffected = await _insuranceTypeService.UpdateAsync(insuranceType);
                 TempData["RowsAffected"] = rowsAffected;
                 TempData["Message"] = rowsAffected > 0
                     ? Constants.SuccessMessages.MsgUpdateSuccess
@@ -126,7 +126,8 @@ namespace Insurancesys.web.Controllers
             }
             else
             {
-                var rowsAffected = await _insuranceTypeService.AddAsync(insuranceType, User.GetSignedInAgencyId());
+                insuranceType.AgencyID = User.GetAgencyId();
+                var rowsAffected = await _insuranceTypeService.AddAsync(insuranceType);
                 TempData["RowsAffected"] = rowsAffected;
                 TempData["Message"] = rowsAffected > 0
                     ? Constants.SuccessMessages.MsgInsertSuccess

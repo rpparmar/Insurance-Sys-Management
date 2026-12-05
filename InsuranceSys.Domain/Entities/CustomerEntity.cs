@@ -56,5 +56,9 @@ namespace InsuranceSys.Domain.Entities
         /// </summary>
         public int? CreatedByUserId { get; set; }
 
+        /// <summary>
+        /// The signed-in AgencyId claim. Set on insert and preserved on update.
+        /// </summary>
+        public int? AgencyID { get; set; }
     }
 }

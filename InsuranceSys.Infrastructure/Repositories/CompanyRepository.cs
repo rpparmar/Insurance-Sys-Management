@@ -35,14 +35,12 @@ namespace InsuranceSys.Infrastructure.Repositories
                 .FirstOrDefaultAsync(c => c.CompanyID == companyId && !c.IsDeleted);
             });
         }        
-        /// <summary>Inserts the company and stores <paramref name="agencyId"/> in AgencyID.</summary>
-        public async Task<int> AddAsync(CompanyEntity company, int? agencyId)
+        public async Task<int> AddAsync(CompanyEntity company)
         {
             return await ExecuteWriteAsync(async context =>
             {
                 company.CreatedOn = DateTime.UtcNow;
                 company.UpdatedOn = DateTime.UtcNow;
-                company.AgencyID = agencyId;
 
                 await context.EFCompanies.AddAsync(company);
                 return await context.SaveChangesAsync();

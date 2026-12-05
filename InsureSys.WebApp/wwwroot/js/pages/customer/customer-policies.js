@@ -36,17 +36,6 @@
         return date.getFullYear() + '/' + month + '/' + day;
     }
 
-    function addPolicyCalendarYears(date, years) {
-        var year = date.getFullYear() + years;
-        var month = date.getMonth();
-        var day = date.getDate();
-        var due = new Date(year, month, day);
-        if (due.getMonth() !== month) {
-            due = new Date(year, month + 1, 0);
-        }
-        return due;
-    }
-
     const PolicyManager = {
         gridConfig: [],
         /** slug -> tracked indices (for badges / remove); standard bucket uses global StandardPolicies indices */
@@ -471,7 +460,6 @@
             var $policy = $('#' + slug + '-policies-container .policy-instance[data-policy-index="' + index + '"]');
             this.initializeBootstrapSelect($policy);
             this.initializeDateTimePicker($policy);
-            this.fillPolicyDueDate($policy);
             this.initializeBootstrapMaxlength($policy);
             this.initializeDecimalInputs($policy);
             this.refreshValidation();
@@ -539,11 +527,12 @@
 
             var start = parsePolicyPickerDate(startText);
             var term = parseInt(($term.val() || '').toString().trim(), 10);
-            if (!start || isNaN(term) || term < 1) {
+            if (!start || isNaN(term) || term < 1 || term > 100) {
                 return;
             }
 
-            var due = addPolicyCalendarYears(start, term);
+            var due = new Date(start.getTime());
+            due.setFullYear(due.getFullYear() + term);
             $due.val(formatPolicyPickerDate(due));
         },
 

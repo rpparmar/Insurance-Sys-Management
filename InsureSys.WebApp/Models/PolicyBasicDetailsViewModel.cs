@@ -20,9 +20,9 @@ namespace Insurancesys.web.Models
         public DateTime? PolicyDueDate { get; set; }
 
         /// <summary>Policy term in whole years. A new row starts at 1. A missing stored term is shown as 1.</summary>
-        [Required(ErrorMessage = "Policy term must be whole years from 1 to 100.")]
+        [Required(ErrorMessage = "Enter policy term")]
         [Range(1, 100, ErrorMessage = "Policy term must be whole years from 1 to 100.")]
-        public int? PolicyTermYears { get; set; } = 1;
+        public int? PolicyTermYears { get; set; }
 
         /// <summary>Selected insurer. Matches <c>CompanyMaster.CompanyID</c>.</summary>
         [Required(ErrorMessage = "Select insurer")]

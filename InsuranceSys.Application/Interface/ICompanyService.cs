@@ -15,8 +15,7 @@ namespace InsuranceSys.Application
         #region New
         Task<DataSet> GetAllAsync(ImmutableDictionary<string, object> paramCollections);
         Task<CompanyEntity?> GetByIdAsync(int CompanyID);
-        /// <summary>Inserts the company and stores <paramref name="agencyId"/> in AgencyID.</summary>
-        Task<int> AddAsync(CompanyEntity model, int? agencyId);
+        Task<int> AddAsync(CompanyEntity model);
         Task<int> UpdateAsync(CompanyEntity model);
         Task<int> DeleteAsync(int CompanyID);
         Task<int> UpdateStatusAsync(int CompanyID, bool status);

@@ -50,14 +50,12 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
-        /// <summary>Inserts policy details and stores <paramref name="agencyId"/> in AgencyID.</summary>
-        public async Task<int> AddPolicyDetails(PolicyDetailsEntity policyDetails, int? agencyId)
+        public async Task<int> AddPolicyDetails(PolicyDetailsEntity policyDetails)
         {
             return await ExecuteWriteAsync(async context =>
             {
                 policyDetails.CreatedOn = DateTime.UtcNow;
                 policyDetails.UpdatedOn = DateTime.UtcNow;
-                policyDetails.AgencyID = agencyId;
                 await context.EFPolicyDetails.AddAsync(policyDetails);
                 await context.SaveChangesAsync();
 
@@ -70,14 +68,12 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
-        /// <summary>Inserts vehicle details and stores <paramref name="agencyId"/> in AgencyID.</summary>
-        public async Task<int> AddVehicleDetails(PolicyVehicleDetailsEntity vehicleDetails, int? agencyId)
+        public async Task<int> AddVehicleDetails(PolicyVehicleDetailsEntity vehicleDetails)
         {
             return await ExecuteWriteAsync(async context =>
             {
                 vehicleDetails.CreatedOn = DateTime.UtcNow;
                 vehicleDetails.UpdatedOn = DateTime.UtcNow;
-                vehicleDetails.AgencyID = agencyId;
                 await context.EFVehicleDetails.AddAsync(vehicleDetails);
                 await context.SaveChangesAsync();
 
@@ -90,14 +86,12 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
-        /// <summary>Inserts payment details and stores <paramref name="agencyId"/> in AgencyID.</summary>
-        public async Task<int> AddPolicyPaymentDetails(PolicyPaymentDetailsEntity policyPayment, int? agencyId)
+        public async Task<int> AddPolicyPaymentDetails(PolicyPaymentDetailsEntity policyPayment)
         {
             return await ExecuteWriteAsync(async context =>
             {
                 policyPayment.CreatedOn = DateTime.UtcNow;
                 policyPayment.UpdatedOn = DateTime.UtcNow;
-                policyPayment.AgencyID = agencyId;
                 await context.EFPolicyPayment.AddAsync(policyPayment);
                 await context.SaveChangesAsync();
 

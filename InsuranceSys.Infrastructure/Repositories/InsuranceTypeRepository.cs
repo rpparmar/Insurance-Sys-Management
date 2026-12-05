@@ -73,8 +73,7 @@ namespace InsuranceSys.Infrastructure.Repositories
                 return insuranceType;
             });
         }
-        /// <summary>Inserts the insurance type and its company mappings, storing <paramref name="agencyId"/> on each new row.</summary>
-        public async Task<int> AddAsync(InsuranceTypeEntity insuranceType, int? agencyId)
+        public async Task<int> AddAsync(InsuranceTypeEntity insuranceType)
         {
             #region Old
             //using var _efdbcontext = await CreateContextAsync();
@@ -115,7 +114,6 @@ namespace InsuranceSys.Infrastructure.Repositories
             {
                 insuranceType.CreatedOn = DateTime.UtcNow;
                 insuranceType.UpdatedOn = DateTime.UtcNow;
-                insuranceType.AgencyID = agencyId;
 
                 await context.EFInsuranceTypes.AddAsync(insuranceType);
                 var result = await context.SaveChangesAsync();
@@ -139,7 +137,7 @@ namespace InsuranceSys.Infrastructure.Repositories
                             CreatedOn = DateTime.UtcNow,
                             UpdatedOn = DateTime.UtcNow,
                             IsActive = true,
-                            AgencyID = agencyId
+                            AgencyID = insuranceType.AgencyID
                         });
                     }
 
@@ -155,10 +153,9 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
         /// <summary>
-        /// Updates the insurance type. AgencyID on the type is preserved.
-        /// A mapping inserted by this update stores <paramref name="agencyId"/>.
+        /// Updates the insurance type. The stored AgencyID is kept and copied onto each new mapping row.
         /// </summary>
-        public async Task<int> UpdateAsync(InsuranceTypeEntity insuranceType, int? agencyId)
+        public async Task<int> UpdateAsync(InsuranceTypeEntity insuranceType)
         {
             #region Old
             //using var _efdbcontext = await CreateContextAsync();
@@ -237,6 +234,10 @@ namespace InsuranceSys.Infrastructure.Repositories
                     }
                 }
 
+                var storedAgencyId = await context.EFInsuranceTypes.AsNoTracking()
+                    .Where(t => t.InsuranceTypeId == insuranceType.InsuranceTypeId)
+                    .Select(t => t.AgencyID)
+                    .FirstOrDefaultAsync();
                 var now = DateTime.UtcNow;
 
                 // Handle existing mappings
@@ -272,16 +273,13 @@ namespace InsuranceSys.Infrastructure.Repositories
                     IsActive = true,
                     CreatedOn = now,
                     UpdatedOn = now,
-                    AgencyID = agencyId
+                    AgencyID = storedAgencyId
                 }).ToList();
 
                 if (newMappings.Any())
                     await context.EFMappingCompanyInsuranceType.AddRangeAsync(newMappings);
 
-                insuranceType.AgencyID = await context.EFInsuranceTypes.AsNoTracking()
-                    .Where(t => t.InsuranceTypeId == insuranceType.InsuranceTypeId)
-                    .Select(t => t.AgencyID)
-                    .FirstOrDefaultAsync();
+                insuranceType.AgencyID = storedAgencyId;
                 insuranceType.UpdatedOn = now;
                 context.EFInsuranceTypes.Update(insuranceType);
 
