@@ -53,15 +53,28 @@
 			data: "LeadStatus",
 			bSortable: false,			
 		},
+		{
+			data: "ConvertedCustomerID",
+			title: "Status",
+			bSortable: false,
+			width: "90px",
+			className: "text-center",
+			render: function (data) {
+				if (!isPositiveConvertedId(data))
+					return "";
+				return '<span class="label label-inline label-light-success font-weight-bold">Converted</span>';
+			}
+		},
 		{			
 			title: 'Actions',
 			bSortable: false,
-			width: '170px',
+			width: '240px',
 			defaultContent: "",
 			className: "text-center"
 			, render: function (data, type, full, meta) {				
 				let leadId = parseInt(full.LeadID, 10);
-				return '<a href="/Leads/Edit/' + leadId +'" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3">' +
+				return leadConversionAction(full, leadId) +
+					'<a href="/Leads/Edit/' + leadId +'" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3">' +
 					'<i class="flaticon-edit"></i>' +
 					'</a>'+
 					'<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger" ' +
@@ -110,6 +123,103 @@ $("#drpPolicyTypeID").on('change', function () {
 		includeDefaultOption: true,
 		defaultOptionText: 'Select',
 		useSelectPicker: true
+	});
+});
+
+function isPositiveConvertedId(value) {
+	if (value === null || value === undefined || value === "NA" || value === "")
+		return false;
+	var parsed = parseInt(value, 10);
+	return !isNaN(parsed) && parsed > 0;
+}
+
+function hasCustomerToken(value) {
+	return !!value && value !== "NA" && String(value).trim() !== "";
+}
+
+function leadConversionAction(row, leadId) {
+	if (!globalvar.canConvertLead)
+		return "";
+
+	var token = row.EncryptedCustomerId || row.encryptedCustomerId;
+	if (isPositiveConvertedId(row.ConvertedCustomerID) && hasCustomerToken(token)) {
+		return '<a href="/Customer/Edit/' + encodeURIComponent(token) + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary mr-3" title="View customer" aria-label="View customer">' +
+			'<i class="fas fa-user-check"></i>' +
+			'</a>';
+	}
+
+	return '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-success mr-3 js-lead-convert" data-lead-id="' + leadId + '" title="Convert to customer" aria-label="Convert to customer">' +
+		'<i class="fas fa-user-plus"></i>' +
+		'</a>';
+}
+
+$(document).on("click", ".js-lead-convert", function (event) {
+	event.preventDefault();
+	var leadId = $(this).attr("data-lead-id");
+	Swal.fire({
+		icon: "question",
+		title: "Convert to customer?",
+		html: "This lead will be converted to a customer using the available information. You can review and update the customer afterwards.",
+		showCancelButton: true,
+		confirmButtonText: "Convert",
+		cancelButtonText: "Cancel",
+		confirmButtonColor: "#1BC5BD"
+	}).then(function (result) {
+		if (!result.value)
+			return;
+
+		var token = $('input[name="__RequestVerificationToken"]').val();
+		$.ajax({
+			type: "POST",
+			url: "/Lead/ConvertToCustomer",
+			data: { leadId: leadId },
+			headers: { "RequestVerificationToken": token },
+			success: function (response) {
+				if (response && response.success === true) {
+					Swal.fire({
+						position: "top-right",
+						icon: "success",
+						title: response.message,
+						showConfirmButton: false,
+						timer: 2000
+					});
+					setTimeout(function () {
+						initDataTable();
+					}, 2000);
+					return;
+				}
+
+				if (response && response.success === false && typeof response.encryptedCustomerId === "string" && response.encryptedCustomerId !== "") {
+					Swal.fire({
+						icon: "info",
+						title: "Already converted",
+						text: response.message,
+						confirmButtonText: "View customer"
+					}).then(function (dialogResult) {
+						if (dialogResult.value)
+							window.location.href = "/Customer/Edit/" + encodeURIComponent(response.encryptedCustomerId);
+					});
+					return;
+				}
+
+				Swal.fire({
+					position: "top-right",
+					icon: "error",
+					title: (response && response.message) ? response.message : "Conversion failed. Please try again.",
+					showConfirmButton: false,
+					timer: 2000
+				});
+			},
+			error: function () {
+				Swal.fire({
+					position: "top-right",
+					icon: "error",
+					title: "Conversion failed. Please try again.",
+					showConfirmButton: false,
+					timer: 2000
+				});
+			}
+		});
 	});
 });
 

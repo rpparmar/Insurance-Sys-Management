@@ -7,17 +7,21 @@ using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain;
 using InsuranceSys.Domain.Entities;
+using InsuranceSys.Domain.Enums;
+using InsuranceSys.Infrastructure.Utility;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Data;
 using System.Diagnostics.Metrics;
-using System.Security.Cryptography;
+using System.Security.Claims;
+using System.Text.RegularExpressions;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Insurancesys.web.Controllers
@@ -28,17 +32,23 @@ namespace Insurancesys.web.Controllers
         private readonly ILeadService _leadService;
         private readonly IDropDownBinderService _dropDownBinderService;
         private readonly ISubUsersService _subUsersService;
+        private readonly ICustomerService _customerService;
+        private readonly ILogger<LeadController> _logger;
         private readonly IMapper _mapper;
         public LeadController(
              ILeadService leadService,
              IMapper mapper,
              IDropDownBinderService dropDownBinderService,
-             ISubUsersService subUsersService)
+             ISubUsersService subUsersService,
+             ICustomerService customerService,
+             ILogger<LeadController> logger)
         {
             _leadService = leadService;
             _mapper = mapper;
             _dropDownBinderService = dropDownBinderService;
             _subUsersService = subUsersService;
+            _customerService = customerService;
+            _logger = logger;
         }
         [Route("Leads")]
         public IActionResult ListOfLeads()
@@ -61,6 +71,77 @@ namespace Insurancesys.web.Controllers
                 //}
                 );
             return Json(result);
+        }
+
+        /// <summary>
+        /// Creates a customer from the lead without opening a form. Only an Agency Admin may call it.
+        /// The lead stays in place; ConvertedCustomerID stores the new customer.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "AgencyAdmin")]
+        public async Task<IActionResult> ConvertToCustomer(int leadId)
+        {
+            if (!User.IsInRole(nameof(Roles.AgencyAdmin)))
+                return Forbid();
+
+            var lead = await _leadService.GetByIdAsync(leadId);
+            if (lead == null || lead.IsDeleted == true)
+                return Json(new { success = false, message = Constants.LeadConversion.LeadNotFound });
+
+            try
+            {
+                var existing = await _customerService.GetCustomerByLeadIdAsync(leadId);
+                if (existing != null)
+                {
+                    return Json(new
+                    {
+                        success = false,
+                        message = Constants.LeadConversion.AlreadyCustomer,
+                        encryptedCustomerId = existing.EncryptedCustomerId
+                    });
+                }
+
+                var (addressLine1, addressLine2) = SplitLeadAddress(lead.Address);
+                var now = DateTime.UtcNow;
+                var customer = new CustomerEntity
+                {
+                    FirstName = lead.FirstName ?? string.Empty,
+                    LastName = lead.LastName,
+                    Phone = PhoneFromLead(lead.PhoneNumber),
+                    Email = lead.Email,
+                    AddressLine1 = addressLine1,
+                    AddressLine2 = addressLine2,
+                    LeadID = leadId,
+                    IsActive = true,
+                    SmsReminderEnabled = true,
+                    EmailReminderEnabled = true,
+                    CreatedOn = now,
+                    UpdatedOn = now,
+                    CreatedByUserId = User.GetCreatorAgencyUserId(),
+                    AgencyID = ReadPositiveAgencyId(User)
+                };
+
+                var customerId = await _customerService.AddCustomer(customer);
+                if (customerId <= 0)
+                    return Json(new { success = false, message = Constants.LeadConversion.Failed });
+
+                var encryptedCustomerId = Cryptography.EncryptUtf16UrlSafe(Convert.ToString(customerId));
+                await _customerService.UpdateEncryptedIdAsync(customerId, encryptedCustomerId);
+                await _leadService.SetConvertedCustomerAsync(leadId, customerId);
+
+                return Json(new
+                {
+                    success = true,
+                    encryptedCustomerId,
+                    message = Constants.LeadConversion.Converted
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Lead conversion failed for lead {LeadId}.", leadId);
+                return Json(new { success = false, message = Constants.LeadConversion.Failed });
+            }
         }
 
         [HttpGet("Leads/Add")]
@@ -241,6 +322,50 @@ namespace Insurancesys.web.Controllers
         {
             var listofLeadStatus = await _dropDownBinderService.GetLeadStatusDropdownAsync();
             return DropdownMapper.ToSelectListItems(listofLeadStatus ?? new List<DropdownItemDto>());
+        }
+
+        /// <summary>
+        /// Copies a lead phone only when it is a 10-digit mobile number starting with 6-9.
+        /// Any other value becomes an empty phone because CustomersInfo.Phone cannot be null.
+        /// </summary>
+        private static string PhoneFromLead(string? phoneNumber)
+        {
+            if (string.IsNullOrEmpty(phoneNumber))
+                return string.Empty;
+
+            return Regex.IsMatch(phoneNumber, Constants.LeadConversion.MobilePhonePattern)
+                ? phoneNumber
+                : string.Empty;
+        }
+
+        /// <summary>
+        /// Splits the lead address across the two customer address lines.
+        /// </summary>
+        private static (string? Line1, string? Line2) SplitLeadAddress(string? address)
+        {
+            if (string.IsNullOrEmpty(address))
+                return (null, null);
+
+            var lineLength = Constants.LeadConversion.AddressLineLength;
+            var line1 = address.Length <= lineLength ? address : address[..lineLength];
+            if (address.Length <= lineLength)
+                return (line1, null);
+
+            var remainder = address.Length - lineLength;
+            var take = remainder > lineLength ? lineLength : remainder;
+            return (line1, address.Substring(lineLength, take));
+        }
+
+        /// <summary>
+        /// The signed-in AgencyId claim when it is a positive int, otherwise null.
+        /// </summary>
+        private static int? ReadPositiveAgencyId(ClaimsPrincipal user)
+        {
+            var claim = user.FindFirstValue("AgencyId");
+            if (int.TryParse(claim, out var agencyId) && agencyId > 0)
+                return agencyId;
+
+            return null;
         }
         #endregion
     }

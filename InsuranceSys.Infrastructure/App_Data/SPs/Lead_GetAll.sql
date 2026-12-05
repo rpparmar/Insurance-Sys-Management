@@ -35,6 +35,11 @@ SELECT COUNT(*) AS TotalRecords FROM LeadManagement WHERE ISNULL(IsDeleted,0)<>1
 		,[Address]
 		,Comp.[CompanyName] AS CompanyName
 		,PolicyType.[InsuranceType]  AS PolicyType
+		,Lead.[ConvertedCustomerID]
+		,(SELECT TOP 1 Cust.[EncryptedCustomerId]
+			FROM CustomersInfo Cust
+			WHERE Cust.LeadID = Lead.LeadID AND ISNULL(Cust.IsDeleted,0)<>1
+			ORDER BY Cust.CustomerID) AS EncryptedCustomerId
 		FROM LeadManagement Lead
 		LEFT JOIN CompanyMaster Comp ON Lead.CompanyID=Comp.CompanyID
 		LEFT JOIN InsuranceTypeMaster PolicyType ON PolicyType.InsuranceTypeId=Lead.PolicyTypeID
@@ -97,6 +102,11 @@ SELECT COUNT(*) AS TotalRecords FROM LeadManagement WHERE ISNULL(IsDeleted,0)<>1
 		,[Address]
 		,Comp.[CompanyName] AS CompanyName
 		,PolicyType.[InsuranceType]  AS PolicyType
+		,Lead.[ConvertedCustomerID]
+		,(SELECT TOP 1 Cust.[EncryptedCustomerId]
+			FROM CustomersInfo Cust
+			WHERE Cust.LeadID = Lead.LeadID AND ISNULL(Cust.IsDeleted,0)<>1
+			ORDER BY Cust.CustomerID) AS EncryptedCustomerId
 		FROM LeadManagement Lead
 		LEFT JOIN CompanyMaster Comp ON Lead.CompanyID=Comp.CompanyID
 		LEFT JOIN InsuranceTypeMaster PolicyType ON PolicyType.InsuranceTypeId=Lead.PolicyTypeID

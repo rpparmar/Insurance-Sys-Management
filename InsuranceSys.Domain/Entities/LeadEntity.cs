@@ -37,5 +37,10 @@ namespace InsuranceSys.Domain.Entities
         /// The value is the inserter's AgencyUsers.UserId.
         /// </summary>
         public int? CreatedByUserId { get; set; }
+
+        /// <summary>
+        /// CustomerID of the customer created from this lead. Null until an Agency Admin converts the lead.
+        /// </summary>
+        public int? ConvertedCustomerID { get; set; }
     }
 }
