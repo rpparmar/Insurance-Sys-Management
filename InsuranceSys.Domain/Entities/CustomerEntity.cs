@@ -56,10 +56,5 @@ namespace InsuranceSys.Domain.Entities
         /// </summary>
         public int? CreatedByUserId { get; set; }
 
-        /// <summary>
-        /// Agency from the signed-in AgencyId claim. The tenant database already stores this column.
-        /// </summary>
-        public int? AgencyID { get; set; }
-
     }
 }

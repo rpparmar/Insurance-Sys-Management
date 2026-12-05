@@ -20,8 +20,8 @@ namespace InsuranceSys.Application.Interface
 		Task<int> UpdateStatusAsync(int LeadID, bool status);
 
         /// <summary>
-        /// Stores the customer created from this lead. Only ConvertedCustomerID changes.
+        /// Stores the customer created from this lead. Only ConvertedCustomerID changes. Returns 0 when the lead is missing or deleted.
         /// </summary>
-        Task SetConvertedCustomerAsync(int leadId, int customerId);
+        Task<int> SetConvertedCustomerAsync(int leadId, int customerId);
     }
 }

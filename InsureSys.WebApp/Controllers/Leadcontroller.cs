@@ -7,7 +7,6 @@ using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain;
 using InsuranceSys.Domain.Entities;
-using InsuranceSys.Domain.Enums;
 using InsuranceSys.Infrastructure.Utility;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -20,7 +19,6 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Data;
 using System.Diagnostics.Metrics;
-using System.Security.Claims;
 using System.Text.RegularExpressions;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
@@ -75,15 +73,15 @@ namespace Insurancesys.web.Controllers
 
         /// <summary>
         /// Creates a customer from the lead without opening a form. Only an Agency Admin may call it.
-        /// The lead stays in place; ConvertedCustomerID stores the new customer.
+        /// ConvertedCustomerID is the customer created from this lead. The lead stays active.
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Authorize(Roles = "AgencyAdmin")]
+        [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = "AgencyAdmin")]
         public async Task<IActionResult> ConvertToCustomer(int leadId)
         {
-            if (!User.IsInRole(nameof(Roles.AgencyAdmin)))
-                return Forbid();
+            if (leadId <= 0)
+                return Json(new { success = false, message = Constants.LeadConversion.LeadNotFound });
 
             var lead = await _leadService.GetByIdAsync(leadId);
             if (lead == null || lead.IsDeleted == true)
@@ -103,7 +101,7 @@ namespace Insurancesys.web.Controllers
                 }
 
                 var (addressLine1, addressLine2) = SplitLeadAddress(lead.Address);
-                var now = DateTime.UtcNow;
+                var creatorId = User.GetCreatorAgencyUserId();
                 var customer = new CustomerEntity
                 {
                     FirstName = lead.FirstName ?? string.Empty,
@@ -114,12 +112,11 @@ namespace Insurancesys.web.Controllers
                     AddressLine2 = addressLine2,
                     LeadID = leadId,
                     IsActive = true,
+                    IsDeleted = false,
                     SmsReminderEnabled = true,
                     EmailReminderEnabled = true,
-                    CreatedOn = now,
-                    UpdatedOn = now,
-                    CreatedByUserId = User.GetCreatorAgencyUserId(),
-                    AgencyID = ReadPositiveAgencyId(User)
+                    CreatedByUserId = creatorId,
+                    AssignedTo = creatorId
                 };
 
                 var customerId = await _customerService.AddCustomer(customer);
@@ -128,7 +125,9 @@ namespace Insurancesys.web.Controllers
 
                 var encryptedCustomerId = Cryptography.EncryptUtf16UrlSafe(Convert.ToString(customerId));
                 await _customerService.UpdateEncryptedIdAsync(customerId, encryptedCustomerId);
-                await _leadService.SetConvertedCustomerAsync(leadId, customerId);
+                var stored = await _leadService.SetConvertedCustomerAsync(leadId, customerId);
+                if (stored <= 0)
+                    return Json(new { success = false, message = Constants.LeadConversion.Failed });
 
                 return Json(new
                 {
@@ -354,18 +353,6 @@ namespace Insurancesys.web.Controllers
             var remainder = address.Length - lineLength;
             var take = remainder > lineLength ? lineLength : remainder;
             return (line1, address.Substring(lineLength, take));
-        }
-
-        /// <summary>
-        /// The signed-in AgencyId claim when it is a positive int, otherwise null.
-        /// </summary>
-        private static int? ReadPositiveAgencyId(ClaimsPrincipal user)
-        {
-            var claim = user.FindFirstValue("AgencyId");
-            if (int.TryParse(claim, out var agencyId) && agencyId > 0)
-                return agencyId;
-
-            return null;
         }
         #endregion
     }

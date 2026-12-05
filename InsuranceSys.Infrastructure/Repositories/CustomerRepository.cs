@@ -145,7 +145,7 @@ namespace InsuranceSys.Infrastructure.Repositories
         }
 
         /// <summary>
-        /// The first non-deleted customer linked by LeadID, or null. The value is the customer created from that lead.
+        /// The non-deleted customer for that LeadID. The smallest CustomerID wins.
         /// </summary>
         public async Task<CustomerEntity?> GetCustomerByLeadIdAsync(int leadId)
         {

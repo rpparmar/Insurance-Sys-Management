@@ -17,7 +17,7 @@ namespace InsuranceSys.Application.Interface
         Task<CustomerEntity?> GetCustomerByIdAsync(int customerId);
 
         /// <summary>
-        /// The first non-deleted customer whose LeadID matches, or null when this lead is not yet a customer.
+        /// The non-deleted customer for that LeadID, choosing the smallest CustomerID, or null.
         /// </summary>
         Task<CustomerEntity?> GetCustomerByLeadIdAsync(int leadId);
         Task<CustomerEntity?> UpdateCustomerAsync(CustomerEntity customer);

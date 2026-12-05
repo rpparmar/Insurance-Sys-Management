@@ -93,18 +93,19 @@ namespace InsuranceSys.Infrastructure.Repositories
         }
 
         /// <summary>
-        /// Stores the customer created from this lead. Only ConvertedCustomerID changes.
+        /// Stores the customer created from this lead. Only ConvertedCustomerID changes. Returns 0 when the lead is missing or deleted.
         /// </summary>
-        public async Task SetConvertedCustomerAsync(int leadId, int customerId)
+        public async Task<int> SetConvertedCustomerAsync(int leadId, int customerId)
         {
-            await ExecuteAsync(async context =>
+            return await ExecuteWriteAsync(async context =>
             {
                 var lead = await context.EFLeads.FirstOrDefaultAsync(row => row.LeadID == leadId);
-                if (lead == null)
-                    throw new InvalidOperationException($"Lead {leadId} was not found while storing the converted customer.");
+                if (lead == null || lead.IsDeleted == true)
+                    return 0;
 
                 lead.ConvertedCustomerID = customerId;
                 await context.SaveChangesAsync();
+                return 1;
             });
         }
         

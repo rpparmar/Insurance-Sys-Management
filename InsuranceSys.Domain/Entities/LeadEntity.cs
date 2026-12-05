@@ -39,7 +39,7 @@ namespace InsuranceSys.Domain.Entities
         public int? CreatedByUserId { get; set; }
 
         /// <summary>
-        /// CustomerID of the customer created from this lead. Null until an Agency Admin converts the lead.
+        /// ConvertedCustomerID is the customer created from this lead. Existing rows stay null.
         /// </summary>
         public int? ConvertedCustomerID { get; set; }
     }
