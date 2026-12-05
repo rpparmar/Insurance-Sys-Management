@@ -1,90 +1,70 @@
-﻿const columnsConfig = [
+﻿function isConvertedLeadList() {
+	return $('#ddlLeadList').val() === '1';
+}
+
+function formatLeadDate(data) {
+	if (!data || data === 'NA' || !moment(data).isValid())
+		return 'NA';
+	return moment(data).format("MM/DD/YYYY hh:mm A");
+}
+
+function buildLeadColumns() {
+	return [
 		{
 			data: "FirstName",
-			bSortable: true,						
+			bSortable: true
 		},
 		{
 			data: "LastName",
-			bSortable: true,						
-		},
-		{
-			data: "Email",
-			bSortable: true,			
+			bSortable: true
 		},
 		{
 			data: "PhoneNumber",
-			bSortable: false,			
-		},
-		{
-			data: "CompanyName",
-			bSortable: false,			
+			bSortable: false
 		},
 		{
 			data: "PolicyType",
-			bSortable: false,			
+			bSortable: false
 		},
 		{
 			data: "InquiryDate",
-			bSortable: true,			
-			render: function (data, type, row) {				
-				// Check if data is a valid date
-				if (!data || data === 'NA' || !moment(data).isValid()) {
-					return 'NA';
-				}
-				return moment(data).format("MM/DD/YYYY hh:mm A");
+			bSortable: true,
+			render: function (data) {
+				return formatLeadDate(data);
 			}
 		},
 		{
 			data: "NextFollowUpDate",
 			bSortable: true,
-			render: function (data, type, row) {				
-				// Check if data is a valid date
-				if (!data || data === 'NA' || !moment(data).isValid()) {
-					return 'NA';
-				}
-				return moment(data).format("MM/DD/YYYY hh:mm A");
+			render: function (data) {
+				return formatLeadDate(data);
 			}
 		},
-		{
-			data: "LeadSource",
-			bSortable: false,			
-		},		
 		{
 			data: "LeadStatus",
-			bSortable: false,			
+			bSortable: false
 		},
 		{
-			data: "ConvertedCustomerID",
-			title: "Status",
-			bSortable: false,
-			width: "110px",
-			className: "text-center",
-			render: function (data, type, row) {
-				if (!isConvertedRow(row))
-					return "";
-				return '<span class="label font-weight-bold label-lg label-light-success label-inline">Converted</span>';
-			}
-		},
-		{			
 			title: 'Actions',
 			bSortable: false,
+			bVisible: !isConvertedLeadList(),
 			width: '220px',
 			defaultContent: "",
-			className: "text-center"
-			, render: function (data, type, full, meta) {				
+			className: "text-center",
+			render: function (data, type, full) {
 				let leadId = parseInt(full.LeadID, 10);
 				return leadConversionAction(full, leadId) +
-					'<a href="/Leads/Edit/' + leadId +'" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3">' +
+					'<a href="/Leads/Edit/' + leadId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3">' +
 					'<i class="flaticon-edit"></i>' +
-					'</a>'+
+					'</a>' +
 					'<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger" ' +
 					'onclick="DeleteConfirmationWithTypeDelete(' + leadId + ',\'Lead\',\'Lead\')">' +
 					'<i class="flaticon-delete"></i>' +
-					'</a>'
-					;
+					'</a>';
 			}
 		}
 	];
+}
 
 $(function () {
     if (!globalvar.IsformView) {		
@@ -103,15 +83,18 @@ function initDataTable() {
 	LoadGridData({
 		tableId: "#dt_leads",
 		url: globalvar.listingURL,
-		columns: columnsConfig,
+		columns: buildLeadColumns(),
 		extraParams: [
-			{ name: "searchText", value: $('#txtSearch').val() }
-			//,{ name: "StatusId", value: 'active' } //extra parameter
+			{ name: "searchText", value: $('#txtSearch').val() },
+			{ name: "leadListMode", value: $('#ddlLeadList').val() || '0' }
 		]
 	});
 }
 
 $("#txtSearch").on('keyup', function () {
+	initDataTable();
+});
+$("#ddlLeadList").on('change', function () {
 	initDataTable();
 });
 $("#drpPolicyTypeID").on('change', function () {	

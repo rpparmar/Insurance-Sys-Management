@@ -57,23 +57,25 @@ namespace Insurancesys.web.Controllers
         [HttpPost]
         public async Task<IActionResult> GetData()
         {
-            var result = await DataTableHelper.BuildGridResponseAsync(Request
-                , _leadService.GetAllAsync
-                /* Add extra filter parameters here */
-                //, request =>
-                //{
-                //    var extra = new Dictionary<string, object>();                
-                //    var _statusId = DataTableHelper.SearchSortValue(request.Form, "StatusId");
-                //    extra.Add("@StatusId", _statusId);
-                //    return extra;
-                //}
-                );
+            var result = await DataTableHelper.BuildGridResponseAsync(
+                Request,
+                _leadService.GetAllAsync,
+                request =>
+                {
+                    var leadListMode = NormalizeLeadListMode(
+                        DataTableHelper.SearchSortValue(request.Form, "leadListMode"));
+                    return new Dictionary<string, object>
+                    {
+                        ["@LeadListMode"] = leadListMode
+                    };
+                });
             return Json(result);
         }
 
         /// <summary>
         /// Creates a customer from the lead without opening a form. Only an Agency Admin may call it.
         /// ConvertedCustomerID is the customer created from this lead. The lead stays active.
+        /// AssignedTo is copied from the lead. CreatedByUserId is the signed-in user.
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -116,7 +118,7 @@ namespace Insurancesys.web.Controllers
                     SmsReminderEnabled = true,
                     EmailReminderEnabled = true,
                     CreatedByUserId = creatorId,
-                    AssignedTo = creatorId
+                    AssignedTo = lead.AssignedTo
                 };
 
                 var customerId = await _customerService.AddCustomer(customer);
@@ -272,6 +274,15 @@ namespace Insurancesys.web.Controllers
             return await GetCompanyDropdown(insuranceTypeId);
         }
         #region Helper methods
+
+        /// <summary>
+        /// Accepts only the lead list filter. 1 shows converted leads. Anything else shows leads that are not converted.
+        /// </summary>
+        private static string NormalizeLeadListMode(string? raw)
+        {
+            return string.Equals(raw?.Trim(), "1", StringComparison.Ordinal) ? "1" : "0";
+        }
+
         private async Task<LeadViewModel> BindDropdowns(LeadViewModel model, int? storedAssignedTo)
         {
             int.TryParse(model.PolicyTypeID, out int insuranceTypeId);
