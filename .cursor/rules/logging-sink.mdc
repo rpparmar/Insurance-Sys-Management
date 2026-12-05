@@ -1,0 +1,11 @@
+---
+description: Serilog must write only to the SQL sink
+globs: "**/appsettings*.json, **/Program.cs, **/*Serilog*.cs"
+alwaysApply: false
+---
+
+# Serilog sink — SQL only
+
+- Serilog must write exclusively to the **SQL sink**. Do not configure a console sink, a file sink, or any other non-SQL sink.
+- When generating or modifying `appsettings.json` (or any environment-specific override), remove any existing `WriteTo` entry for `Console`, `File`, `RollingFile`, or equivalent. Leave no remnant keys that would re-enable those sinks.
+- The SQL sink connection string and table name must come from `IConfiguration` — never hardcoded.

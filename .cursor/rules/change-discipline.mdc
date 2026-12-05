@@ -1,0 +1,11 @@
+---
+description: Do not break existing behaviour, do not auto-test, and do not add packages without approval
+alwaysApply: true
+---
+
+# Change discipline
+
+- Any change must not silently break existing behaviour — call out side effects before applying.
+- Prefer the simpler of two approaches. Prefer composition over inheritance.
+- Do not auto-run, or auto-test — leave verification to the developer.
+- Do not introduce new NuGet packages or abstractions without explicit approval.

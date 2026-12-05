@@ -1,0 +1,20 @@
+---
+description: Required #region layout for C# files
+globs: "**/*.cs"
+alwaysApply: false
+---
+
+# Code organisation — regions
+
+- Group all code in `#region` blocks using these standard names:
+
+  | File Type | Region Names |
+  |---|---|
+  | General class | `Fields & Constants`, `Constructor`, `Properties`, `Public Methods`, `Private Helpers` |
+  | Controller | `Public API Endpoints`, `Private Helpers` |
+  | Repository / Service | `Public Methods`, `Private Helpers` |
+  | Interface | `Contract` |
+  | Constants / Utility | `Fields & Constants`, `Public Methods`, `Private Helpers` |
+
+- Omit a region if it would hold only one trivial member. Never nest regions.
+- In existing files, insert new code into the appropriate existing region — never append at the end.
