@@ -77,7 +77,10 @@
                                                 @Html.AccordianBaseTextBox("Phone Number", nameof(Model.PhoneNumber), true, "Enter phone number", 20)                                                
                                                 @Html.AccordianBaseDropdown("Type of insurance", nameof(Model.PolicyTypeID), Model.lstInsuranceType, isRequired: true, isRegExpression:false)
                                                 @Html.AccordianBaseDropdown("Company", nameof(Model.CompanyID), Model.lstCompanies, isRequired: false, isRegExpression: false)
-                                                @Html.AccordianBaseDropdown("Assignee", nameof(Model.AssignedTo), Model.lstUsers, isRequired: true, isRegExpression: false)
+                                                @if (Model.SubUserSelectList != null)
+                                                {
+                                                    @Html.AccordianBaseDropdown("Assigned To", nameof(Model.AssignedTo), Model.SubUserSelectList, isRequired: false, isRegExpression: true)
+                                                }
                                                 
                                             </div>
                                         </div>

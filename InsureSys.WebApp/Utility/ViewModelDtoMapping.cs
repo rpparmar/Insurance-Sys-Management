@@ -11,7 +11,8 @@ namespace Insurancesys.web.Utility
             #region ViewModel to DTO                        
             CreateMap<UsersViewModel, UsersEntity>();
             CreateMap<LeadViewModel, LeadEntity>()
-                .ForMember(dest => dest.UserId, opt => opt.Ignore());
+                .ForMember(dest => dest.AssignedTo, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedByUserId, opt => opt.Ignore());
             CreateMap<CompanyViewModel, CompanyEntity>();
             CreateMap<InsuranceTypeViewModel, InsuranceTypeEntity>();
             CreateMap<LeadStatusViewModel, LeadStatusEntity>();
@@ -19,7 +20,8 @@ namespace Insurancesys.web.Utility
             CreateMap<StateViewModel, StateEntity>();
             CreateMap<CustomerViewModel, CustomerEntity>()
                 .ForMember(dest => dest.EncryptedCustomerId, opt => opt.Ignore())
-                .ForMember(dest => dest.UserId, opt => opt.Ignore());
+                .ForMember(dest => dest.AssignedTo, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedByUserId, opt => opt.Ignore());
             CreateMap<PolicyBasicDetailsViewModel, PolicyDetailsEntity>();
             CreateMap<PolicyVehicleDetailsViewModel, PolicyVehicleDetailsEntity>();
             CreateMap<PolicyPaymentDetailsViewModel, PolicyPaymentDetailsEntity>();

@@ -41,6 +41,16 @@ namespace Insurancesys.web.Models
         public DateTime? AnniversaryDate { get; set; }
 
         public string? Gender { get; set; }
+
+        /// <summary>
+        /// The assignee's AgencyUsers.UserId.
+        /// </summary>
+        public int? AssignedTo { get; set; }
+
+        /// <summary>
+        /// Active sub users of the signed-in agency. Null hides the Assigned To dropdown.
+        /// </summary>
+        public List<SelectListItem>? SubUserSelectList { get; set; }
         public string? AddressLine1 { get; set; }
         public string? AddressLine2 { get; set; }
         public string? Country { get; set; }

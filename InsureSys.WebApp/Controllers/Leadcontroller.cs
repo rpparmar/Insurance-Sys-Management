@@ -27,15 +27,18 @@ namespace Insurancesys.web.Controllers
     {
         private readonly ILeadService _leadService;
         private readonly IDropDownBinderService _dropDownBinderService;
+        private readonly ISubUsersService _subUsersService;
         private readonly IMapper _mapper;
         public LeadController(
              ILeadService leadService,
              IMapper mapper,
-             IDropDownBinderService dropDownBinderService)
+             IDropDownBinderService dropDownBinderService,
+             ISubUsersService subUsersService)
         {
             _leadService = leadService;
             _mapper = mapper;
             _dropDownBinderService = dropDownBinderService;
+            _subUsersService = subUsersService;
         }
         [Route("Leads")]
         public IActionResult ListOfLeads()
@@ -96,16 +99,31 @@ namespace Insurancesys.web.Controllers
                 model.IsActive = true;
                 //HttpContext.Session.SetString("Original_CountryName", "");
             }
-            model = await BindDropdowns(model);
+            model = await BindDropdowns(model, model.AssignedTo);
             return View("../Customer/AddEditLeads", model);
         }
 
+        /// <summary>
+        /// Inserts or updates a lead. AssignedTo is the mapped AgencyUsers.UserId resolved before the write.
+        /// CreatedByUserId is the inserter and is taken from the signed-in user on insert only.
+        /// </summary>
         [HttpPost]
         public async Task<IActionResult> SaveLead(LeadViewModel model, bool saveAndExit = true)
         {
-            if (!ModelState.IsValid)
+            var isEdit = model.IsEditMode && model.LeadID > 0;
+            var storedAssignedTo = await GetStoredLeadAssignedToAsync(model);
+            var resolution = await MappedAgencyUser.ResolveAsync(
+                User, _subUsersService, model.AssignedTo, isEdit, storedAssignedTo);
+
+            if (!ModelState.IsValid || !resolution.IsValid)
             {
-                model = await BindDropdowns(model);
+                if (!resolution.IsValid)
+                {
+                    TempData["Message"] = Constants.SubUserMapping.SelectFromAgency;
+                    TempData["RowsAffected"] = 0;
+                }
+
+                model = await BindDropdowns(model, storedAssignedTo);
                 // Extract all model state errors
                 var errors = ModelState
                     .Where(x => x.Value?.Errors?.Count > 0)
@@ -116,12 +134,18 @@ namespace Insurancesys.web.Controllers
                 {
                     ModelState.AddModelError(error.Key, error.ErrorMessage);
                 }
+
+                if (!resolution.IsValid)
+                    ModelState.AddModelError(nameof(model.AssignedTo), Constants.SubUserMapping.SelectFromAgency);
+
                 return View("../Customer/AddEditLeads", model);
             }
             var lead = _mapper.Map<LeadEntity>(model);
-            if (model.IsEditMode)
+            lead.AssignedTo = resolution.UserId;
+            if (isEdit)
             {
                 #region Update
+                lead.CreatedByUserId = await GetStoredLeadCreatedByUserIdAsync(model);
                 int rowsaffected = await _leadService.UpdateAsync(lead);
                 TempData["RowsAffected"] = rowsaffected;
                 if (rowsaffected > 0)
@@ -133,7 +157,7 @@ namespace Insurancesys.web.Controllers
             else
             {
                 #region Insert
-                lead.UserId = User.GetCreatorAgencyUserId();
+                lead.CreatedByUserId = User.GetCreatorAgencyUserId();
                 int rowsaffected = await _leadService.AddAsync(lead);
                 TempData["RowsAffected"] = rowsaffected;
                 if (rowsaffected > 0)
@@ -168,14 +192,39 @@ namespace Insurancesys.web.Controllers
             return await GetCompanyDropdown(insuranceTypeId);
         }
         #region Helper methods
-        private async Task<LeadViewModel> BindDropdowns(LeadViewModel model)
+        private async Task<LeadViewModel> BindDropdowns(LeadViewModel model, int? storedAssignedTo)
         {
             int.TryParse(model.PolicyTypeID, out int insuranceTypeId);
             model.lstCompanies = await GetCompanyDropdown(insuranceTypeId);
             model.lstInsuranceType = await GetInsuranceTypeDropdown(model);
             model.lstLeadStatus = await GetLeadStatusDropdown(model);
-            model.lstUsers = GetUserDropdown();
+            model.SubUserSelectList = await MappedAgencyUser.BuildSelectListAsync(
+                User, _subUsersService, model.AssignedTo, storedAssignedTo, model.IsEditMode && model.LeadID > 0);
             return model;
+        }
+
+        /// <summary>
+        /// The AssignedTo already stored on the lead being edited. Null on insert.
+        /// </summary>
+        private async Task<int?> GetStoredLeadAssignedToAsync(LeadViewModel model)
+        {
+            if (!model.IsEditMode || model.LeadID <= 0)
+                return null;
+
+            var existing = await _leadService.GetByIdAsync(model.LeadID);
+            return existing?.AssignedTo;
+        }
+
+        /// <summary>
+        /// The CreatedByUserId already stored on the lead being edited. Null on insert.
+        /// </summary>
+        private async Task<int?> GetStoredLeadCreatedByUserIdAsync(LeadViewModel model)
+        {
+            if (!model.IsEditMode || model.LeadID <= 0)
+                return null;
+
+            var existing = await _leadService.GetByIdAsync(model.LeadID);
+            return existing?.CreatedByUserId;
         }
         private async Task<List<SelectListItem>> GetCompanyDropdown(int insuranceTypeId)
         {
@@ -192,14 +241,6 @@ namespace Insurancesys.web.Controllers
         {
             var listofLeadStatus = await _dropDownBinderService.GetLeadStatusDropdownAsync();
             return DropdownMapper.ToSelectListItems(listofLeadStatus ?? new List<DropdownItemDto>());
-        }
-        private List<SelectListItem> GetUserDropdown()
-        {
-            return new List<SelectListItem>
-            {
-                new() { Text = "Default User", Value = "1", Selected = true },
-                new() { Text = "User 2", Value = "2" }
-            };
         }
         #endregion
     }

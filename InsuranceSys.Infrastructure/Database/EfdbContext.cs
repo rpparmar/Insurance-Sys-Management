@@ -35,7 +35,8 @@ namespace InsuranceSys.Infrastructure.Database
             modelBuilder.Entity<LeadEntity>(entity =>
             {
                 entity.ToTable("LeadManagement");
-                entity.HasIndex(e => e.UserId).HasDatabaseName("IX_LeadManagement_UserId");
+                entity.HasIndex(e => e.AssignedTo).HasDatabaseName("IX_LeadManagement_AssignedTo");
+                entity.HasIndex(e => e.CreatedByUserId).HasDatabaseName("IX_LeadManagement_CreatedByUserId");
             });
             modelBuilder.Entity<UsersEntity>().ToTable("UsersInfo");
             modelBuilder.Entity<CompanyEntity>().ToTable("CompanyMaster");
@@ -54,7 +55,8 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.ToTable("CustomersInfo");
                 entity.Property(e => e.SmsReminderEnabled).HasDefaultValue(true);
                 entity.Property(e => e.EmailReminderEnabled).HasDefaultValue(true);
-                entity.HasIndex(e => e.UserId).HasDatabaseName("IX_CustomersInfo_UserId");
+                entity.HasIndex(e => e.AssignedTo).HasDatabaseName("IX_CustomersInfo_AssignedTo");
+                entity.HasIndex(e => e.CreatedByUserId).HasDatabaseName("IX_CustomersInfo_CreatedByUserId");
             });
             modelBuilder.Entity<PolicyDetailsEntity>(entity =>
             {

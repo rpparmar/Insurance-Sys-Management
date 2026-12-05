@@ -1,5 +1,6 @@
 using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
+using InsuranceSys.Domain;
 using InsuranceSys.Domain.Entities;
 using InsuranceSys.Domain.Enums;
 using InsuranceSys.Infrastructure.Database;
@@ -73,6 +74,77 @@ namespace InsuranceSys.Infrastructure.Repositories
                     && u.AgencyId == agencyId
                     && !u.IsDeleted
                     && u.IsSubUser);
+        }
+
+        /// <summary>
+        /// Active Agent sub users of one agency. Each value is the mapped AgencyUsers.UserId.
+        /// Password hash and salt are not read. An inactive or deleted current Agent mapping is included once.
+        /// </summary>
+        public async Task<IReadOnlyList<SubUserOptionDto>> GetActiveSubUsersAsync(int agencyId, int? currentUserId = null)
+        {
+            var activeRows = await _masterDb.AgencyUsers
+                .AsNoTracking()
+                .Where(agencyUser =>
+                    agencyUser.AgencyId == agencyId
+                    && agencyUser.IsSubUser
+                    && agencyUser.Role == (int)Roles.Agent
+                    && !agencyUser.IsDeleted
+                    && agencyUser.IsActive)
+                .Select(agencyUser => new
+                {
+                    agencyUser.UserId,
+                    agencyUser.FirstName,
+                    agencyUser.LastName,
+                    agencyUser.DisplayName,
+                    agencyUser.Username
+                })
+                .ToListAsync()
+                .ConfigureAwait(false);
+
+            var options = activeRows
+                .Select(row => new SubUserOptionDto
+                {
+                    UserId = row.UserId,
+                    DisplayName = BuildSubUserLabel(row.FirstName, row.LastName, row.DisplayName, row.Username)
+                })
+                .ToList();
+
+            if (currentUserId is int mappedUserId
+                && mappedUserId > 0
+                && options.All(option => option.UserId != mappedUserId))
+            {
+                var current = await _masterDb.AgencyUsers
+                    .AsNoTracking()
+                    .Where(agencyUser =>
+                        agencyUser.UserId == mappedUserId
+                        && agencyUser.AgencyId == agencyId
+                        && agencyUser.IsSubUser
+                        && agencyUser.Role == (int)Roles.Agent
+                        && (!agencyUser.IsActive || agencyUser.IsDeleted))
+                    .Select(agencyUser => new
+                    {
+                        agencyUser.UserId,
+                        agencyUser.FirstName,
+                        agencyUser.LastName,
+                        agencyUser.DisplayName,
+                        agencyUser.Username
+                    })
+                    .FirstOrDefaultAsync()
+                    .ConfigureAwait(false);
+
+                if (current != null)
+                {
+                    options.Add(new SubUserOptionDto
+                    {
+                        UserId = current.UserId,
+                        DisplayName = BuildSubUserLabel(current.FirstName, current.LastName, current.DisplayName, current.Username)
+                            + Constants.SubUserMapping.InactiveLabelSuffix
+                    });
+                }
+            }
+
+            options.Sort(CompareSubUserOptions);
+            return options;
         }
 
         public async Task<(bool Success, string Message, int? UserId)> CreateSubUserAsync(SubUserUpsertDto dto, int agencyId)
@@ -207,6 +279,35 @@ namespace InsuranceSys.Infrastructure.Repositories
             var trimmed = username.Trim();
             return await _masterDb.AgencyUsers
                 .AnyAsync(u => (excludeUserId == null || u.UserId != excludeUserId.Value) && u.Username == trimmed);
+        }
+
+        /// <summary>
+        /// First and last name when either is present, otherwise the display name, otherwise the username.
+        /// </summary>
+        private static string BuildSubUserLabel(string? firstName, string? lastName, string? displayName, string? username)
+        {
+            var first = string.IsNullOrWhiteSpace(firstName) ? null : firstName.Trim();
+            var last = string.IsNullOrWhiteSpace(lastName) ? null : lastName.Trim();
+            if (first != null || last != null)
+            {
+                var parts = new List<string>(2);
+                if (first != null)
+                    parts.Add(first);
+                if (last != null)
+                    parts.Add(last);
+                return string.Join(' ', parts);
+            }
+
+            if (!string.IsNullOrWhiteSpace(displayName))
+                return displayName.Trim();
+
+            return (username ?? string.Empty).Trim();
+        }
+
+        private static int CompareSubUserOptions(SubUserOptionDto left, SubUserOptionDto right)
+        {
+            var byLabel = string.Compare(left.DisplayName, right.DisplayName, StringComparison.OrdinalIgnoreCase);
+            return byLabel != 0 ? byLabel : left.UserId.CompareTo(right.UserId);
         }
 
         private static string BuildDisplayName(string? firstName, string? middlename, string? lastName)

@@ -484,7 +484,7 @@ namespace Insurancesys.web.Helper
             return formGroupRow;
         }
 
-        public static IHtmlContent AccordianBaseDropdown(this IHtmlHelper htmlHelper, string label, string forExpression, IEnumerable<SelectListItem> selectList, bool isRequired = false, string placeholder = "", bool isRegExpression = false)
+        public static IHtmlContent AccordianBaseDropdown(this IHtmlHelper htmlHelper, string label, string forExpression, IEnumerable<SelectListItem> selectList, bool isRequired = false, string placeholder = "", bool isRegExpression = false, string? optionLabel = null)
         {
             // Create label element
             var labelContent = new TagBuilder("label");
@@ -501,7 +501,7 @@ namespace Insurancesys.web.Helper
                 { "data-live-search", "true" },
                 { "id", $"drp{forExpression}" }
             };
-            var dropdownContent = htmlHelper.DropDownList(forExpression, selectList, "Select", dropdownAttributes);
+            var dropdownContent = htmlHelper.DropDownList(forExpression, selectList, optionLabel ?? "Select", dropdownAttributes);
 
             // Create input column container
             var inputColumn = new TagBuilder("div");
