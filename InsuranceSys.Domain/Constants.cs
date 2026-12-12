@@ -137,6 +137,347 @@ namespace InsuranceSys.Domain
             public const string CancelBtnTitle = "Cancel";
             public const string CancelBtnInnerText = "Yes, delete it!";
         }
+
+        /// <summary>
+        /// Workbook labels, limits, and messages for the AgencyAdmin customer and policy import.
+        /// </summary>
+        public static class CustomerImport
+        {
+            /// <summary>Download file name.</summary>
+            public const string FileName = "CustomerImportTemplate.xlsx";
+
+            /// <summary>Content type for an xlsx workbook.</summary>
+            public const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+            /// <summary>The only extension the import accepts.</summary>
+            public const string FileExtension = ".xlsx";
+
+            /// <summary>Largest workbook the import will read.</summary>
+            public const int MaxFileSizeMegabytes = 5;
+
+            /// <summary>Largest workbook size in bytes.</summary>
+            public const long MaxFileBytes = MaxFileSizeMegabytes * 1024L * 1024L;
+
+            /// <summary>Stored mobile rule: 10 digits starting with 6, 7, 8, or 9.</summary>
+            public const string PhonePattern = @"^[6-9][0-9]{9}$";
+
+            /// <summary>Date text the importer parses.</summary>
+            public const string DateFormat = "yyyy-MM-dd";
+
+            /// <summary>Header row on every policy sheet.</summary>
+            public const int HeaderRowNumber = 1;
+
+            /// <summary>First data row on every policy sheet.</summary>
+            public const int FirstDataRowNumber = 2;
+
+            /// <summary>Sample rows written under the header.</summary>
+            public const int SampleRowCount = 3;
+
+            /// <summary>Data rows that receive insurer, country, and state dropdowns, starting at row 2.</summary>
+            public const int DropdownRowCount = 500;
+
+            /// <summary>Separator between a master code and its name in a dropdown cell.</summary>
+            public const string CodeNameSeparator = " - ";
+
+            /// <summary>Workbook name for the company dropdown.</summary>
+            public const string CompanyListName = "ImportCompanies";
+
+            /// <summary>Workbook name for the country dropdown.</summary>
+            public const string CountryListName = "ImportCountries";
+
+            /// <summary>Prefix for one country's state dropdown. The country code is appended.</summary>
+            public const string StateListPrefix = "ImportState_";
+
+            /// <summary>Shortest policy term the sheet accepts.</summary>
+            public const int MinPolicyTermYears = 1;
+
+            /// <summary>Longest policy term the sheet accepts.</summary>
+            public const int MaxPolicyTermYears = 100;
+
+            /// <summary>Smallest gross premium the sheet accepts.</summary>
+            public const decimal MinGrossPremium = 0.01m;
+
+            /// <summary>Upper bound for decimal columns stored as decimal(5,2).</summary>
+            public const decimal MaxShortDecimal = 999.99m;
+
+            /// <summary>Yellow fill for a mandatory header.</summary>
+            public const string MandatoryHeaderFill = "#FFF2CC";
+
+            /// <summary>Grey fill for an optional header.</summary>
+            public const string OptionalHeaderFill = "#F2F2F2";
+
+            /// <summary>Excel text format so dates and mobiles stay strings.</summary>
+            public const string TextNumberFormat = "@";
+
+            /// <summary>Two-decimal number format for premiums and sums insured.</summary>
+            public const string DecimalNumberFormat = "0.00";
+
+            /// <summary>Whole-number format for term, age, and unoccupancy days.</summary>
+            public const string IntegerNumberFormat = "0";
+
+            /// <summary>Note shown on every Y/N header.</summary>
+            public const string YesNoNote = "Enter Y or N";
+
+            /// <summary>The only text that stores a Y/N column as true.</summary>
+            public const string YesValue = "Y";
+
+            /// <summary>Stored gender values.</summary>
+            public const string GenderMale = "M";
+
+            /// <summary>Stored gender values.</summary>
+            public const string GenderFemale = "F";
+
+            /// <summary>Stored gender values.</summary>
+            public const string GenderOther = "O";
+
+            /// <summary>Fuel text stored as typed because the vehicle list has no electric code.</summary>
+            public const string FuelElectric = "Electric";
+
+            /// <summary>Fuel text stored as typed because the vehicle list has no hybrid code.</summary>
+            public const string FuelHybrid = "Hybrid";
+
+            /// <summary>Sheet label that maps to the petrol/CNG fuel code.</summary>
+            public const string FuelCngAlias = "CNG";
+
+            /// <summary>Sheet label that maps to the own-damage plan code.</summary>
+            public const string PlanOwnDamageAlias = "OD";
+
+            /// <summary>First sheet. The importer skips it.</summary>
+            public const string InstructionsSheetName = "Instructions";
+
+            /// <summary>Master values for the dropdowns. The importer skips it.</summary>
+            public const string ListsSheetName = "Lists";
+
+            /// <summary>Title in the first row of the instructions sheet.</summary>
+            public const string InstructionsTitle = "How to use this workbook";
+
+            /// <summary>Motor sheet name.</summary>
+            public const string MotorVehicleSheetName = "Motor Vehicle";
+
+            /// <summary>Health sheet name.</summary>
+            public const string HealthSheetName = "Health";
+
+            /// <summary>Life sheet name.</summary>
+            public const string LifeSheetName = "Life";
+
+            /// <summary>Personal accident sheet name.</summary>
+            public const string PersonalAccidentSheetName = "Personal Accident";
+
+            /// <summary>Fire sheet name.</summary>
+            public const string FireSheetName = "Fire";
+
+            /// <summary>Burglary sheet name.</summary>
+            public const string BurglarySheetName = "Burglary";
+
+            /// <summary>Standard sheet name.</summary>
+            public const string StandardSheetName = "Standard";
+
+            /// <summary>Shown when the upload did not finish.</summary>
+            public const string RequestFailed = "The import could not be completed.";
+
+            /// <summary>Plain-text rules on the instructions sheet.</summary>
+            public static readonly string[] InstructionLines =
+            [
+                "Each sheet except Instructions and Lists is one policy template. Enter one customer per row. Row 1 is the header. Do not rename the sheets or the headers.",
+                "Columns marked with * are always required. Mandatory headers are yellow. Optional headers are grey.",
+                "Leave every policy column blank to import the customer only. When any policy column is filled, Policy Number, Insurer Name, Policy Start Date, Policy Term (Years), and Gross Premium are required.",
+                "A customer is matched on Mobile and First Name. When that customer already exists, the other customer fields are not changed. A matched customer with no policy on the row is skipped.",
+                "When the row includes a policy, an existing customer is reused and the policy is added. Policy Number must be unique in this agency. When that policy number already exists, the row is skipped and nothing is written.",
+                "Insurer Name, Country Code, and State Code are dropdowns from this agency's Company, Country, and State masters. Pick a value from the list. Letter case does not matter. The Lists sheet shows the same rows and is not imported.",
+                "Choose the country first. The state list then shows that country's states. Leave both blank when the row has no location.",
+                "Enter dates as text in yyyy-MM-dd format.",
+                "Mobile must be 10 digits and must start with 6, 7, 8, or 9. The column is text so Excel does not drop a digit.",
+                "Gender is M, F, or O. For a Y/N column, Y means yes. Any other value, including a blank cell, is stored as no.",
+                "Policy Term (Years) is a whole number from 1 to 100. The due date is the start date plus that many years.",
+                "Gross Premium must be at least 0.01 when the row includes a policy.",
+                "Delete the three sample rows on each policy sheet before you upload. The third sample row is a customer with no policy."
+            ];
+
+            /// <summary>Keeps digits only so a stored phone can be compared with an imported mobile.</summary>
+            public static string DigitsOnly(string? value)
+            {
+                if (string.IsNullOrEmpty(value))
+                    return string.Empty;
+
+                var digits = new char[value.Length];
+                var count = 0;
+                foreach (var character in value)
+                {
+                    if (character is >= '0' and <= '9')
+                        digits[count++] = character;
+                }
+
+                return new string(digits, 0, count);
+            }
+
+            /// <summary>Column headers. Mandatory headers include the asterisk the sheet shows.</summary>
+            public static class Columns
+            {
+                public const string FirstName = "First Name *";
+                public const string LastName = "Last Name";
+                public const string Mobile = "Mobile *";
+                public const string Email = "Email";
+                public const string DateOfBirth = "Date of Birth";
+                public const string AnniversaryDate = "Anniversary Date";
+                public const string Gender = "Gender";
+                public const string AddressLine1 = "Address Line 1";
+                public const string AddressLine2 = "Address Line 2";
+                public const string City = "City";
+                public const string StateCode = "State Code";
+                public const string CountryCode = "Country Code";
+                public const string ZipCode = "Zip Code";
+                public const string PolicyNumber = "Policy Number";
+                public const string InsurerName = "Insurer Name";
+                public const string PolicyStartDate = "Policy Start Date";
+                public const string PolicyTermYears = "Policy Term (Years)";
+                public const string GrossPremium = "Gross Premium";
+                public const string NetPremium = "Net Premium";
+                public const string OdPremium = "OD Premium";
+                public const string NoClaimBonus = "No Claim Bonus";
+                public const string Dealer = "Dealer";
+                public const string Sm = "SM";
+                public const string PaymentMode = "Payment Mode";
+                public const string TransactionReference = "Transaction Reference";
+                public const string BankName = "Bank Name";
+                public const string VehicleNo = "Vehicle No";
+                public const string Make = "Make";
+                public const string Model = "Model";
+                public const string ChassisNo = "Chassis No";
+                public const string Segment = "Segment";
+                public const string Fuel = "Fuel";
+                public const string PlanType = "Plan Type";
+                public const string VehicleIdv = "Vehicle IDV";
+                public const string PremisesAddress = "Premises Address";
+                public const string PremisesCity = "Premises City";
+                public const string PremisesPinCode = "Premises Pin Code";
+                public const string OccupancyType = "Occupancy Type";
+                public const string ConstructionClass = "Construction Class";
+                public const string BuildingAgeYears = "Building Age (Years)";
+                public const string FloorNumber = "Floor Number";
+                public const string HypothecationBank = "Hypothecation Bank";
+                public const string PreviousLoss = "Previous Loss (Y/N)";
+                public const string DeductibleAmount = "Deductible Amount";
+                public const string BasisOfValuation = "Basis of Valuation";
+                public const string BuildingSumInsured = "Building Sum Insured";
+                public const string PlantMachinerySumInsured = "Plant & Machinery Sum Insured";
+                public const string StockSumInsured = "Stock Sum Insured";
+                public const string FurnitureFixturesSumInsured = "Furniture & Fixtures Sum Insured";
+                public const string HazardousGoods = "Hazardous Goods (Y/N)";
+                public const string FireProtectionMeasures = "Fire Protection Measures";
+                public const string FireNoc = "Fire NOC (Y/N)";
+                public const string DistanceToFireStationKm = "Distance to Fire Station (Km)";
+                public const string FloaterPolicy = "Floater Policy (Y/N)";
+                public const string IncludeStfi = "Include STFI (Y/N)";
+                public const string IncludeEarthquake = "Include Earthquake (Y/N)";
+                public const string IncludeTerrorism = "Include Terrorism (Y/N)";
+                public const string CoverageBasis = "Coverage Basis";
+                public const string FirstLossPercentage = "First Loss Percentage";
+                public const string StockInTradeSumInsured = "Stock in Trade Sum Insured";
+                public const string CashInSafeSumInsured = "Cash in Safe Sum Insured";
+                public const string CashInTransitSumInsured = "Cash in Transit Sum Insured";
+                public const string PhysicalSecurityMeasures = "Physical Security Measures";
+                public const string ElectronicSecuritySystems = "Electronic Security Systems";
+                public const string Guard24x7 = "24x7 Guard (Y/N)";
+                public const string SafeMakeAndModel = "Safe Make & Model";
+                public const string MaxUnoccupancyDays = "Max Unoccupancy Days";
+                public const string IncludeTheftExtension = "Include Theft Extension (Y/N)";
+                public const string IncludeRsmd = "Include RSMD (Y/N)";
+            }
+
+            /// <summary>Column sizes taken from the tenant tables so a row fails before SQL rejects it.</summary>
+            public static class Limits
+            {
+                public const int Name = 50;
+                public const int Email = 100;
+                public const int Address = 250;
+                public const int City = 100;
+                public const int ZipCode = 10;
+                public const int PolicyNumber = 100;
+                public const int Dealer = 50;
+                public const int Sm = 50;
+                public const int PaymentMode = 50;
+                public const int TransactionReference = 100;
+                public const int BankName = 50;
+                public const int VehicleNo = 50;
+                public const int VehicleName = 100;
+                public const int Segment = 50;
+                public const int Fuel = 50;
+                public const int PlanType = 50;
+                public const int PremisesAddress = 500;
+                public const int PremisesCity = 100;
+                public const int PremisesPinCode = 10;
+                public const int FloorNumber = 20;
+                public const int HypothecationBank = 150;
+                public const int FireProtectionMeasures = 250;
+                public const int PhysicalSecurityMeasures = 250;
+                public const int ElectronicSecuritySystems = 250;
+                public const int SafeMakeAndModel = 100;
+            }
+
+            /// <summary>Messages returned to the person uploading the workbook.</summary>
+            public static class Messages
+            {
+                public const string FileMissing = "Choose an .xlsx file.";
+                public const string FileType = "Only .xlsx files can be imported.";
+                public const string FileTooLarge = "The file is larger than 5 MB.";
+                public const string WorkbookUnreadable = "The file could not be read as an Excel workbook.";
+                public const string RowSaveFailed = "The row could not be saved.";
+                public const string FirstNameRequired = "First Name is required.";
+                public const string MobileRequired = "Mobile is required.";
+                public const string MobileInvalid = "Mobile must be 10 digits and start with 6, 7, 8, or 9.";
+                public const string EmailInvalid = "Email is not a valid address.";
+                public const string GenderInvalid = "Gender must be M, F, or O.";
+                public const string PolicyNumberRequired = "Policy Number is required.";
+                public const string InsurerRequired = "Insurer Name is required.";
+                public const string InsurerNotFoundFormat = "Insurer '{0}' not found in company master.";
+                public const string StartDateRequired = "Policy Start Date is required.";
+                public const string StartDateInvalid = "Policy Start Date cannot be parsed as a date.";
+                public const string TermInvalid = "Policy Term (Years) must be a whole number from 1 to 100.";
+                public const string GrossPremiumInvalid = "Gross Premium must be a decimal of at least 0.01.";
+                public const string NoActiveInsuranceTypeFormat = "No active insurance type for {0}. Configure it in Insurance Type master first.";
+                public const string RowErrorFormat = "Sheet {0}, Row {1}: {2}";
+                public const string TooLongFormat = "{0} must be at most {1} characters.";
+                public const string DateInvalidFormat = "{0} must be a date in yyyy-MM-dd format.";
+                public const string NonNegativeDecimalFormat = "{0} must be a decimal of at least 0.";
+                public const string BoundedDecimalFormat = "{0} must be a decimal from 0 to 999.99.";
+                public const string WholeNumberFormat = "{0} must be a whole number of at least 0.";
+                public const string CodedValueFormat = "{0} '{1}' is not a recognised value.";
+                public const string CountryNotFoundFormat = "Country Code '{0}' was not found in country master.";
+                public const string StateNotFoundFormat = "State Code '{0}' was not found for the country.";
+                public const string StateNeedsCountry = "State Code requires a Country Code.";
+                public const string MissingColumnFormat = "Missing column '{0}'.";
+                public const string OutdatedTemplate = "This sheet uses an older template. Download a new template and upload that file.";
+                public const string DropdownErrorTitle = "Select a value";
+                public const string InsurerDropdown = "Select an insurer from the list.";
+                public const string CountryDropdown = "Select a country from the list.";
+                public const string StateDropdown = "Select a state for the chosen country.";
+            }
+
+            /// <summary>Headers on the Lists sheet.</summary>
+            public static class ListHeaders
+            {
+                public const string CompanyName = "Company Name";
+                public const string CountryCode = "Country Code";
+                public const string CountryName = "Country Name";
+                public const string StateCode = "State Code";
+                public const string StateName = "State Name";
+                public const string StateCountryCode = "State Country Code";
+                public const string CountryLabel = "Country";
+            }
+
+            /// <summary>Column numbers on the Lists sheet.</summary>
+            public static class ListColumns
+            {
+                public const int CompanyName = 1;
+                public const int CountryCode = 2;
+                public const int CountryName = 3;
+                public const int StateCode = 4;
+                public const int StateName = 5;
+                public const int StateCountryCode = 6;
+                public const int CountryLabel = 7;
+                public const int StateListsStart = 8;
+            }
+        }
     }
 
 }

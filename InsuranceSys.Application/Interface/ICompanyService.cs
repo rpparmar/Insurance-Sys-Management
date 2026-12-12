@@ -20,6 +20,12 @@ namespace InsuranceSys.Application
         Task<int> DeleteAsync(int CompanyID);
         Task<int> UpdateStatusAsync(int CompanyID, bool status);
         Task<bool> FindByNameAsync(string CompanyName, int? excludeId = null);
+
+        /// <summary>
+        /// The smallest CompanyID for an active company with this name, or null.
+        /// The name comparison ignores case.
+        /// </summary>
+        Task<int?> FindActiveIdByNameAsync(string companyName, CancellationToken cancellationToken = default);
         #endregion
     }
 }

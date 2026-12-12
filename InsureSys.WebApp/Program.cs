@@ -1,3 +1,4 @@
+using Insurancesys.web.CustomerImport;
 using Insurancesys.web.Middleware;
 using Insurancesys.web.Services;
 using Insurancesys.web.Utility;
@@ -281,6 +282,7 @@ namespace Insurancesys.web
             builder.Services.AddScoped<IDropDownBinderService, DropDownBinderRepository>();
             builder.Services.AddScoped<ILeadStatusService, LeadStatusRepository>();
             builder.Services.AddScoped<ICustomerService, CustomerRepository>();
+            builder.Services.AddScoped<CustomerWorkbookImporter>();
             builder.Services.AddScoped<ICountryService, CountryRepository>();
             builder.Services.AddScoped<IStateService, StateRepository>();
             builder.Services.AddScoped<IDashboardReminderReviewService, DashboardReminderReviewRepository>();

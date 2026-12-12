@@ -109,5 +109,41 @@ namespace InsuranceSys.Infrastructure.Repositories
                 return await query.AnyAsync();
             });
         }
+
+        /// <summary>
+        /// The smallest CountryID for an active country with this code, or null.
+        /// </summary>
+        public async Task<int?> FindActiveByCodeAsync(string countryCode, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(countryCode))
+                return null;
+
+            var normalized = countryCode.Trim().ToLower();
+            return await ExecuteReadAsync(async context =>
+            {
+                return await context.EFCountries.AsNoTracking()
+                    .Where(c => c.IsActive && !c.IsDeleted && c.CountryCode.ToLower() == normalized)
+                    .OrderBy(c => c.CountryID)
+                    .Select(c => (int?)c.CountryID)
+                    .FirstOrDefaultAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Active countries in this tenant, ordered by name, for the import template.
+        /// </summary>
+        public async Task<List<CountryEntity>> ListActiveAsync(CancellationToken cancellationToken = default)
+        {
+            return await ExecuteReadAsync(async context =>
+            {
+                return await context.EFCountries.AsNoTracking()
+                    .Where(country => country.IsActive && !country.IsDeleted)
+                    .OrderBy(country => country.CountryName)
+                    .ThenBy(country => country.CountryID)
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
     }
 }

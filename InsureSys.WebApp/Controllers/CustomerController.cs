@@ -1,13 +1,16 @@
 using AutoMapper;
+using Insurancesys.web.CustomerImport;
 using Insurancesys.web.Helper;
 using Insurancesys.web.Models;
 using Insurancesys.web.PolicyForms;
 using Insurancesys.web.Utility;
+using InsuranceSys.Application;
 using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Application.PolicyForms;
 using InsuranceSys.Domain;
 using InsuranceSys.Domain.Entities;
+using InsuranceSys.Domain.Enums;
 using InsuranceSys.Domain.PolicyForms;
 using InsuranceSys.Infrastructure.Utility;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -25,7 +28,10 @@ namespace Insurancesys.web.Controllers
         IInsuranceTypeService insuranceTypeService,
         IPolicyFormResolver policyFormResolver,
         IPolicyFormRegistry policyFormRegistry,
-        ISubUsersService subUsersService) : Controller
+        ISubUsersService subUsersService,
+        ICountryService countryService,
+        IStateService stateService,
+        CustomerWorkbookImporter customerWorkbookImporter) : Controller
     {
         private readonly IMapper _mapper = mapper;
         private readonly ICustomerService _customerService = customerService;
@@ -34,6 +40,9 @@ namespace Insurancesys.web.Controllers
         private readonly IPolicyFormResolver _policyFormResolver = policyFormResolver;
         private readonly IPolicyFormRegistry _policyFormRegistry = policyFormRegistry;
         private readonly ISubUsersService _subUsersService = subUsersService;
+        private readonly ICountryService _countryService = countryService;
+        private readonly IStateService _stateService = stateService;
+        private readonly CustomerWorkbookImporter _customerWorkbookImporter = customerWorkbookImporter;
 
         [Route("Customers")]
         public IActionResult ListOfCustomers()
@@ -262,6 +271,97 @@ namespace Insurancesys.web.Controllers
         }
 
         #region AJAX calls
+
+        /// <summary>
+        /// Downloads the customer and policy workbook for this tenant. AgencyAdmin only.
+        /// Insurer, country, and state dropdowns come from the tenant masters.
+        /// </summary>
+        [HttpGet]
+        [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = nameof(Roles.AgencyAdmin))]
+        public async Task<IActionResult> DownloadImportTemplate(CancellationToken cancellationToken)
+        {
+            var lookups = await BuildImportLookupsAsync(cancellationToken);
+            var content = CustomerImportTemplateBuilder.Build(lookups);
+            return File(content, Constants.CustomerImport.ContentType, Constants.CustomerImport.FileName);
+        }
+
+        /// <summary>
+        /// Imports customers and policies from one xlsx file. AgencyAdmin only.
+        /// </summary>
+        [HttpPost]
+        [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = nameof(Roles.AgencyAdmin))]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ImportCustomers(IFormFile? file, CancellationToken cancellationToken)
+        {
+            if (file is null || file.Length == 0)
+                return ImportRejected(Constants.CustomerImport.Messages.FileMissing);
+
+            if (!string.Equals(Path.GetExtension(file.FileName), Constants.CustomerImport.FileExtension, StringComparison.OrdinalIgnoreCase))
+                return ImportRejected(Constants.CustomerImport.Messages.FileType);
+
+            if (file.Length > Constants.CustomerImport.MaxFileBytes)
+                return ImportRejected(Constants.CustomerImport.Messages.FileTooLarge);
+
+            await using var stream = file.OpenReadStream();
+            var outcome = await _customerWorkbookImporter.ImportAsync(
+                stream,
+                User.GetCreatorAgencyUserId(),
+                User.GetAgencyId(),
+                cancellationToken);
+
+            return Json(new
+            {
+                success = outcome.Success,
+                imported = outcome.Imported,
+                skipped = outcome.Skipped,
+                errors = outcome.Errors
+            });
+        }
+
+        /// <summary>Active companies, countries, and states for the import template dropdowns.</summary>
+        private async Task<CustomerImportLookups> BuildImportLookupsAsync(CancellationToken cancellationToken)
+        {
+            var companies = await _dropDownBinderService.GetCompanyDropdownAsync();
+            var countries = await _countryService.ListActiveAsync(cancellationToken);
+            var states = await _stateService.ListActiveAsync(cancellationToken);
+
+            return new CustomerImportLookups
+            {
+                CompanyNames = companies
+                    .Select(company => company.Text?.Trim() ?? string.Empty)
+                    .Where(name => name.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList(),
+                Countries = countries
+                    .Where(country => !string.IsNullOrWhiteSpace(country.CountryCode))
+                    .Select(country => new CustomerImportCountryOption
+                    {
+                        CountryId = country.CountryID,
+                        Code = country.CountryCode.Trim(),
+                        Name = country.CountryName?.Trim() ?? string.Empty
+                    })
+                    .ToList(),
+                States = states
+                    .Where(state => !string.IsNullOrWhiteSpace(state.StateCode))
+                    .Select(state => new CustomerImportStateOption
+                    {
+                        CountryId = state.CountryID,
+                        Code = state.StateCode.Trim(),
+                        Name = state.StateName?.Trim() ?? string.Empty
+                    })
+                    .ToList()
+            };
+        }
+
+        /// <summary>Returns the import JSON shape for a file that was not processed.</summary>
+        private IActionResult ImportRejected(string message) =>
+            Json(new
+            {
+                success = false,
+                imported = 0,
+                skipped = 0,
+                errors = new[] { message }
+            });
 
         [HttpGet]
         public async Task<IActionResult> GetStatesByCountry(int countryId)

@@ -93,6 +93,26 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
+        /// <summary>
+        /// The smallest CompanyID for an active company with this name, or null.
+        /// </summary>
+        public async Task<int?> FindActiveIdByNameAsync(string companyName, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(companyName))
+                return null;
+
+            var normalized = companyName.Trim().ToLower();
+            return await ExecuteReadAsync(async context =>
+            {
+                return await context.EFCompanies.AsNoTracking()
+                    .Where(c => c.IsActive && !c.IsDeleted && c.CompanyName.ToLower() == normalized)
+                    .OrderBy(c => c.CompanyID)
+                    .Select(c => (int?)c.CompanyID)
+                    .FirstOrDefaultAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+
         public async Task<int> UpdateStatusAsync(int CompanyID, bool status)
         {
             return await ExecuteWriteAsync(async context =>

@@ -30,6 +30,7 @@
   <ItemGroup>
     <PackageReference Include="Asp.Versioning.Mvc" Version="10.0.0" />
     <PackageReference Include="BuildBundlerMinifier" Version="3.2.449" />
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.2" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.2">
@@ -68,16 +69,11 @@
     On Rebuild those files are already Content items, and DefineStaticWebAssets
     fails if they are missing. Regenerate them before static web assets are resolved.
   -->
-  <Target Name="BundleMinifyBeforeStaticWebAssets"
-          BeforeTargets="ResolveProjectStaticWebAssets"
-          DependsOnTargets="BundleMinify">
+  <Target Name="BundleMinifyBeforeStaticWebAssets" BeforeTargets="ResolveProjectStaticWebAssets" DependsOnTargets="BundleMinify">
     <ItemGroup>
-      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\_deleteRow.min.js"
-               Exclude="@(Content)" />
-      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\Masters\Company\_company.min.js"
-               Exclude="@(Content)" />
-      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\Masters\Country\_country.min.js"
-               Exclude="@(Content)" />
+      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\_deleteRow.min.js" Exclude="@(Content)" />
+      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\Masters\Company\_company.min.js" Exclude="@(Content)" />
+      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\Masters\Country\_country.min.js" Exclude="@(Content)" />
     </ItemGroup>
   </Target>
 </Project>

@@ -1,4 +1,5 @@
 ﻿@using InsuranceSys.Domain
+@using InsuranceSys.Domain.Enums
 @section Styles {
     <link href="~/assets/plugins/custom/datatables/datatables.bundle.min.css" rel="stylesheet" type="text/css" />
     <link href="~/css/custom-datatable.css" rel="stylesheet" type="text/css" />
@@ -29,6 +30,17 @@
                 <!--end::Breadcrumb-->
             </div>
             <div class="card-toolbar">
+                @if (User.IsInRole(nameof(Roles.AgencyAdmin)))
+                {
+                    <a asp-controller="Customer" asp-action="DownloadImportTemplate" class="btn btn-light-primary font-weight-bolder mr-2">
+                        <i class="fas fa-file-excel icon-sm"></i>
+                        Download Import Template
+                    </a>
+                    <button type="button" class="btn btn-success font-weight-bolder mr-2" data-toggle="collapse" data-target="#customerImportPanel" aria-expanded="false" aria-controls="customerImportPanel">
+                        <i class="fas fa-file-import icon-sm"></i>
+                        Import Customers
+                    </button>
+                }
                 <!--begin::Button-->
                 <a asp-controller="Customer" asp-action="AddEditCustomer" class="btn btn-primary font-weight-bolder">
                     <i class="fas fa-plus icon-sm"></i>
@@ -50,6 +62,22 @@
         <!--begin::Card-->
         <div class="card card-custom">
             <div class="card-body">
+                @if (User.IsInRole(nameof(Roles.AgencyAdmin)))
+                {
+                    <div class="collapse mb-5" id="customerImportPanel">
+                        <div class="border rounded p-4 mb-4">
+                            <div class="form-group">
+                                <label for="customerImportFile">Excel file (.xlsx)</label>
+                                <input type="file" id="customerImportFile" class="form-control" accept=".xlsx" />
+                            </div>
+                            <button type="button" id="btnStartCustomerImport" class="btn btn-success font-weight-bolder">
+                                <span id="customerImportSpinner" class="spinner spinner-primary spinner-sm mr-2 d-none" aria-hidden="true"></span>
+                                Start Import
+                            </button>
+                            <div id="customerImportResult" class="mt-4 d-none"></div>
+                        </div>
+                    </div>
+                }
                 <div class="form-group mb-0">
                     <div class="row dvSearch" style="display: flex; gap: 1rem;">
                         <div class="col-lg-2 col-md-3">
@@ -119,4 +147,63 @@
         }
     </script>
     <script src="~/js/pages/customer/_customer.js"></script>
+    @if (User.IsInRole(nameof(Roles.AgencyAdmin)))
+    {
+        <script>
+            var customerImportText = {
+                chooseFile: "@Constants.CustomerImport.Messages.FileMissing",
+                failed: "@Constants.CustomerImport.RequestFailed"
+            };
+            $('#btnStartCustomerImport').on('click', function () {
+                var fileInput = document.getElementById('customerImportFile');
+                var result = $('#customerImportResult');
+                var button = $(this);
+                result.addClass('d-none').empty();
+                if (!fileInput.files || fileInput.files.length === 0) {
+                    result.removeClass('d-none').html(
+                        '<div class="alert alert-custom alert-light-danger"><div class="alert-text"><ul class="mb-0"><li>'
+                        + $('<div>').text(customerImportText.chooseFile).html()
+                        + '</li></ul></div></div>');
+                    return;
+                }
+
+                var formData = new FormData();
+                formData.append('file', fileInput.files[0]);
+                formData.append('__RequestVerificationToken', $('input[name="__RequestVerificationToken"]').val());
+                button.prop('disabled', true);
+                $('#customerImportSpinner').removeClass('d-none');
+                $.ajax({
+                    url: '@Url.Action("ImportCustomers", "Customer")',
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false
+                }).done(function (response) {
+                    var imported = parseInt(response && response.imported, 10) || 0;
+                    var skipped = parseInt(response && response.skipped, 10) || 0;
+                    var html = '<span class="label label-light-success label-inline font-weight-bolder mr-2">Imported ' + imported + '</span>'
+                        + '<span class="label label-light-warning label-inline font-weight-bolder">Skipped ' + skipped + '</span>';
+                    var errors = (response && response.errors) || [];
+                    if (errors.length) {
+                        html += '<div class="alert alert-custom alert-light-danger mt-3"><div class="alert-text"><ul class="mb-0">';
+                        for (var i = 0; i < errors.length; i++) {
+                            html += '<li>' + $('<div>').text(errors[i]).html() + '</li>';
+                        }
+                        html += '</ul></div></div>';
+                    }
+                    result.removeClass('d-none').html(html);
+                    if (typeof initDataTable === 'function')
+                        initDataTable();
+                }).fail(function () {
+                    result.removeClass('d-none').html(
+                        '<div class="alert alert-custom alert-light-danger"><div class="alert-text"><ul class="mb-0"><li>'
+                        + $('<div>').text(customerImportText.failed).html()
+                        + '</li></ul></div></div>');
+                }).always(function () {
+                    button.prop('disabled', false);
+                    $('#customerImportSpinner').addClass('d-none');
+                });
+            });
+        </script>
+    }
 }

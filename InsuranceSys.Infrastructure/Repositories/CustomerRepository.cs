@@ -1,6 +1,7 @@
 using AutoMapper;
 using InsuranceSys.Application;
 using InsuranceSys.Application.Interface;
+using InsuranceSys.Domain;
 using InsuranceSys.Domain.Entities;
 using InsuranceSys.Infrastructure.Database;
 using InsuranceSys.Infrastructure.Database.Interface;
@@ -26,6 +27,32 @@ namespace InsuranceSys.Infrastructure.Repositories
             _dbcontext = dbcontext;
             _mapper = mapper;
         }
+
+        /// <summary>
+        /// Runs one imported row's inserts in a single database transaction.
+        /// A failure rolls that row back and leaves the context clear for the next row.
+        /// </summary>
+        public async Task ExecuteWriteTransactionAsync(Func<Task> work, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(work);
+            var context = await GetContextAsync().ConfigureAwait(false);
+            var strategy = context.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(async ct =>
+            {
+                context.ChangeTracker.Clear();
+                await using var transaction = await context.Database.BeginTransactionAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    await work().ConfigureAwait(false);
+                    await transaction.CommitAsync(ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    context.ChangeTracker.Clear();
+                }
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
         public async Task<DataSet> GetAllAsync(ImmutableDictionary<string, object> paramCollections)
         {
             return await _dbcontext.GetDataSetAsync(paramCollections, CommandType.StoredProcedure, "Customer_GetAll");
@@ -114,6 +141,23 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
+        /// <summary>
+        /// True when a non-deleted policy in this tenant already uses the policy number.
+        /// </summary>
+        public async Task<bool> PolicyNumberExistsAsync(string policyNumber, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(policyNumber))
+                return false;
+
+            var normalized = policyNumber.Trim().ToLower();
+            return await ExecuteReadAsync(async context =>
+            {
+                return await context.EFPolicyDetails.AsNoTracking()
+                    .AnyAsync(p => !p.IsDeleted && p.PolicyNumber.ToLower() == normalized, cancellationToken)
+                    .ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+
         public async Task<PolicyVehicleDetailsEntity?> GetVehicleDetailsByPollicyAsync(int policyId)
         {
             return await ExecuteReadAsync(async context =>
@@ -156,6 +200,38 @@ namespace InsuranceSys.Infrastructure.Repositories
                     .OrderBy(c => c.CustomerID)
                     .FirstOrDefaultAsync();
             });
+        }
+
+        /// <summary>
+        /// The smallest CustomerID for a non-deleted customer with this mobile and first name, or null.
+        /// </summary>
+        public async Task<int?> FindByMobileAndFirstNameAsync(
+            string mobile,
+            string firstName,
+            CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(mobile) || string.IsNullOrWhiteSpace(firstName))
+                return null;
+
+            var normalizedMobile = Constants.CustomerImport.DigitsOnly(mobile);
+            var normalizedFirstName = firstName.Trim().ToLower();
+            return await ExecuteReadAsync(async context =>
+            {
+                var candidates = await context.EFCustomers.AsNoTracking()
+                    .Where(c => !c.IsDeleted && c.FirstName.Trim().ToLower() == normalizedFirstName)
+                    .OrderBy(c => c.CustomerID)
+                    .Select(c => new { c.CustomerID, c.Phone })
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
+
+                foreach (var candidate in candidates)
+                {
+                    if (Constants.CustomerImport.DigitsOnly(candidate.Phone) == normalizedMobile)
+                        return candidate.CustomerID;
+                }
+
+                return (int?)null;
+            }).ConfigureAwait(false);
         }
 
         /// <summary>

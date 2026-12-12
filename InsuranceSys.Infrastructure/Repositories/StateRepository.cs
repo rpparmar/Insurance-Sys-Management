@@ -110,6 +110,42 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
+        /// <summary>
+        /// The smallest StateID for an active state with this code in the country, or null.
+        /// </summary>
+        public async Task<int?> FindActiveByCodeAsync(int countryId, string stateCode, CancellationToken cancellationToken = default)
+        {
+            if (countryId <= 0 || string.IsNullOrWhiteSpace(stateCode))
+                return null;
+
+            var normalized = stateCode.Trim().ToLower();
+            return await ExecuteReadAsync(async context =>
+            {
+                return await context.EFStates.AsNoTracking()
+                    .Where(s => s.CountryID == countryId && s.IsActive && !s.IsDeleted && s.StateCode.ToLower() == normalized)
+                    .OrderBy(s => s.StateID)
+                    .Select(s => (int?)s.StateID)
+                    .FirstOrDefaultAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Active states in this tenant, ordered by name, for the import template.
+        /// </summary>
+        public async Task<List<StateEntity>> ListActiveAsync(CancellationToken cancellationToken = default)
+        {
+            return await ExecuteReadAsync(async context =>
+            {
+                return await context.EFStates.AsNoTracking()
+                    .Where(state => state.IsActive && !state.IsDeleted)
+                    .OrderBy(state => state.StateName)
+                    .ThenBy(state => state.StateID)
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+
         public async Task<List<StateEntity>> GetByCountryAsync(int countryID)
         {
             return await ExecuteReadAsync(async context =>

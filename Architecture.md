@@ -412,6 +412,14 @@ Customer policies load types via `BuildInsuranceTypesForGridAsync()` → `Insura
 - `CustomersInfo.AssignedTo` and `LeadManagement.AssignedTo` store the assignee's `AgencyUsers.UserId`. The Assigned To dropdown is optional and starts with Select. An Agency Admin may choose an active sub user of the same agency. A blank choice stores the signed-in user on insert and keeps the stored value on update. An Agent cannot choose a different user. The old Assignee placeholders are removed. `CreatedByUserId` is the inserter and never changes. SuperAdmin has no agency and sees no Assigned To dropdown; an insert stores null, and an update keeps the stored value. A customer created from a lead uses the customer form's own choice, not the lead's `AssignedTo` or `CreatedByUserId`. `014_CustomerAndLead_AssignedTo.sql` renames `CustomersInfo.UserId` to `AssignedTo`, copies `LeadManagement.UserId` onto `AssignedTo`, then drops `LeadManagement.UserId` and its index. Run `014` on each existing tenant, then run `Customer_GetAll.sql` and `Lead_GetAll.sql` again so those procedures select `AssignedTo`. There is no EF migration for this change, and do not run `dotnet ef database update`.
 - An Agency Admin converts a lead with POST `Lead/ConvertToCustomer`. The link is `CustomersInfo.LeadID` and `LeadManagement.ConvertedCustomerID`. The lead is not deleted or deactivated. The new customer stores the signed-in user in `CreatedByUserId` and copies the lead's `AssignedTo`. The lead list defaults to leads that are not converted. `Lead_GetAll` takes `@LeadListMode` and does not return email, company, lead source, or a status column. An existing tenant gets the column from `015_LeadConvertedCustomerID.sql` and then must be updated by running `Lead_GetAll.sql` again. `014_CustomerAndLead_AssignedTo.sql` is unchanged, and no EF migration was added.
 
+### Customer bulk import
+
+- AgencyAdmin may download a template workbook from `Customer/DownloadImportTemplate` and upload it via `Customer/ImportCustomers`.
+- The downloaded workbook lists that tenant's active companies, countries, and states in dropdowns. Country and state cells use `CODE - Name`, and the state list follows the selected country. The Lists sheet is not imported.
+- Deduplication uses Mobile + First Name. A matched customer is not updated. A row with no policy cells inserts only the customer, and a matched customer on that row is skipped.
+- Each sheet maps to one policy template key.
+- ClosedXML is used for workbook generation and reading, in `InsureSys.WebApp` only.
+
 ### Html helpers and maxlength
 
 `HtmlHelpers` add class `maximum-length-setup` (and `maxlength` when `maxlength > 0`) on text inputs. Global init is `wwwroot/assets/js/pages/crud/forms/widgets/bootstrap-maxlength.js` (runs once on document ready). **AJAX-added policy rows must call `initializeBootstrapMaxlength($policy)`** with the same warning/limit CSS classes; the plugin in `plugins.bundle` has no `maxlength('destroy')`.
@@ -432,6 +440,7 @@ Key registrations:
 - `MasterDbContext` — **Scoped** via `AddDbContext` (Master DB operations, EF retry on failure enabled)
 - `IMasterLoginService`, `IAgencyOnboardingService`, `ISubUsersService` — **Scoped** (Master DB services)
 - `ICustomerService`, `ILeadService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `ILeadStatusService` — **Scoped** (tenant-scoped services)
+- `CustomerWorkbookImporter` — **Scoped** (`InsureSys.WebApp` only; ClosedXML template download and import)
 - `IPolicyFormResolver`, `PolicyFormPersistence` — **Scoped**
 - `IPolicyFormHandler` — **Scoped** (7 handlers: Motor, Health, Life, PersonalAccident, Fire, Burglary, Standard)
 - `IPolicyFormRegistry` — **Scoped**
