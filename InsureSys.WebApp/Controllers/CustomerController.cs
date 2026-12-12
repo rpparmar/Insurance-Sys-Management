@@ -31,7 +31,7 @@ namespace Insurancesys.web.Controllers
         ISubUsersService subUsersService,
         ICountryService countryService,
         IStateService stateService,
-        CustomerWorkbookImporter customerWorkbookImporter) : Controller
+        ICustomerImportService customerImportService) : Controller
     {
         private readonly IMapper _mapper = mapper;
         private readonly ICustomerService _customerService = customerService;
@@ -42,7 +42,7 @@ namespace Insurancesys.web.Controllers
         private readonly ISubUsersService _subUsersService = subUsersService;
         private readonly ICountryService _countryService = countryService;
         private readonly IStateService _stateService = stateService;
-        private readonly CustomerWorkbookImporter _customerWorkbookImporter = customerWorkbookImporter;
+        private readonly ICustomerImportService _customerImportService = customerImportService;
 
         [Route("Customers")]
         public IActionResult ListOfCustomers()
@@ -293,22 +293,12 @@ namespace Insurancesys.web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ImportCustomers(IFormFile? file, CancellationToken cancellationToken)
         {
-            if (file is null || file.Length == 0)
-                return ImportRejected(Constants.CustomerImport.Messages.FileMissing);
+            var agencyId = User.GetAgencyId();
+            var userId = User.GetCreatorAgencyUserId();
+            if (agencyId is null || userId is null)
+                return ImportRejected(Constants.CustomerImport.Messages.CallerMissing);
 
-            if (!string.Equals(Path.GetExtension(file.FileName), Constants.CustomerImport.FileExtension, StringComparison.OrdinalIgnoreCase))
-                return ImportRejected(Constants.CustomerImport.Messages.FileType);
-
-            if (file.Length > Constants.CustomerImport.MaxFileBytes)
-                return ImportRejected(Constants.CustomerImport.Messages.FileTooLarge);
-
-            await using var stream = file.OpenReadStream();
-            var outcome = await _customerWorkbookImporter.ImportAsync(
-                stream,
-                User.GetCreatorAgencyUserId(),
-                User.GetAgencyId(),
-                cancellationToken);
-
+            var outcome = await _customerImportService.ImportAsync(file, agencyId.Value, userId.Value, cancellationToken);
             return Json(new
             {
                 success = outcome.Success,

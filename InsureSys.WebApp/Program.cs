@@ -283,6 +283,7 @@ namespace Insurancesys.web
             builder.Services.AddScoped<ILeadStatusService, LeadStatusRepository>();
             builder.Services.AddScoped<ICustomerService, CustomerRepository>();
             builder.Services.AddScoped<CustomerWorkbookImporter>();
+            builder.Services.AddScoped<ICustomerImportService, CustomerImportService>();
             builder.Services.AddScoped<ICountryService, CountryRepository>();
             builder.Services.AddScoped<IStateService, StateRepository>();
             builder.Services.AddScoped<IDashboardReminderReviewService, DashboardReminderReviewRepository>();

@@ -420,6 +420,7 @@ namespace InsuranceSys.Domain
                 public const string FileMissing = "Choose an .xlsx file.";
                 public const string FileType = "Only .xlsx files can be imported.";
                 public const string FileTooLarge = "The file is larger than 5 MB.";
+                public const string CallerMissing = "The signed-in agency or user could not be read. Sign in again.";
                 public const string WorkbookUnreadable = "The file could not be read as an Excel workbook.";
                 public const string RowSaveFailed = "The row could not be saved.";
                 public const string FirstNameRequired = "First Name is required.";

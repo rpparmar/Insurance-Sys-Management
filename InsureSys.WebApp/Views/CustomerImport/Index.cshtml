@@ -1,0 +1,105 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Upload Customers & Policies";
+}
+
+<!--begin::Subheader-->
+<div class="subheader py-2 py-lg-4 subheader-solid" id="kt_subheader">
+    <div class="container-fluid d-flex align-items-center justify-content-between flex-wrap flex-sm-nowrap">
+        <div class="d-flex align-items-center flex-wrap mr-1">
+            <div class="d-flex align-items-baseline mr-5">
+                <ul class="breadcrumb breadcrumb-transparent breadcrumb-dot font-weight-bold p-0 my-2 font-size-sm">
+                    <li class="breadcrumb-item">
+                        <a asp-controller="Dashboard" asp-action="Index" class="text-muted">Home</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <span class="text-muted">Configuration</span>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <h5 class="text-dark font-weight-bold my-2 mr-5">@ViewData["Title"]</h5>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+<!--end::Subheader-->
+
+<div class="container-fluid">
+    @Html.AntiForgeryToken()
+
+    <div class="alert alert-custom alert-light-primary" role="alert">
+        <div class="alert-icon">
+            <i class="fas fa-info-circle text-primary icon-xl"></i>
+        </div>
+        <div class="alert-text">
+            <div class="font-weight-bolder">Before uploading, download the template</div>
+            <div>
+                Fill in the Excel template with your customer and policy data, then upload it here.
+                The template contains separate sheets: Motor, Health, Life, Personal Accident, Fire, Burglary,
+                and Standard.
+            </div>
+        </div>
+        <a href="/Customer/DownloadImportTemplate" class="btn btn-sm btn-primary font-weight-bolder align-self-center">
+            <i class="fas fa-file-excel"></i>
+            Download Template
+        </a>
+    </div>
+
+    <div class="separator separator-dashed my-5"></div>
+
+    <div class="card card-custom gutter-b">
+        <div class="card-header">
+            <div class="card-title">
+                <h3 class="card-label">Choose file to upload</h3>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="dropzone dropzone-default" id="kt_import_dropzone">
+                <div class="dropzone-msg dz-message needsclick">
+                    <span class="svg-icon svg-icon-4x svg-icon-primary mb-5">
+                        <!--begin::Svg Icon | path:assets/media/svg/icons/Files/Import.svg-->
+                        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24px" height="24px" viewBox="0 0 24 24" version="1.1">
+                            <g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+                                <rect x="0" y="0" width="24" height="24"></rect>
+                                <rect fill="#000000" opacity="0.3" transform="translate(12.000000, 7.000000) rotate(-180.000000) translate(-12.000000, -7.000000)" x="11" y="1" width="2" height="12" rx="1"></rect>
+                                <path d="M17,8 C16.4477153,8 16,7.55228475 16,7 C16,6.44771525 16.4477153,6 17,6 L18,6 C20.209139,6 22,7.790861 22,10 L22,18 C22,20.209139 20.209139,22 18,22 L6,22 C3.790861,22 2,20.209139 2,18 L2,9.99305689 C2,7.7839179 3.790861,5.99305689 6,5.99305689 L7.00000482,5.99305689 C7.55228957,5.99305689 8.00000482,6.44077214 8.00000482,6.99305689 C8.00000482,7.54534164 7.55228957,7.99305689 7.00000482,7.99305689 L6,7.99305689 C4.8954305,7.99305689 4,8.88848739 4,9.99305689 L4,18 C4,19.1045695 4.8954305,20 6,20 L18,20 C19.1045695,20 20,19.1045695 20,18 L20,10 C20,8.8954305 19.1045695,8 18,8 L17,8 Z" fill="#000000" fill-rule="nonzero" opacity="0.3"></path>
+                                <path d="M14.2928932,10.2928932 C14.6834175,9.90236893 15.3165825,9.90236893 15.7071068,10.2928932 C16.0976311,10.6834175 16.0976311,11.3165825 15.7071068,11.7071068 L12.7071068,14.7071068 C12.3165825,15.0976311 11.6834175,15.0976311 11.2928932,14.7071068 L8.29289322,11.7071068 C7.90236893,11.3165825 7.90236893,10.6834175 8.29289322,10.2928932 C8.68341751,9.90236893 9.31658249,9.90236893 9.70710678,10.2928932 L12,12.5857864 L14.2928932,10.2928932 Z" fill="#000000" fill-rule="nonzero"></path>
+                            </g>
+                        </svg>
+                        <!--end::Svg Icon-->
+                    </span>
+                    <h3 class="dropzone-msg-title">Drop your Excel file here or click to browse</h3>
+                    <span class="dropzone-msg-desc">Only .xlsx files • Maximum 5 MB</span>
+                </div>
+            </div>
+
+            <div id="kt_import_result" class="mt-6" style="display:none">
+                <span class="label label-xl label-inline label-light-success font-weight-bolder mr-3">
+                    Imported: <span id="kt_import_count">0</span>
+                </span>
+                <span class="label label-xl label-inline label-light-warning font-weight-bolder">
+                    Skipped: <span id="kt_import_skipped">0</span>
+                </span>
+                <div id="kt_import_errors" class="alert alert-custom alert-light-danger mt-4" style="display:none">
+                    <div class="alert-text"><ul id="kt_import_error_list" class="mb-0"></ul></div>
+                </div>
+                <div class="mt-4">
+                    <a asp-controller="Customer" asp-action="ListOfCustomers" class="btn btn-success font-weight-bolder">
+                        <i class="fas fa-users"></i> Done — View Customers
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="card-footer">
+            <button type="button" id="kt_import_submit"
+                    class="btn btn-primary font-weight-bolder" disabled>
+                <i class="fas fa-upload"></i> Start Import
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pages/customerimport/customer-import.js"></script>
+}

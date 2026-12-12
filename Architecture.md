@@ -419,6 +419,9 @@ Customer policies load types via `BuildInsuranceTypesForGridAsync()` → `Insura
 - Deduplication uses Mobile + First Name. A matched customer is not updated. A row with no policy cells inserts only the customer, and a matched customer on that row is skipped.
 - Each sheet maps to one policy template key.
 - ClosedXML is used for workbook generation and reading, in `InsureSys.WebApp` only.
+- `CustomerImportController` (AgencyAdmin only) serves the Upload Customers and Policies page at `/CustomerImport`.
+- File checks and the call into `CustomerWorkbookImporter` go through `ICustomerImportService` / `CustomerImportService` (Scoped, web app). `Customer/ImportCustomers` and `CustomerImport/Upload` both use it. The JSON shape is `{ success, imported, skipped, errors }`.
+- The page uses the bundled Metronic Dropzone single-file widget and posts to `/CustomerImport/Upload` with the antiforgery token.
 
 ### Html helpers and maxlength
 
@@ -441,6 +444,7 @@ Key registrations:
 - `IMasterLoginService`, `IAgencyOnboardingService`, `ISubUsersService` — **Scoped** (Master DB services)
 - `ICustomerService`, `ILeadService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `ILeadStatusService` — **Scoped** (tenant-scoped services)
 - `CustomerWorkbookImporter` — **Scoped** (`InsureSys.WebApp` only; ClosedXML template download and import)
+- `ICustomerImportService` → `CustomerImportService` — **Scoped** (`InsureSys.WebApp`; file checks, then `CustomerWorkbookImporter`. Shared by `Customer/ImportCustomers` and `CustomerImport/Upload`)
 - `IPolicyFormResolver`, `PolicyFormPersistence` — **Scoped**
 - `IPolicyFormHandler` — **Scoped** (7 handlers: Motor, Health, Life, PersonalAccident, Fire, Burglary, Standard)
 - `IPolicyFormRegistry` — **Scoped**
