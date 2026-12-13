@@ -14,8 +14,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace Insurancesys.web.Controllers;
 
 /// <summary>
-/// Serves the executive dashboard. Stat tiles and sales charts stay on the static sample.
-/// The three review grids load from their own posts. A reminder is sent only from Send reminder.
+/// Serves the executive dashboard. Tiles and sales charts load from the tenant for AgencyAdmin and Agent.
+/// SuperAdmin sees zeros and empty charts. The three review grids load from their own posts.
+/// A reminder is sent only from Send reminder.
 /// </summary>
 [Authorize(
     AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
@@ -24,21 +25,32 @@ public sealed class DashboardController : Controller
 {
     private readonly IDashboardReminderReviewService _review;
     private readonly IDashboardReviewGridService _grids;
+    private readonly IDashboardOverviewService _overview;
 
     /// <summary>Creates the dashboard for the current cookie session.</summary>
-    public DashboardController(IDashboardReminderReviewService review, IDashboardReviewGridService grids)
+    public DashboardController(
+        IDashboardReminderReviewService review,
+        IDashboardReviewGridService grids,
+        IDashboardOverviewService overview)
     {
         _review = review;
         _grids = grids;
+        _overview = overview;
     }
 
     /// <summary>
-    /// Renders the executive dashboard shells. Does not send email or SMS and does not open a tenant database.
+    /// Renders the executive dashboard. Does not send email or SMS.
+    /// AgencyAdmin and Agent load tiles and charts from the tenant. SuperAdmin does not open a tenant database.
     /// </summary>
     [HttpGet]
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
-        return View(DashboardViewModel.CreatePhaseOneSample());
+        var window = DashboardOverviewWindow.ForUtcNow(DateTime.UtcNow);
+        if (!CanUseTenant())
+            return View(DashboardViewModel.FromOverview(null, window));
+
+        var overview = await _overview.GetOverviewAsync(window);
+        return View(DashboardViewModel.FromOverview(overview, window));
     }
 
     /// <summary>
