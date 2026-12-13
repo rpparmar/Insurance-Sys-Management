@@ -10,8 +10,10 @@ $(function () {
         paramName: 'file',
         maxFiles: 1,
         maxFilesize: 5,
-        acceptedFiles: '.xlsx',
+        acceptedFiles: '.xls,.xlsx',
         addRemoveLinks: true,
+        dictInvalidFileType: 'Only .xls and .xlsx files can be imported.',
+        dictRemoveFile: '',
         autoProcessQueue: false,
         headers: {
             'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
@@ -20,7 +22,13 @@ $(function () {
         init: function () {
             var dz = this;
 
-            dz.on('addedfile', function () {
+            dz.on('addedfile', function (file) {
+                var removeLink = file.previewElement && file.previewElement.querySelector('[data-dz-remove]');
+                if (removeLink) {
+                    removeLink.innerHTML = '<i class="fas fa-times" aria-hidden="true"></i>';
+                    removeLink.setAttribute('aria-label', 'Remove file');
+                    removeLink.setAttribute('title', 'Remove file');
+                }
                 $('#kt_import_submit').prop('disabled', false);
             });
 

@@ -149,8 +149,8 @@ namespace InsuranceSys.Domain
             /// <summary>Content type for an xlsx workbook.</summary>
             public const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-            /// <summary>The only extension the import accepts.</summary>
-            public const string FileExtension = ".xlsx";
+            /// <summary>Extensions the import accepts.</summary>
+            public static readonly string[] AllowedExtensions = [".xls", ".xlsx"];
 
             /// <summary>Largest workbook the import will read.</summary>
             public const int MaxFileSizeMegabytes = 5;
@@ -417,8 +417,8 @@ namespace InsuranceSys.Domain
             /// <summary>Messages returned to the person uploading the workbook.</summary>
             public static class Messages
             {
-                public const string FileMissing = "Choose an .xlsx file.";
-                public const string FileType = "Only .xlsx files can be imported.";
+                public const string FileMissing = "Choose an .xls or .xlsx file.";
+                public const string FileType = "Only .xls and .xlsx files can be imported.";
                 public const string FileTooLarge = "The file is larger than 5 MB.";
                 public const string CallerMissing = "The signed-in agency or user could not be read. Sign in again.";
                 public const string WorkbookUnreadable = "The file could not be read as an Excel workbook.";

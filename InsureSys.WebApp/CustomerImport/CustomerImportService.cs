@@ -37,7 +37,8 @@ public sealed class CustomerImportService : ICustomerImportService
         if (file is null || file.Length == 0)
             return Rejected(Messages.FileMissing);
 
-        if (!string.Equals(Path.GetExtension(file.FileName), FileExtension, StringComparison.OrdinalIgnoreCase))
+        var extension = Path.GetExtension(file.FileName);
+        if (!AllowedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
             return Rejected(Messages.FileType);
 
         if (file.Length > MaxFileBytes)
