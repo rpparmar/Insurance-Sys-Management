@@ -414,13 +414,15 @@ Customer policies load types via `BuildInsuranceTypesForGridAsync()` → `Insura
 
 ### Customer bulk import
 
-- AgencyAdmin may download a template workbook from `Customer/DownloadImportTemplate` and upload it via `Customer/ImportCustomers`.
+- The customer list has no import button and no import panel. `Customer/ImportCustomers` no longer exists.
+- The workbook download remains GET `Customer/DownloadImportTemplate`, because the Upload Customers & Policies page still calls it.
+- The upload itself is only POST `CustomerImport/Upload` through `ICustomerImportService`.
 - The downloaded workbook lists that tenant's active companies, countries, and states in dropdowns. Country and state cells use `CODE - Name`, and the state list follows the selected country. The Lists sheet is not imported.
 - Deduplication uses Mobile + First Name. A matched customer is not updated. A row with no policy cells inserts only the customer, and a matched customer on that row is skipped.
 - Each sheet maps to one policy template key.
 - ClosedXML is used for workbook generation and reading, in `InsureSys.WebApp` only.
 - `CustomerImportController` (AgencyAdmin only) serves the Upload Customers and Policies page at `/CustomerImport`.
-- File checks and the call into `CustomerWorkbookImporter` go through `ICustomerImportService` / `CustomerImportService` (Scoped, web app). `Customer/ImportCustomers` and `CustomerImport/Upload` both use it. The JSON shape is `{ success, imported, skipped, errors }`.
+- File checks and the call into `CustomerWorkbookImporter` go through `ICustomerImportService` / `CustomerImportService` (Scoped, web app). Only `CustomerImport/Upload` uses it. The JSON shape is `{ success, imported, skipped, errors }`.
 - The page uses the bundled Metronic Dropzone single-file widget and posts to `/CustomerImport/Upload` with the antiforgery token.
 
 ### Html helpers and maxlength
@@ -444,7 +446,7 @@ Key registrations:
 - `IMasterLoginService`, `IAgencyOnboardingService`, `ISubUsersService` — **Scoped** (Master DB services)
 - `ICustomerService`, `ILeadService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `ILeadStatusService` — **Scoped** (tenant-scoped services)
 - `CustomerWorkbookImporter` — **Scoped** (`InsureSys.WebApp` only; ClosedXML template download and import)
-- `ICustomerImportService` → `CustomerImportService` — **Scoped** (`InsureSys.WebApp`; file checks, then `CustomerWorkbookImporter`. Shared by `Customer/ImportCustomers` and `CustomerImport/Upload`)
+- `ICustomerImportService` → `CustomerImportService` — **Scoped** (`InsureSys.WebApp`; file checks, then `CustomerWorkbookImporter`. Used by `CustomerImport/Upload` only)
 - `IPolicyFormResolver`, `PolicyFormPersistence` — **Scoped**
 - `IPolicyFormHandler` — **Scoped** (7 handlers: Motor, Health, Life, PersonalAccident, Fire, Burglary, Standard)
 - `IPolicyFormRegistry` — **Scoped**

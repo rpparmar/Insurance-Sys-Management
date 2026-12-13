@@ -30,8 +30,7 @@ namespace Insurancesys.web.Controllers
         IPolicyFormRegistry policyFormRegistry,
         ISubUsersService subUsersService,
         ICountryService countryService,
-        IStateService stateService,
-        ICustomerImportService customerImportService) : Controller
+        IStateService stateService) : Controller
     {
         private readonly IMapper _mapper = mapper;
         private readonly ICustomerService _customerService = customerService;
@@ -42,7 +41,6 @@ namespace Insurancesys.web.Controllers
         private readonly ISubUsersService _subUsersService = subUsersService;
         private readonly ICountryService _countryService = countryService;
         private readonly IStateService _stateService = stateService;
-        private readonly ICustomerImportService _customerImportService = customerImportService;
 
         [Route("Customers")]
         public IActionResult ListOfCustomers()
@@ -285,29 +283,6 @@ namespace Insurancesys.web.Controllers
             return File(content, Constants.CustomerImport.ContentType, Constants.CustomerImport.FileName);
         }
 
-        /// <summary>
-        /// Imports customers and policies from one xlsx file. AgencyAdmin only.
-        /// </summary>
-        [HttpPost]
-        [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = nameof(Roles.AgencyAdmin))]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ImportCustomers(IFormFile? file, CancellationToken cancellationToken)
-        {
-            var agencyId = User.GetAgencyId();
-            var userId = User.GetCreatorAgencyUserId();
-            if (agencyId is null || userId is null)
-                return ImportRejected(Constants.CustomerImport.Messages.CallerMissing);
-
-            var outcome = await _customerImportService.ImportAsync(file, agencyId.Value, userId.Value, cancellationToken);
-            return Json(new
-            {
-                success = outcome.Success,
-                imported = outcome.Imported,
-                skipped = outcome.Skipped,
-                errors = outcome.Errors
-            });
-        }
-
         /// <summary>Active companies, countries, and states for the import template dropdowns.</summary>
         private async Task<CustomerImportLookups> BuildImportLookupsAsync(CancellationToken cancellationToken)
         {
@@ -342,16 +317,6 @@ namespace Insurancesys.web.Controllers
                     .ToList()
             };
         }
-
-        /// <summary>Returns the import JSON shape for a file that was not processed.</summary>
-        private IActionResult ImportRejected(string message) =>
-            Json(new
-            {
-                success = false,
-                imported = 0,
-                skipped = 0,
-                errors = new[] { message }
-            });
 
         [HttpGet]
         public async Task<IActionResult> GetStatesByCountry(int countryId)
