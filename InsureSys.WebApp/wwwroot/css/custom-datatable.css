@@ -48,3 +48,8 @@ table.dataTable thead tr th { background: #e7e9f1; }
 .table.table-separate th:last-child, .table.table-separate td:last-child {
     padding-right: 13px !important;
 }
+/* Same fade as a disabled paging button while the grid has no rows. */
+div.dataTables_wrapper div.dataTables_length select.dt-length-disabled {
+    opacity: 0.6;
+    pointer-events: none;
+}

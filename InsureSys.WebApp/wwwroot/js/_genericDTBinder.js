@@ -96,7 +96,14 @@
 			setListingHostLoading(false);
 		},
 		drawCallback: function () {
-			// Hook for row interactions or button init
+			// Page size stays disabled while this table has nothing to page, matching the disabled paging buttons.
+			var api = this.api();
+			var $length = $(api.table().container()).find('.dataTables_length select');
+			if (api.page.info().recordsDisplay === 0) {
+				$length.prop('disabled', true).attr('aria-disabled', 'true').addClass('dt-length-disabled');
+			} else {
+				$length.prop('disabled', false).removeAttr('aria-disabled').removeClass('dt-length-disabled');
+			}
 		}
 	});
 

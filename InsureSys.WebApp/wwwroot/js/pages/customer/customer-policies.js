@@ -36,6 +36,15 @@
         return date.getFullYear() + '/' + month + '/' + day;
     }
 
+    // Same clamp as DateTime.AddYears: 29 Feb lands on 28 Feb when the target year is not a leap year.
+    function addWholeYearsClamped(date, years) {
+        var year = date.getFullYear() + years;
+        var month = date.getMonth();
+        var day = date.getDate();
+        var lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+        return new Date(year, month, Math.min(day, lastDayOfMonth));
+    }
+
     const PolicyManager = {
         gridConfig: [],
         /** slug -> tracked indices (for badges / remove); standard bucket uses global StandardPolicies indices */
@@ -518,26 +527,35 @@
 
                 var keepDigits = function () {
                     var digits = ($input.val() || '').toString().replace(/\D/g, '');
-                    var fallback = ($input.attr('data-default') || '').toString();
-                    if (!digits && fallback) {
-                        digits = fallback;
-                    }
                     if (($input.val() || '').toString() !== digits) {
                         $input.val(digits);
                     }
                 };
 
-                $input.on('keypress.wholeNumber', function (e) {
-                    if (e.ctrlKey || e.metaKey || e.altKey) {
+                $input.on('keydown.wholeNumber', function (e) {
+                    if (e.ctrlKey || e.metaKey) {
                         return;
                     }
-                    var char = String.fromCharCode(e.which);
-                    if (e.which !== 8 && !/\d/.test(char)) {
-                        e.preventDefault();
+                    if (/^[0-9]$/.test(e.key) ||
+                        e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Tab' || e.key === 'Enter' ||
+                        e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown' ||
+                        e.key === 'Home' || e.key === 'End') {
+                        return;
                     }
+                    e.preventDefault();
                 });
                 $input.on('input.wholeNumber', keepDigits);
-                $input.on('blur.wholeNumber', keepDigits);
+                $input.on('blur.wholeNumber', function () {
+                    keepDigits();
+                    var digits = ($input.val() || '').toString();
+                    if (digits) {
+                        return;
+                    }
+                    var fallback = ($input.attr('data-default') || '').toString();
+                    if (fallback) {
+                        $input.val(fallback).trigger('change');
+                    }
+                });
                 keepDigits();
             });
         },
@@ -562,8 +580,8 @@
                 return;
             }
 
-            var due = new Date(start.getTime());
-            due.setFullYear(due.getFullYear() + term);
+            var due = addWholeYearsClamped(start, term);
+            due.setDate(due.getDate() - 1);
             $due.val(formatPolicyPickerDate(due));
         },
 
