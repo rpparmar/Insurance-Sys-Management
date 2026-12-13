@@ -1,3 +1,4 @@
+@using InsuranceSys.Domain
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Upload Customers & Policies";
@@ -13,7 +14,7 @@
                         <a asp-controller="Dashboard" asp-action="Index" class="text-muted">Home</a>
                     </li>
                     <li class="breadcrumb-item">
-                        <span class="text-muted">Configuration</span>
+                        <span class="text-muted">File Upload</span>
                     </li>
                     <li class="breadcrumb-item">
                         <h5 class="text-dark font-weight-bold my-2 mr-5">@ViewData["Title"]</h5>
@@ -28,30 +29,20 @@
 <div class="container-fluid">
     @Html.AntiForgeryToken()
 
-    <div class="alert alert-custom alert-light-primary" role="alert">
-        <div class="alert-icon">
-            <i class="fas fa-info-circle text-primary icon-xl"></i>
-        </div>
-        <div class="alert-text">
-            <div class="font-weight-bolder">Before uploading, download the template</div>
-            <div>
-                Fill in the Excel template with your customer and policy data, then upload it here.
-                The template contains separate sheets: Motor, Health, Life, Personal Accident, Fire, Burglary,
-                and Standard.
-            </div>
-        </div>
-        <a href="/Customer/DownloadImportTemplate" class="btn btn-sm btn-primary font-weight-bolder align-self-center">
-            <i class="fas fa-file-excel"></i>
-            Download Template
-        </a>
-    </div>
-
-    <div class="separator separator-dashed my-5"></div>
-
     <div class="card card-custom gutter-b">
         <div class="card-header">
             <div class="card-title">
                 <h3 class="card-label">Choose file to upload</h3>
+            </div>
+            <div class="card-toolbar">
+                <button type="button"
+                        id="kt_import_download"
+                        class="btn btn-sm btn-primary font-weight-bolder"
+                        data-download-url="@Url.Action("DownloadImportTemplate", "Customer")"
+                        data-file-name="@Constants.CustomerImport.FileName">
+                    <i class="fas fa-file-excel"></i>
+                    Download Template
+                </button>
             </div>
         </div>
         <div class="card-body">

@@ -1,6 +1,10 @@
 "use strict";
 
 $(function () {
+    $('#kt_import_download').on('click', function () {
+        downloadTemplate($(this));
+    });
+
     var myDropzone = new Dropzone('#kt_import_dropzone', {
         url: '/CustomerImport/Upload',
         paramName: 'file',
@@ -70,3 +74,63 @@ $(function () {
         }
     });
 });
+
+/**
+ * Downloads the template without navigating away, so the page loader can stop when the file arrives.
+ */
+function downloadTemplate($button) {
+    if ($button.prop('disabled')) {
+        return;
+    }
+
+    var downloadUrl = $button.data('download-url');
+    var fallbackName = $button.data('file-name') || 'CustomerImportTemplate.xlsx';
+    $button.prop('disabled', true);
+    $('.loading').addClass('show');
+
+    fetch(downloadUrl, { credentials: 'same-origin' })
+        .then(function (response) {
+            if (!response.ok || response.redirected) {
+                throw new Error('Download failed');
+            }
+
+            var fileName = templateFileName(response.headers.get('Content-Disposition'), fallbackName);
+            return response.blob().then(function (blob) {
+                return { blob: blob, fileName: fileName };
+            });
+        })
+        .then(function (file) {
+            var url = URL.createObjectURL(file.blob);
+            var link = document.createElement('a');
+            link.href = url;
+            link.download = file.fileName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(function () {
+                URL.revokeObjectURL(url);
+            }, 1000);
+        })
+        .catch(function () {
+            toastr.error('The template could not be downloaded. Please try again.');
+        })
+        .finally(function () {
+            $('.loading').removeClass('show');
+            $button.prop('disabled', false);
+        });
+}
+
+/** Reads the workbook name from Content-Disposition, or uses the fallback. */
+function templateFileName(disposition, fallbackName) {
+    if (!disposition) {
+        return fallbackName;
+    }
+
+    var encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+    if (encoded) {
+        return decodeURIComponent(encoded[1].trim());
+    }
+
+    var plain = /filename="?([^";]+)"?/i.exec(disposition);
+    return plain ? plain[1].trim() : fallbackName;
+}

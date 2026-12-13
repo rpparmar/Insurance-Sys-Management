@@ -201,15 +201,30 @@
                                         <span class="menu-text">Settings</span>
                                     </a>
                                 </li>
-                                <li class="menu-item @SetActiveClassOnLink("CustomerImport", "Index")" aria-haspopup="true">
-                                    <a asp-controller="CustomerImport" asp-action="Index" class="menu-link">
-                                        <span class="svg-icon menu-icon">
-                                            <span class="fas fa-file-import"></span>
-                                        </span>
-                                        <span class="menu-text">Upload Customer &amp; Policies</span>
-                                    </a>
-                                </li>
                                 <!--end::Configuration-->
+
+                                <!--begin::File Upload-->
+                                <li class="menu-item menu-item-submenu" aria-haspopup="true" data-menu-toggle="hover">
+                                    <a href="javascript:;" class="menu-link menu-toggle">
+                                        <span class="svg-icon menu-icon">
+                                            <span class="fas fa-upload"></span>
+                                        </span>
+                                        <span class="menu-text">File Upload</span>
+                                        <i class="menu-arrow"></i>
+                                    </a>
+                                    <div class="menu-submenu">
+                                        <i class="menu-arrow"></i>
+                                        <ul class="menu-subnav">
+                                            <li class="menu-item @SetActiveClassOnLink("CustomerImport", "Index")" aria-haspopup="true">
+                                                <a asp-controller="CustomerImport" asp-action="Index" class="menu-link">
+                                                    <i class="menu-bullet menu-bullet-dot"><span></span></i>
+                                                    <span class="menu-text">Upload Customer &amp; Policies</span>
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </li>
+                                <!--end::File Upload-->
 
                                 <!--begin::Other-->
                                 <li class="menu-section">
