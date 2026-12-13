@@ -288,7 +288,7 @@ namespace InsuranceSys.Domain
                 "Enter dates as text in yyyy-MM-dd format.",
                 "Mobile must be 10 digits and must start with 6, 7, 8, or 9. The column is text so Excel does not drop a digit.",
                 "Gender is M, F, or O. For a Y/N column, Y means yes. Any other value, including a blank cell, is stored as no.",
-                "Policy Term (Years) is a whole number from 1 to 100. The due date is the start date plus that many years.",
+                "Policy Term (Years) is a whole number from 1 to 100. The due date is that anniversary minus one day.",
                 "Gross Premium must be at least 0.01 when the row includes a policy.",
                 "Delete the three sample rows on each policy sheet before you upload. The third sample row is a customer with no policy."
             ];

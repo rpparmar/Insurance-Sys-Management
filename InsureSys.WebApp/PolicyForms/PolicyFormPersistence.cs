@@ -13,7 +13,7 @@ namespace Insurancesys.web.PolicyForms
 
         /// <summary>
         /// Copies posted basic details for insert/update without mutating the posted model.
-        /// When start date and term are both present, the due date is start date plus that many calendar years.
+        /// When start date and term are both present, the due date is start date plus that many calendar years, minus one day.
         /// </summary>
         public static PolicyBasicDetailsViewModel CopyForSave(
             PolicyBasicDetailsViewModel source,
@@ -22,7 +22,7 @@ namespace Insurancesys.web.PolicyForms
         {
             var dueDate = source.PolicyDueDate;
             if (source.PolicyStartDate is DateTime startDate && source.PolicyTermYears is int termYears)
-                dueDate = startDate.AddYears(termYears);
+                dueDate = startDate.AddYears(termYears).AddDays(-1);
 
             return new PolicyBasicDetailsViewModel
             {

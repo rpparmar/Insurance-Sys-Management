@@ -258,7 +258,7 @@ public sealed class CustomerWorkbookImporter
                 PolicyNumber = row.PolicyNumber,
                 PolicyStartDate = row.PolicyStartDate,
                 PolicyTermYears = row.PolicyTermYears,
-                PolicyDueDate = row.PolicyStartDate.AddYears(row.PolicyTermYears),
+                PolicyDueDate = row.PolicyStartDate.AddYears(row.PolicyTermYears).AddDays(-1),
                 Company = row.CompanyId,
                 GrosssPremium = row.GrossPremium,
                 NetPremium = row.NetPremium,

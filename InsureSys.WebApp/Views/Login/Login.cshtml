@@ -50,3 +50,18 @@
 	</div>
 </div>
 <!--end::Login-->
+@section Scripts {
+	<script>
+		// Keep the shared full-page loader up for a valid sign-in post. An invalid form stays on this page with Sign In enabled.
+		$(function () {
+			$('#frmLogin').on('submit', function () {
+				var $form = $(this);
+				if ($form.data('validator') && !$form.valid()) {
+					return;
+				}
+				$('.loading').addClass('show');
+				$('#btnSubmit').prop('disabled', true);
+			});
+		});
+	</script>
+}
