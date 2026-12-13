@@ -31,29 +31,56 @@ var KTDashboardSalesColumnCharts = function () {
         return "\u20B9 " + Number(value).toLocaleString("en-IN");
     };
 
+    var clearChartSpinner = function (host) {
+        if (!host || !host.closest) {
+            return;
+        }
+
+        var card = host.closest(".dt-listing-host");
+        if (!card) {
+            return;
+        }
+
+        card.classList.remove("is-loading");
+        var overlay = card.querySelector(".dt-listing-overlay");
+        if (overlay) {
+            overlay.setAttribute("aria-busy", "false");
+            overlay.setAttribute("aria-hidden", "true");
+        }
+    };
+
     var renderChart = function (host) {
+        var finish = function () {
+            clearChartSpinner(host);
+        };
+
         if (typeof ApexCharts === "undefined" || !host || !host.id) {
+            finish();
             return;
         }
 
         var payloadElement = document.getElementById(host.id + "-data");
         if (!payloadElement) {
+            finish();
             return;
         }
 
         var rawPayload = (payloadElement.textContent || "").trim();
         if (!rawPayload) {
+            finish();
             return;
         }
 
         var payload;
         try {
             payload = JSON.parse(rawPayload);
-        } catch {
+        } catch (error) {
+            finish();
             return;
         }
 
         if (!payload || !Array.isArray(payload.series)) {
+            finish();
             return;
         }
 
@@ -103,8 +130,17 @@ var KTDashboardSalesColumnCharts = function () {
             colors: colors
         };
 
-        var chart = new ApexCharts(host, options);
-        chart.render();
+        try {
+            var chart = new ApexCharts(host, options);
+            var rendered = chart.render();
+            if (rendered && typeof rendered.then === "function") {
+                rendered.then(finish, finish);
+            } else {
+                finish();
+            }
+        } catch (error) {
+            finish();
+        }
     };
 
     return {

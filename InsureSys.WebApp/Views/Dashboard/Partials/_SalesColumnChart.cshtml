@@ -10,7 +10,8 @@
                 </h3>
             </div>
         </div>
-        <div class="card-body">
+        <div class="card-body position-relative dt-listing-host is-loading">
+            @await Html.PartialAsync("_ListingLoadingOverlay")
             <div id="@Model.ElementId" class="sales-column-chart"></div>
             <script type="application/json" id="@(Model.ElementId)-data">@Html.Raw(Model.ToClientJson())</script>
         </div>

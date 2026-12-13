@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Loads the three dashboard review grids through LoadGridData.
+ * Loads the dashboard review grids through LoadGridData.
  * Send reminder posts one row and reloads only the grid that owned the button.
  */
 function formatReviewDate(data) {
@@ -94,13 +94,14 @@ var policyColumns = [
     }
 ];
 
-var anniversaryColumns = [
+var occasionColumns = [
     { data: "FirstName", bSortable: true },
     { data: "LastName", bSortable: true },
     { data: "Phone", bSortable: true },
     { data: "Email", bSortable: true },
+    { data: "Occasion", bSortable: true },
     {
-        data: "Anniversary",
+        data: "OccasionDate",
         bSortable: true,
         render: function (data) {
             return formatReviewDate(data);
@@ -112,30 +113,8 @@ var anniversaryColumns = [
         defaultContent: "",
         className: "text-center",
         render: function (data, type, row) {
-            return reviewReminderButton(row, "Anniversary", "anniversary");
-        }
-    }
-];
-
-var birthdayColumns = [
-    { data: "FirstName", bSortable: true },
-    { data: "LastName", bSortable: true },
-    { data: "Phone", bSortable: true },
-    { data: "Email", bSortable: true },
-    {
-        data: "Birthday",
-        bSortable: true,
-        render: function (data) {
-            return formatReviewDate(data);
-        }
-    },
-    {
-        title: "Actions",
-        bSortable: false,
-        defaultContent: "",
-        className: "text-center",
-        render: function (data, type, row) {
-            return reviewReminderButton(row, "Birthday", "birthday");
+            var occasion = row && row.Occasion ? row.Occasion : "";
+            return reviewReminderButton(row, occasion, "occasions");
         }
     }
 ];
@@ -152,34 +131,24 @@ function initPolicyGrid() {
     });
 }
 
-function initAnniversaryGrid() {
+function initOccasionGrid() {
     LoadGridData({
-        tableId: "#dt_dashboard_anniversaries",
-        url: dashboardGrids.anniversaryUrl,
-        columns: anniversaryColumns,
-        extraParams: [{ name: "searchText", value: $("#txtAnniversarySearch").val() }],
+        tableId: "#dt_dashboard_occasions",
+        url: dashboardGrids.occasionsUrl,
+        columns: occasionColumns,
+        extraParams: [
+            { name: "searchText", value: $("#txtOccasionSearch").val() },
+            { name: "occasionFilter", value: $("#ddlOccasionFilter").val() }
+        ],
         scrollY: "50vh",
         scrollX: true,
-        loadingHostSelector: "#dvAnniversaryListing"
-    });
-}
-
-function initBirthdayGrid() {
-    LoadGridData({
-        tableId: "#dt_dashboard_birthdays",
-        url: dashboardGrids.birthdayUrl,
-        columns: birthdayColumns,
-        extraParams: [{ name: "searchText", value: $("#txtBirthdaySearch").val() }],
-        scrollY: "50vh",
-        scrollX: true,
-        loadingHostSelector: "#dvBirthdayListing"
+        loadingHostSelector: "#dvOccasionListing"
     });
 }
 
 var reviewGridLoaders = {
     policy: initPolicyGrid,
-    anniversary: initAnniversaryGrid,
-    birthday: initBirthdayGrid
+    occasions: initOccasionGrid
 };
 
 function showReviewToast(level, message) {
@@ -211,20 +180,19 @@ $(function () {
     }
 
     initPolicyGrid();
-    initAnniversaryGrid();
-    initBirthdayGrid();
+    initOccasionGrid();
 });
 
 $("#txtPolicySearch").on("keyup", function () {
     initPolicyGrid();
 });
 
-$("#txtAnniversarySearch").on("keyup", function () {
-    initAnniversaryGrid();
+$("#txtOccasionSearch").on("keyup", function () {
+    initOccasionGrid();
 });
 
-$("#txtBirthdaySearch").on("keyup", function () {
-    initBirthdayGrid();
+$("#ddlOccasionFilter").on("change", function () {
+    initOccasionGrid();
 });
 
 $(document).on("click", ".js-dashboard-send-reminder", function (event) {

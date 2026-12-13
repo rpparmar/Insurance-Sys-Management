@@ -29,13 +29,20 @@
 </div>
 <!--end::Entry-->
 @section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            var statsHost = document.getElementById("dvDashboardStats");
+            if (statsHost) {
+                statsHost.classList.remove("is-loading");
+            }
+        });
+    </script>
     <script src="~/js/pages/dashboard/sales-column-charts.js" asp-append-version="true"></script>
     @await Html.PartialAsync("_DataTableEssentials")
     <script>
         var dashboardGrids = {
             policyUrl: "@Html.Raw(Url.Action("PolicyRenewals", "Dashboard"))",
-            anniversaryUrl: "@Html.Raw(Url.Action("Anniversaries", "Dashboard"))",
-            birthdayUrl: "@Html.Raw(Url.Action("Birthdays", "Dashboard"))",
+            occasionsUrl: "@Html.Raw(Url.Action("Occasions", "Dashboard"))",
             sendUrl: "@Html.Raw(Url.Action("SendReminder", "Dashboard"))"
         };
     </script>
