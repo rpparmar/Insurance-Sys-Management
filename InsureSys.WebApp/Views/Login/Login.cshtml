@@ -4,50 +4,74 @@
     Layout = "_LoginLayout";    
 }
 <!--begin::Login-->
-<div class="login login-2 login-signin-on d-flex flex-row-fluid" id="kt_login">
-	<div class="d-flex flex-center flex-row-fluid bgi-size-cover bgi-position-top bgi-no-repeat" style="background-image: url('../assets/media/bg/bg-3.jpg');">
-		<div class="login-form text-center p-7 position-relative overflow-hidden">
-			<!--begin::Login Header-->
-			<div class="d-flex flex-center mb-15">
-				@* <a href="#">
-					<img src="~/assets/media/logos/logo-letter-13.png" class="max-h-75px" alt="" />
-				</a> *@
-			</div>
-			<!--end::Login Header-->
-			<!--begin::Login Sign in form-->
-			<div class="login-signin">
-				<div class="mb-20">
-					<h3>Sign In</h3>
-					<div class="text-muted font-weight-bold">Enter your details to login to your account:</div>
+<div class="login login-3 login-signin-on d-flex flex-column flex-lg-row flex-row-fluid bg-white" id="kt_login">
+	<!--begin::Aside-->
+	<div class="login-aside d-flex flex-row-auto bgi-size-cover bgi-no-repeat p-10 p-lg-10" style="background-image: url('@Url.Content("~/assets/media/bg/bg-2.jpg")');">
+		<!--begin: Aside Container-->
+		<div class="d-flex flex-row-fluid flex-column justify-content-between">
+			<!--begin: Aside logo-->
+			<div class="flex-column-fluid d-flex flex-column justify-content-center">
+				<div class="d-flex justify-content-center">
+					<img src="~/assets/media/product-logos/IG_Logo.png" class="max-h-70px" alt="InsureGenex" />
 				</div>
+			</div>
+			<!--end: Aside logo-->
+			<!--begin: Aside footer for desktop-->
+			<div class="d-none flex-column-auto d-lg-flex justify-content-between mt-10">
+				<div class="opacity-70 font-weight-bold text-white">&copy; @DateTime.Now.Year InsureGenex</div>
+			</div>
+			<!--end: Aside footer for desktop-->
+		</div>
+		<!--end: Aside Container-->
+	</div>
+	<!--end::Aside-->
+	<!--begin::Content-->
+	<div class="flex-row-fluid d-flex flex-column position-relative p-7 overflow-hidden">
+		<!--begin::Content body-->
+		<div class="d-flex flex-column-fluid flex-center mt-30 mt-lg-0">
+			<!--begin::Signin-->
+			<div class="login-form login-signin">
+				<div class="text-center mb-10 mb-lg-20">
+					<h3 class="font-size-h1">Sign In</h3>
+					<p class="text-muted font-weight-bold">Enter your username and password</p>
+				</div>
+				<!--begin::Form-->
 				<form class="form" id="frmLogin" method="post">
 					<input type="hidden" asp-for="ReturnUrl" />
 					@Html.ValidationMessage("LoginError", null, new { @class = "d-block text-danger text-left mb-5 font-weight-bold" })
-					<div class="form-group mb-5">
-						<input class="form-control h-auto form-control-solid py-4 px-8" type="text" placeholder="UserName" asp-for="Username" autocomplete="off" />
+					<div class="form-group">
+						<input class="form-control form-control-solid h-auto py-5 px-6" type="text" placeholder="UserName" asp-for="Username" autocomplete="off" />
 						<span asp-validation-for="Username" class="d-flex text-danger text-left"></span>
 					</div>
-					<div class="form-group mb-5">
-						<input class="form-control h-auto form-control-solid py-4 px-8" type="password" placeholder="Password" asp-for="Password" />
+					<div class="form-group">
+						<input class="form-control form-control-solid h-auto py-5 px-6" type="password" placeholder="Password" asp-for="Password" />
 						<span asp-validation-for="Password" class="d-flex text-danger text-left"></span>
 					</div>
+					<!--begin::Action-->
 					<div class="form-group d-flex flex-wrap justify-content-between align-items-center">
-						<label class="checkbox m-0 text-muted">
-							<input type="checkbox" asp-for="IsRemember" />Remember me
-							<span></span>
-						</label>
-						<a href="javascript:;" id="kt_login_forgot" class="text-muted text-hover-primary">Forget Password ?</a>
+						<div>
+							<label class="checkbox m-0 text-muted">
+								<input type="checkbox" asp-for="IsRemember" />Remember me
+								<span></span>
+							</label>
+							<a href="javascript:;" id="kt_login_forgot" class="text-muted text-hover-primary d-block mt-3">Forget Password ?</a>
+						</div>
+						<button type="submit" id="btnSubmit" class="btn btn-primary font-weight-bold px-9 py-4 my-3">Sign In</button>
 					</div>
-					<button type="submit" id="btnSubmit" class="btn btn-primary font-weight-bold px-9 py-4 my-3 mx-4">Sign In</button>
+					<!--end::Action-->
 				</form>
-				<div class="mt-10">
-					<span class="opacity-70 mr-4">Don't have an account yet?</span>
-					<a href="javascript:;" id="kt_login_signup" class="text-muted text-hover-primary font-weight-bold">Sign Up!</a>
-				</div>
+				<!--end::Form-->
 			</div>
-			<!--end::Login Sign in form-->
+			<!--end::Signin-->
 		</div>
+		<!--end::Content body-->
+		<!--begin::Content footer for mobile-->
+		<div class="d-flex d-lg-none flex-column-auto flex-column flex-sm-row justify-content-between align-items-center mt-5 p-5">
+			<div class="text-dark-50 font-weight-bold order-2 order-sm-1 my-2">&copy; @DateTime.Now.Year InsureGenex</div>
+		</div>
+		<!--end::Content footer for mobile-->
 	</div>
+	<!--end::Content-->
 </div>
 <!--end::Login-->
 @section Scripts {

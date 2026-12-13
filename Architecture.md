@@ -231,6 +231,8 @@ Stored procedures always receive parameters as `ImmutableDictionary<string, obje
 5. Role-based routing: `SuperAdmin` → `AgencyOnboarding/AgencyList`, others → `Home/Index`
 6. `SuperAdmin` uses `_SuperAdminLayout.cshtml`, tenant users use `_Layout.cshtml`
 
+The sign-in page uses the Metronic login-3 split: purple `bg-4.jpg` panel with the product logo centered and no welcome text, and the existing POST form on the white side. There is no Sign Up link. The footer is © {current year} InsureGenex with no Privacy, Legal, or Contact links.
+
 #### API (JWT) Login
 1. `AuthController.Login(POST)` calls `IMasterLoginService.AuthenticateAsync()`
 2. Validates `IsActive` on both user and agency
