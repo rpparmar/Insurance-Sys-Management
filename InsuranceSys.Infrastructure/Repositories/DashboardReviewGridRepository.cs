@@ -36,7 +36,7 @@ public sealed class DashboardReviewGridRepository : IDashboardReviewGridService
             .ConfigureAwait(false);
     }
 
-    /// <summary>Returns birthdays and anniversaries in the next 7 days for the dashboard occasions grid.</summary>
+    /// <summary>Returns the combined birthday and anniversary grid for the next 7 days.</summary>
     public async Task<DataSet> GetOccasionsAsync(ImmutableDictionary<string, object> parameters)
     {
         return await _dbcontext

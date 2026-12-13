@@ -114,7 +114,11 @@ var occasionColumns = [
         className: "text-center",
         render: function (data, type, row) {
             var occasion = row && row.Occasion ? row.Occasion : "";
-            return reviewReminderButton(row, occasion, "occasions");
+            if (occasion !== "Birthday" && occasion !== "Anniversary") {
+                return "";
+            }
+
+            return reviewReminderButton(row, occasion, "occasion");
         }
     }
 ];
@@ -134,7 +138,7 @@ function initPolicyGrid() {
 function initOccasionGrid() {
     LoadGridData({
         tableId: "#dt_dashboard_occasions",
-        url: dashboardGrids.occasionsUrl,
+        url: dashboardGrids.occasionUrl,
         columns: occasionColumns,
         extraParams: [
             { name: "searchText", value: $("#txtOccasionSearch").val() },
@@ -148,7 +152,7 @@ function initOccasionGrid() {
 
 var reviewGridLoaders = {
     policy: initPolicyGrid,
-    occasions: initOccasionGrid
+    occasion: initOccasionGrid
 };
 
 function showReviewToast(level, message) {

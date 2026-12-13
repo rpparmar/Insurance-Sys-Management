@@ -72,7 +72,7 @@ public sealed class DashboardController : Controller
 
     /// <summary>
     /// Returns birthdays and anniversaries in the next 7 days.
-    /// The posted filter is All, Birthday, or Anniversary. Anything else is All.
+    /// Birthday and Anniversary are passed through. Any other posted value, including empty, is an empty string.
     /// SuperAdmin receives an empty grid and no tenant database is opened.
     /// </summary>
     [HttpPost]
@@ -149,14 +149,14 @@ public sealed class DashboardController : Controller
     }
 
     /// <summary>
-    /// Reads the occasions select. Only All, Birthday, and Anniversary are kept.
+    /// Reads the occasions select. Only Birthday and Anniversary are kept; anything else is empty.
     /// </summary>
     private static string ReadOccasionFilter(HttpRequest request)
     {
         var raw = DataTableHelper.SearchSortValue(request.Form, "occasionFilter");
-        if (raw is "All" or "Birthday" or "Anniversary")
+        if (raw is "Birthday" or "Anniversary")
             return raw;
 
-        return "All";
+        return string.Empty;
     }
 }

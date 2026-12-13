@@ -32,7 +32,7 @@
                         </div>
                     </div>
                 </div>
-                <div id="dvPolicyListing" class="theme-default-table-wrapper position-relative dt-listing-host is-loading">
+                <div id="dvPolicyListing" class="theme-default-table-wrapper position-relative dt-listing-host">
                     @await Html.PartialAsync("_ListingLoadingOverlay")
                     <table class="table table-separate table-head-custom table-checkable" id="dt_dashboard_policies">
                         <thead>
@@ -80,15 +80,15 @@
                             </div>
                         </div>
                         <div class="col-lg-2 col-md-3">
-                            <select id="ddlOccasionFilter" class="form-control">
-                                <option value="All" selected>All</option>
+                            <select id="ddlOccasionFilter" class="form-control" aria-label="Filter by occasion">
+                                <option value="" selected>All</option>
                                 <option value="Birthday">Birthdays</option>
                                 <option value="Anniversary">Anniversaries</option>
                             </select>
                         </div>
                     </div>
                 </div>
-                <div id="dvOccasionListing" class="theme-default-table-wrapper position-relative dt-listing-host is-loading">
+                <div id="dvOccasionListing" class="theme-default-table-wrapper position-relative dt-listing-host">
                     @await Html.PartialAsync("_ListingLoadingOverlay")
                     <table class="table table-separate table-head-custom table-checkable" id="dt_dashboard_occasions">
                         <thead>

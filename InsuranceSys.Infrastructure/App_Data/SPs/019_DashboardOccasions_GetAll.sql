@@ -8,23 +8,40 @@ CREATE PROCEDURE [dbo].[Dashboard_Occasions_GetAll]
 	@SortExp nvarchar(50) = N''FirstName ASC'',
 	@AsOfDate date,
 	@WindowDays int,
-	@OccasionFilter nvarchar(20) = N''All''
+	@OccasionFilter nvarchar(20) = N''''
 AS
 BEGIN
 	SET NOCOUNT ON;
 
-	-- Birthdays and anniversaries inside the next 7 days for the dashboard occasions grid.
+	-- Birthdays and anniversaries in the next 7 days for the combined dashboard grid.
 	-- 29 February is observed on 28 February when that year is not a leap year.
 	-- A window that crosses 1 January uses the next year''s occurrence.
 	DECLARE @Year int = YEAR(@AsOfDate);
 	DECLARE @NextYear int = @Year + 1;
 	DECLARE @ThisLeap bit = CASE WHEN (@Year % 4 = 0 AND (@Year % 100 <> 0 OR @Year % 400 = 0)) THEN 1 ELSE 0 END;
 	DECLARE @NextLeap bit = CASE WHEN (@NextYear % 4 = 0 AND (@NextYear % 100 <> 0 OR @NextYear % 400 = 0)) THEN 1 ELSE 0 END;
+	IF @PageNumber IS NULL OR @PageNumber < 0 SET @PageNumber = 0;
+	IF @PageSize IS NULL OR @PageSize < 1 SET @PageSize = 10;
+	DECLARE @SortToken nvarchar(50) = UPPER(LTRIM(RTRIM(ISNULL(@SortExp, N''''))));
+	DECLARE @SortName nvarchar(50) = LEFT(@SortToken, CHARINDEX(N'' '', @SortToken + N'' '') - 1);
+	DECLARE @SortDir nvarchar(4) = CASE WHEN RIGHT(RTRIM(@SortToken), 4) = N''DESC'' THEN N''DESC'' ELSE N''ASC'' END;
+	DECLARE @OrderBy nvarchar(40) = CASE @SortName
+		WHEN N''FIRSTNAME'' THEN N''FirstName''
+		WHEN N''LASTNAME'' THEN N''LastName''
+		WHEN N''PHONE'' THEN N''Phone''
+		WHEN N''EMAIL'' THEN N''Email''
+		WHEN N''OCCASION'' THEN N''Occasion''
+		WHEN N''OCCASIONDATE'' THEN N''OccasionDate''
+		ELSE N''''
+	END;
+	IF @OrderBy = N''''
+		SET @OrderBy = N''FirstName ASC'';
+	ELSE
+		SET @OrderBy = @OrderBy + N'' '' + @SortDir;
 	DECLARE @sql nvarchar(max);
 	DECLARE @params nvarchar(max) = N''@PageNumber INT, @PageSize INT, @SearchTerm nvarchar(100), @AsOfDate date, @WindowDays int, @OccasionFilter nvarchar(20), @Year int, @NextYear int, @ThisLeap bit, @NextLeap bit'';
 
 	SELECT COUNT(*) AS TotalRecords
-
 	FROM (
 
 	SELECT
@@ -94,7 +111,7 @@ BEGIN
 	) AS occasions
 	WHERE (
 			@OccasionFilter IS NULL
-			OR @OccasionFilter NOT IN (N''Birthday'', N''Anniversary'')
+			OR LEN(LTRIM(RTRIM(@OccasionFilter))) = 0
 			OR occasions.Occasion = @OccasionFilter
 		)
 		AND (
@@ -104,7 +121,6 @@ BEGIN
 			OR occasions.LastName LIKE N''%'' + @SearchTerm + N''%''
 			OR occasions.Phone LIKE N''%'' + @SearchTerm + N''%''
 			OR occasions.Email LIKE N''%'' + @SearchTerm + N''%''
-			OR occasions.Occasion LIKE N''%'' + @SearchTerm + N''%''
 		);
 
 	SET @sql = N''
@@ -186,7 +202,7 @@ BEGIN
 	) AS occasions
 	WHERE (
 			@OccasionFilter IS NULL
-			OR @OccasionFilter NOT IN (N''''Birthday'''', N''''Anniversary'''')
+			OR LEN(LTRIM(RTRIM(@OccasionFilter))) = 0
 			OR occasions.Occasion = @OccasionFilter
 		)
 		AND (
@@ -196,9 +212,8 @@ BEGIN
 			OR occasions.LastName LIKE N''''%'''' + @SearchTerm + N''''%''''
 			OR occasions.Phone LIKE N''''%'''' + @SearchTerm + N''''%''''
 			OR occasions.Email LIKE N''''%'''' + @SearchTerm + N''''%''''
-			OR occasions.Occasion LIKE N''''%'''' + @SearchTerm + N''''%''''
 		)
-	ORDER BY '' + @SortExp + N''
+	ORDER BY '' + @OrderBy + N''
 	OFFSET @PageNumber ROWS FETCH NEXT @PageSize ROWS ONLY'';
 
 	EXEC sp_executesql
@@ -227,23 +242,40 @@ ALTER PROCEDURE [dbo].[Dashboard_Occasions_GetAll]
 	@SortExp nvarchar(50) = N''FirstName ASC'',
 	@AsOfDate date,
 	@WindowDays int,
-	@OccasionFilter nvarchar(20) = N''All''
+	@OccasionFilter nvarchar(20) = N''''
 AS
 BEGIN
 	SET NOCOUNT ON;
 
-	-- Birthdays and anniversaries inside the next 7 days for the dashboard occasions grid.
+	-- Birthdays and anniversaries in the next 7 days for the combined dashboard grid.
 	-- 29 February is observed on 28 February when that year is not a leap year.
 	-- A window that crosses 1 January uses the next year''s occurrence.
 	DECLARE @Year int = YEAR(@AsOfDate);
 	DECLARE @NextYear int = @Year + 1;
 	DECLARE @ThisLeap bit = CASE WHEN (@Year % 4 = 0 AND (@Year % 100 <> 0 OR @Year % 400 = 0)) THEN 1 ELSE 0 END;
 	DECLARE @NextLeap bit = CASE WHEN (@NextYear % 4 = 0 AND (@NextYear % 100 <> 0 OR @NextYear % 400 = 0)) THEN 1 ELSE 0 END;
+	IF @PageNumber IS NULL OR @PageNumber < 0 SET @PageNumber = 0;
+	IF @PageSize IS NULL OR @PageSize < 1 SET @PageSize = 10;
+	DECLARE @SortToken nvarchar(50) = UPPER(LTRIM(RTRIM(ISNULL(@SortExp, N''''))));
+	DECLARE @SortName nvarchar(50) = LEFT(@SortToken, CHARINDEX(N'' '', @SortToken + N'' '') - 1);
+	DECLARE @SortDir nvarchar(4) = CASE WHEN RIGHT(RTRIM(@SortToken), 4) = N''DESC'' THEN N''DESC'' ELSE N''ASC'' END;
+	DECLARE @OrderBy nvarchar(40) = CASE @SortName
+		WHEN N''FIRSTNAME'' THEN N''FirstName''
+		WHEN N''LASTNAME'' THEN N''LastName''
+		WHEN N''PHONE'' THEN N''Phone''
+		WHEN N''EMAIL'' THEN N''Email''
+		WHEN N''OCCASION'' THEN N''Occasion''
+		WHEN N''OCCASIONDATE'' THEN N''OccasionDate''
+		ELSE N''''
+	END;
+	IF @OrderBy = N''''
+		SET @OrderBy = N''FirstName ASC'';
+	ELSE
+		SET @OrderBy = @OrderBy + N'' '' + @SortDir;
 	DECLARE @sql nvarchar(max);
 	DECLARE @params nvarchar(max) = N''@PageNumber INT, @PageSize INT, @SearchTerm nvarchar(100), @AsOfDate date, @WindowDays int, @OccasionFilter nvarchar(20), @Year int, @NextYear int, @ThisLeap bit, @NextLeap bit'';
 
 	SELECT COUNT(*) AS TotalRecords
-
 	FROM (
 
 	SELECT
@@ -313,7 +345,7 @@ BEGIN
 	) AS occasions
 	WHERE (
 			@OccasionFilter IS NULL
-			OR @OccasionFilter NOT IN (N''Birthday'', N''Anniversary'')
+			OR LEN(LTRIM(RTRIM(@OccasionFilter))) = 0
 			OR occasions.Occasion = @OccasionFilter
 		)
 		AND (
@@ -323,7 +355,6 @@ BEGIN
 			OR occasions.LastName LIKE N''%'' + @SearchTerm + N''%''
 			OR occasions.Phone LIKE N''%'' + @SearchTerm + N''%''
 			OR occasions.Email LIKE N''%'' + @SearchTerm + N''%''
-			OR occasions.Occasion LIKE N''%'' + @SearchTerm + N''%''
 		);
 
 	SET @sql = N''
@@ -405,7 +436,7 @@ BEGIN
 	) AS occasions
 	WHERE (
 			@OccasionFilter IS NULL
-			OR @OccasionFilter NOT IN (N''''Birthday'''', N''''Anniversary'''')
+			OR LEN(LTRIM(RTRIM(@OccasionFilter))) = 0
 			OR occasions.Occasion = @OccasionFilter
 		)
 		AND (
@@ -415,9 +446,8 @@ BEGIN
 			OR occasions.LastName LIKE N''''%'''' + @SearchTerm + N''''%''''
 			OR occasions.Phone LIKE N''''%'''' + @SearchTerm + N''''%''''
 			OR occasions.Email LIKE N''''%'''' + @SearchTerm + N''''%''''
-			OR occasions.Occasion LIKE N''''%'''' + @SearchTerm + N''''%''''
 		)
-	ORDER BY '' + @SortExp + N''
+	ORDER BY '' + @OrderBy + N''
 	OFFSET @PageNumber ROWS FETCH NEXT @PageSize ROWS ONLY'';
 
 	EXEC sp_executesql
@@ -436,8 +466,3 @@ BEGIN
 END
 ')
 end
-
-IF OBJECT_ID(N'[dbo].[Dashboard_Anniversaries_GetAll]', N'P') IS NOT NULL
-	DROP PROCEDURE [dbo].[Dashboard_Anniversaries_GetAll];
-IF OBJECT_ID(N'[dbo].[Dashboard_Birthdays_GetAll]', N'P') IS NOT NULL
-	DROP PROCEDURE [dbo].[Dashboard_Birthdays_GetAll];

@@ -11,6 +11,6 @@ public interface IDashboardReviewGridService
     /// <summary>Returns policies due in the next 30 days for the dashboard policy grid.</summary>
     Task<DataSet> GetPolicyRenewalsAsync(ImmutableDictionary<string, object> parameters);
 
-    /// <summary>Returns birthdays and anniversaries in the next 7 days for the dashboard occasions grid.</summary>
+    /// <summary>Returns the combined birthday and anniversary grid for the next 7 days.</summary>
     Task<DataSet> GetOccasionsAsync(ImmutableDictionary<string, object> parameters);
 }

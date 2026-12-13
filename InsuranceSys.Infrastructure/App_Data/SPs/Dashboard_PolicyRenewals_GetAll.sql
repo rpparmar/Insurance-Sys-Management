@@ -13,11 +13,29 @@ BEGIN
 	SET NOCOUNT ON;
 
 	-- Policies due in the signed-in agency window for the dashboard policy grid.
+	IF @PageNumber IS NULL OR @PageNumber < 0 SET @PageNumber = 0;
+	IF @PageSize IS NULL OR @PageSize < 1 SET @PageSize = 10;
+	DECLARE @SortToken nvarchar(50) = UPPER(LTRIM(RTRIM(ISNULL(@SortExp, N''''))));
+	DECLARE @SortName nvarchar(50) = LEFT(@SortToken, CHARINDEX(N'' '', @SortToken + N'' '') - 1);
+	DECLARE @SortDir nvarchar(4) = CASE WHEN RIGHT(RTRIM(@SortToken), 4) = N''DESC'' THEN N''DESC'' ELSE N''ASC'' END;
+	DECLARE @OrderBy nvarchar(40) = CASE @SortName
+		WHEN N''FIRSTNAME'' THEN N''FirstName''
+		WHEN N''LASTNAME'' THEN N''LastName''
+		WHEN N''POLICYTYPE'' THEN N''PolicyType''
+		WHEN N''INSURERNAME'' THEN N''InsurerName''
+		WHEN N''POLICYNUMBER'' THEN N''PolicyNumber''
+		WHEN N''PREMIUMDATE'' THEN N''PremiumDate''
+		WHEN N''PREMIUM'' THEN N''Premium''
+		ELSE N''''
+	END;
+	IF @OrderBy = N''''
+		SET @OrderBy = N''FirstName ASC'';
+	ELSE
+		SET @OrderBy = @OrderBy + N'' '' + @SortDir;
 	DECLARE @sql nvarchar(max);
 	DECLARE @params nvarchar(max) = N''@PageNumber INT, @PageSize INT, @SearchTerm nvarchar(100), @AsOfDate date, @WindowDays int'';
 
 	SELECT COUNT(*) AS TotalRecords
-
 	FROM dbo.PolicyDetails AS pd
 	INNER JOIN dbo.CustomersInfo AS c ON c.CustomerID = pd.CustomerID
 	LEFT JOIN dbo.InsuranceTypeMaster AS it ON it.InsuranceTypeId = pd.InsuranceTypeID
@@ -85,7 +103,7 @@ BEGIN
 			OR it.InsuranceType LIKE N''''%'''' + @SearchTerm + N''''%''''
 			OR insurer.InsurerName LIKE N''''%'''' + @SearchTerm + N''''%''''
 		)
-	ORDER BY '' + @SortExp + N''
+	ORDER BY '' + @OrderBy + N''
 	OFFSET @PageNumber ROWS FETCH NEXT @PageSize ROWS ONLY'';
 
 	EXEC sp_executesql
@@ -114,11 +132,29 @@ BEGIN
 	SET NOCOUNT ON;
 
 	-- Policies due in the signed-in agency window for the dashboard policy grid.
+	IF @PageNumber IS NULL OR @PageNumber < 0 SET @PageNumber = 0;
+	IF @PageSize IS NULL OR @PageSize < 1 SET @PageSize = 10;
+	DECLARE @SortToken nvarchar(50) = UPPER(LTRIM(RTRIM(ISNULL(@SortExp, N''''))));
+	DECLARE @SortName nvarchar(50) = LEFT(@SortToken, CHARINDEX(N'' '', @SortToken + N'' '') - 1);
+	DECLARE @SortDir nvarchar(4) = CASE WHEN RIGHT(RTRIM(@SortToken), 4) = N''DESC'' THEN N''DESC'' ELSE N''ASC'' END;
+	DECLARE @OrderBy nvarchar(40) = CASE @SortName
+		WHEN N''FIRSTNAME'' THEN N''FirstName''
+		WHEN N''LASTNAME'' THEN N''LastName''
+		WHEN N''POLICYTYPE'' THEN N''PolicyType''
+		WHEN N''INSURERNAME'' THEN N''InsurerName''
+		WHEN N''POLICYNUMBER'' THEN N''PolicyNumber''
+		WHEN N''PREMIUMDATE'' THEN N''PremiumDate''
+		WHEN N''PREMIUM'' THEN N''Premium''
+		ELSE N''''
+	END;
+	IF @OrderBy = N''''
+		SET @OrderBy = N''FirstName ASC'';
+	ELSE
+		SET @OrderBy = @OrderBy + N'' '' + @SortDir;
 	DECLARE @sql nvarchar(max);
 	DECLARE @params nvarchar(max) = N''@PageNumber INT, @PageSize INT, @SearchTerm nvarchar(100), @AsOfDate date, @WindowDays int'';
 
 	SELECT COUNT(*) AS TotalRecords
-
 	FROM dbo.PolicyDetails AS pd
 	INNER JOIN dbo.CustomersInfo AS c ON c.CustomerID = pd.CustomerID
 	LEFT JOIN dbo.InsuranceTypeMaster AS it ON it.InsuranceTypeId = pd.InsuranceTypeID
@@ -186,7 +222,7 @@ BEGIN
 			OR it.InsuranceType LIKE N''''%'''' + @SearchTerm + N''''%''''
 			OR insurer.InsurerName LIKE N''''%'''' + @SearchTerm + N''''%''''
 		)
-	ORDER BY '' + @SortExp + N''
+	ORDER BY '' + @OrderBy + N''
 	OFFSET @PageNumber ROWS FETCH NEXT @PageSize ROWS ONLY'';
 
 	EXEC sp_executesql

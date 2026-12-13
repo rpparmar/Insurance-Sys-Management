@@ -3,13 +3,10 @@
     var cards = Model ?? [];
 }
 <!--begin::Stats row-->
-<div id="dvDashboardStats" class="dt-listing-host is-loading">
-    @await Html.PartialAsync("_ListingLoadingOverlay")
-    <div class="row">
-        @foreach (var card in cards)
-        {
-            @await Html.PartialAsync("Partials/_StatCard", card)
-        }
-    </div>
+<div class="row">
+    @foreach (var card in cards)
+    {
+        @await Html.PartialAsync("Partials/_StatCard", card)
+    }
 </div>
 <!--end::Stats row-->

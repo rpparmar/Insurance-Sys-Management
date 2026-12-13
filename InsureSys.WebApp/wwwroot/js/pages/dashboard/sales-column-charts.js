@@ -31,33 +31,41 @@ var KTDashboardSalesColumnCharts = function () {
         return "\u20B9 " + Number(value).toLocaleString("en-IN");
     };
 
-    var clearChartSpinner = function (host) {
-        if (!host || !host.closest) {
+    var listingHostFor = function (chartElement) {
+        if (!chartElement || !chartElement.id) {
+            return null;
+        }
+
+        return document.getElementById(chartElement.id + "-host");
+    };
+
+    var setChartSpinner = function (listingHost, isLoading) {
+        if (!listingHost) {
             return;
         }
 
-        var card = host.closest(".dt-listing-host");
-        if (!card) {
+        listingHost.classList.toggle("is-loading", !!isLoading);
+        var overlay = listingHost.querySelector(".dt-listing-overlay");
+        if (!overlay) {
             return;
         }
 
-        card.classList.remove("is-loading");
-        var overlay = card.querySelector(".dt-listing-overlay");
-        if (overlay) {
-            overlay.setAttribute("aria-busy", "false");
-            overlay.setAttribute("aria-hidden", "true");
-        }
+        overlay.setAttribute("aria-busy", isLoading ? "true" : "false");
+        overlay.setAttribute("aria-hidden", isLoading ? "false" : "true");
     };
 
     var renderChart = function (host) {
+        var listingHost = listingHostFor(host);
         var finish = function () {
-            clearChartSpinner(host);
+            setChartSpinner(listingHost, false);
         };
 
         if (typeof ApexCharts === "undefined" || !host || !host.id) {
             finish();
             return;
         }
+
+        setChartSpinner(listingHost, true);
 
         var payloadElement = document.getElementById(host.id + "-data");
         if (!payloadElement) {
