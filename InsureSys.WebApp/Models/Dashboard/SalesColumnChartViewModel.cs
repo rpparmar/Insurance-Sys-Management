@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Insurancesys.web.Models.Dashboard;
 
 /// <summary>
-/// Grouped column chart for sales across a fixed sample period.
+/// Grouped column chart for gross premium across the dashboard sales window.
 /// </summary>
 public sealed class SalesColumnChartViewModel
 {
@@ -24,7 +24,7 @@ public sealed class SalesColumnChartViewModel
     public required string Title { get; init; }
 
     /// <summary>
-    /// Sample period shown under the heading.
+    /// Period shown under the heading.
     /// </summary>
     public required string PeriodLabel { get; init; }
 
