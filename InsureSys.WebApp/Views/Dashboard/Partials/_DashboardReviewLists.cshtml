@@ -1,7 +1,6 @@
 <style>
     #dt_dashboard_policies,
-    #dt_dashboard_anniversaries,
-    #dt_dashboard_birthdays {
+    #dt_dashboard_occasions {
         display: none;
     }
 </style>
@@ -55,86 +54,51 @@
     </div>
 </div>
 <!--end::Policy renewals-->
-<!--begin::Anniversaries and birthdays-->
+<!--begin::Birthdays and anniversaries-->
 <div class="row">
-    <div class="col-xl-6 col-lg-6 col-md-12 col-sm-12">
+    <div class="col-12">
         <div class="card card-custom gutter-b">
             <div class="card-header flex-wrap border-0 pt-6 pb-0">
                 <div class="card-title">
                     <h3 class="card-label">
-                        Upcoming Anniversaries
-                        <span class="text-muted pt-2 font-size-sm d-block">Anniversaries in the next 7 days.</span>
+                        Upcoming Birthdays &amp; Anniversaries
+                        <span class="text-muted pt-2 font-size-sm d-block">Birthdays and anniversaries in the next 7 days.</span>
                     </h3>
                 </div>
             </div>
             <div class="card-body">
                 <div class="form-group mb-0">
                     <div class="row dvSearch" style="display: flex; gap: 1rem;">
-                        <div class="col-lg-6 col-md-6">
+                        <div class="col-lg-2 col-md-3">
                             <div class="d-flex">
                                 <div class="input-icon flex-grow-1">
-                                    <input type="text" class="form-control" placeholder="Search..." id="txtAnniversarySearch" />
+                                    <input type="text" class="form-control" placeholder="Search..." id="txtOccasionSearch" />
                                     <span>
                                         <i class="flaticon2-search-1 text-muted"></i>
                                     </span>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </div>
-                <div id="dvAnniversaryListing" class="theme-default-table-wrapper position-relative dt-listing-host">
-                    @await Html.PartialAsync("_ListingLoadingOverlay")
-                    <table class="table table-separate table-head-custom table-checkable" id="dt_dashboard_anniversaries">
-                        <thead>
-                            <tr>
-                                <th>First Name</th>
-                                <th>Last Name</th>
-                                <th>Phone</th>
-                                <th>Email</th>
-                                <th>Anniversary</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-xl-6 col-lg-6 col-md-12 col-sm-12">
-        <div class="card card-custom gutter-b">
-            <div class="card-header flex-wrap border-0 pt-6 pb-0">
-                <div class="card-title">
-                    <h3 class="card-label">
-                        Upcoming Birthdays
-                        <span class="text-muted pt-2 font-size-sm d-block">Birthdays in the next 7 days.</span>
-                    </h3>
-                </div>
-            </div>
-            <div class="card-body">
-                <div class="form-group mb-0">
-                    <div class="row dvSearch" style="display: flex; gap: 1rem;">
-                        <div class="col-lg-6 col-md-6">
-                            <div class="d-flex">
-                                <div class="input-icon flex-grow-1">
-                                    <input type="text" class="form-control" placeholder="Search..." id="txtBirthdaySearch" />
-                                    <span>
-                                        <i class="flaticon2-search-1 text-muted"></i>
-                                    </span>
-                                </div>
-                            </div>
+                        <div class="col-lg-2 col-md-3">
+                            <select id="ddlOccasionFilter" class="form-control" aria-label="Filter by occasion">
+                                <option value="" selected>All</option>
+                                <option value="Birthday">Birthdays</option>
+                                <option value="Anniversary">Anniversaries</option>
+                            </select>
                         </div>
                     </div>
                 </div>
-                <div id="dvBirthdayListing" class="theme-default-table-wrapper position-relative dt-listing-host">
+                <div id="dvOccasionListing" class="theme-default-table-wrapper position-relative dt-listing-host">
                     @await Html.PartialAsync("_ListingLoadingOverlay")
-                    <table class="table table-separate table-head-custom table-checkable" id="dt_dashboard_birthdays">
+                    <table class="table table-separate table-head-custom table-checkable" id="dt_dashboard_occasions">
                         <thead>
                             <tr>
                                 <th>First Name</th>
                                 <th>Last Name</th>
                                 <th>Phone</th>
                                 <th>Email</th>
-                                <th>Birthday</th>
+                                <th>Occasion</th>
+                                <th>Date</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -144,4 +108,4 @@
         </div>
     </div>
 </div>
-<!--end::Anniversaries and birthdays-->
+<!--end::Birthdays and anniversaries-->

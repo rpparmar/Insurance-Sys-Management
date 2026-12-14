@@ -15,7 +15,7 @@ namespace Insurancesys.web.Controllers;
 
 /// <summary>
 /// Serves the executive dashboard. Tiles and sales charts load from the tenant for AgencyAdmin and Agent.
-/// SuperAdmin sees zeros and empty charts. The three review grids load from their own posts.
+/// SuperAdmin sees zeros and empty charts. The two review grids load from their own posts.
 /// A reminder is sent only from Send reminder.
 /// </summary>
 [Authorize(
@@ -71,36 +71,21 @@ public sealed class DashboardController : Controller
     }
 
     /// <summary>
-    /// Returns anniversaries in the next 7 days.
+    /// Returns birthdays and anniversaries in the next 7 days.
+    /// Birthday and Anniversary are passed through. Any other posted value, including empty, is an empty string.
     /// SuperAdmin receives an empty grid and no tenant database is opened.
     /// </summary>
     [HttpPost]
-    public async Task<IActionResult> Anniversaries()
+    public async Task<IActionResult> Occasions()
     {
         if (!CanUseTenant())
             return Json(new DataTableResponse());
 
+        var occasionFilter = ReadOccasionFilter(Request);
         var result = await DataTableHelper.BuildGridResponseAsync(
             Request,
-            _grids.GetAnniversariesAsync,
-            _ => KolkataGridParameters(KolkataReminderCalendar.OccasionWindowDays));
-        return Json(result);
-    }
-
-    /// <summary>
-    /// Returns birthdays in the next 7 days.
-    /// SuperAdmin receives an empty grid and no tenant database is opened.
-    /// </summary>
-    [HttpPost]
-    public async Task<IActionResult> Birthdays()
-    {
-        if (!CanUseTenant())
-            return Json(new DataTableResponse());
-
-        var result = await DataTableHelper.BuildGridResponseAsync(
-            Request,
-            _grids.GetBirthdaysAsync,
-            _ => KolkataGridParameters(KolkataReminderCalendar.OccasionWindowDays));
+            _grids.GetOccasionsAsync,
+            _ => KolkataGridParameters(KolkataReminderCalendar.OccasionWindowDays, occasionFilter));
         return Json(result);
     }
 
@@ -148,13 +133,30 @@ public sealed class DashboardController : Controller
     /// Kolkata business date and window length for a dashboard grid.
     /// These values are not taken from the request.
     /// </summary>
-    private static IDictionary<string, object> KolkataGridParameters(int windowDays)
+    private static IDictionary<string, object> KolkataGridParameters(int windowDays, string? occasionFilter = null)
     {
         var today = KolkataReminderCalendar.Today(DateTime.UtcNow);
-        return new Dictionary<string, object>
+        var parameters = new Dictionary<string, object>
         {
             ["@AsOfDate"] = today.ToDateTime(TimeOnly.MinValue),
             ["@WindowDays"] = windowDays
         };
+
+        if (occasionFilter is not null)
+            parameters["@OccasionFilter"] = occasionFilter;
+
+        return parameters;
+    }
+
+    /// <summary>
+    /// Reads the occasions select. Only Birthday and Anniversary are kept; anything else is empty.
+    /// </summary>
+    private static string ReadOccasionFilter(HttpRequest request)
+    {
+        var raw = DataTableHelper.SearchSortValue(request.Form, "occasionFilter");
+        if (raw is "Birthday" or "Anniversary")
+            return raw;
+
+        return string.Empty;
     }
 }

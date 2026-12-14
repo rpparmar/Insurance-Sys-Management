@@ -31,29 +31,64 @@ var KTDashboardSalesColumnCharts = function () {
         return "\u20B9 " + Number(value).toLocaleString("en-IN");
     };
 
-    var renderChart = function (host) {
-        if (typeof ApexCharts === "undefined" || !host || !host.id) {
+    var listingHostFor = function (chartElement) {
+        if (!chartElement || !chartElement.id) {
+            return null;
+        }
+
+        return document.getElementById(chartElement.id + "-host");
+    };
+
+    var setChartSpinner = function (listingHost, isLoading) {
+        if (!listingHost) {
             return;
         }
 
+        listingHost.classList.toggle("is-loading", !!isLoading);
+        var overlay = listingHost.querySelector(".dt-listing-overlay");
+        if (!overlay) {
+            return;
+        }
+
+        overlay.setAttribute("aria-busy", isLoading ? "true" : "false");
+        overlay.setAttribute("aria-hidden", isLoading ? "false" : "true");
+    };
+
+    var renderChart = function (host) {
+        var listingHost = listingHostFor(host);
+        var finish = function () {
+            setChartSpinner(listingHost, false);
+        };
+
+        if (typeof ApexCharts === "undefined" || !host || !host.id) {
+            finish();
+            return;
+        }
+
+        setChartSpinner(listingHost, true);
+
         var payloadElement = document.getElementById(host.id + "-data");
         if (!payloadElement) {
+            finish();
             return;
         }
 
         var rawPayload = (payloadElement.textContent || "").trim();
         if (!rawPayload) {
+            finish();
             return;
         }
 
         var payload;
         try {
             payload = JSON.parse(rawPayload);
-        } catch {
+        } catch (error) {
+            finish();
             return;
         }
 
         if (!payload || !Array.isArray(payload.series)) {
+            finish();
             return;
         }
 
@@ -103,8 +138,17 @@ var KTDashboardSalesColumnCharts = function () {
             colors: colors
         };
 
-        var chart = new ApexCharts(host, options);
-        chart.render();
+        try {
+            var chart = new ApexCharts(host, options);
+            var rendered = chart.render();
+            if (rendered && typeof rendered.then === "function") {
+                rendered.then(finish, finish);
+            } else {
+                finish();
+            }
+        } catch (error) {
+            finish();
+        }
     };
 
     return {

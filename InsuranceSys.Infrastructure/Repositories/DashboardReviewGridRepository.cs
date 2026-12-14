@@ -6,7 +6,7 @@ using InsuranceSys.Infrastructure.Database.Interface;
 namespace InsuranceSys.Infrastructure.Repositories;
 
 /// <summary>
-/// Reads the three dashboard review grids through the current request's tenant connection.
+/// Reads the dashboard review grids through the current request's tenant connection.
 /// </summary>
 public sealed class DashboardReviewGridRepository : IDashboardReviewGridService
 {
@@ -36,19 +36,11 @@ public sealed class DashboardReviewGridRepository : IDashboardReviewGridService
             .ConfigureAwait(false);
     }
 
-    /// <summary>Returns anniversaries in the next 7 days for the dashboard anniversary grid.</summary>
-    public async Task<DataSet> GetAnniversariesAsync(ImmutableDictionary<string, object> parameters)
+    /// <summary>Returns the combined birthday and anniversary grid for the next 7 days.</summary>
+    public async Task<DataSet> GetOccasionsAsync(ImmutableDictionary<string, object> parameters)
     {
         return await _dbcontext
-            .GetDataSetAsync(parameters, CommandType.StoredProcedure, "Dashboard_Anniversaries_GetAll")
-            .ConfigureAwait(false);
-    }
-
-    /// <summary>Returns birthdays in the next 7 days for the dashboard birthday grid.</summary>
-    public async Task<DataSet> GetBirthdaysAsync(ImmutableDictionary<string, object> parameters)
-    {
-        return await _dbcontext
-            .GetDataSetAsync(parameters, CommandType.StoredProcedure, "Dashboard_Birthdays_GetAll")
+            .GetDataSetAsync(parameters, CommandType.StoredProcedure, "Dashboard_Occasions_GetAll")
             .ConfigureAwait(false);
     }
 
