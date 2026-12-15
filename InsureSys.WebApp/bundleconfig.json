@@ -1,8 +1,228 @@
 [
   {
+    "outputFileName": "wwwroot/js/_ajaxdropdownbinder.min.js",
+    "inputFiles": [
+      "wwwroot/js/_ajaxdropdownbinder.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/_datatablefunctions.min.js",
+    "inputFiles": [
+      "wwwroot/js/_datatablefunctions.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
     "outputFileName": "wwwroot/js/_deleteRow.min.js",
     "inputFiles": [
       "wwwroot/js/_deleteRow.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/_genericDTBinder.min.js",
+    "inputFiles": [
+      "wwwroot/js/_genericDTBinder.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/_layout.min.js",
+    "inputFiles": [
+      "wwwroot/js/_layout.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/account/_changepassword.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/account/_changepassword.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/agencymaster/_agency.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/agencymaster/_agency.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/companymaster/_company.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/companymaster/_company.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/countrymaster/_country.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/countrymaster/_country.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/customer/_customer.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/customer/_customer.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/customer/customer-form.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/customer/customer-form.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/customer/customer-policies.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/customer/customer-policies.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/customerimport/customer-import.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/customerimport/customer-import.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/dashboard/review-grids.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/dashboard/review-grids.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/dashboard/sales-column-charts.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/dashboard/sales-column-charts.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/insurancetypemaster/_insurancetype.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/insurancetypemaster/_insurancetype.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/lead/_lead.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/lead/_lead.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/leadstatusmaster/_leadstatus.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/leadstatusmaster/_leadstatus.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/setting/_setting.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/setting/_setting.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/statemaster/_state.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/statemaster/_state.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/subusersmaster/_subusers.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/subusersmaster/_subusers.js"
     ],
     "minify": {
       "enabled": true,

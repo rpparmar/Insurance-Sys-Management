@@ -29,7 +29,7 @@
 </div>
 <!--end::Entry-->
 @section Scripts {
-    <script src="~/js/pages/dashboard/sales-column-charts.js" asp-append-version="true"></script>
+    <script src="~/js/pages/dashboard/sales-column-charts.min.js" asp-append-version="true"></script>
     @await Html.PartialAsync("_DataTableEssentials")
     <script>
         var dashboardGrids = {
@@ -38,5 +38,5 @@
             sendUrl: "@Html.Raw(Url.Action("SendReminder", "Dashboard"))"
         };
     </script>
-    <script src="~/js/pages/dashboard/review-grids.js" asp-append-version="true"></script>
+    <script src="~/js/pages/dashboard/review-grids.min.js" asp-append-version="true"></script>
 }

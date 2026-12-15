@@ -400,7 +400,7 @@
     @await Html.PartialAsync("_LayoutFooterScriptsPartial")
     @await Html.PartialAsync("_ValidationScriptsPartial")
     @RenderSection("Scripts", required: false)
-    <script src="~/js/_layout.min.js"></script>
+    <script src="~/js/_layout.min.js" asp-append-version="true"></script>
     
 </body>
 </html>
