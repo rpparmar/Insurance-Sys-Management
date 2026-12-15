@@ -206,8 +206,8 @@ Current API endpoints:
   - `Shared/` — `_Layout.cshtml` (tenant), `_SuperAdminLayout.cshtml`, `_LoginLayout.cshtml`, `_CustomPaging.cshtml`, partials
 - **Frontend JS** in `wwwroot/js/`:
   - Shared: `_genericDTBinder.js`, `_deleteRow.js`, `_ajaxdropdownbinder.js`, `_layout.js`, `_datatablefunctions.js`, `bs4-data-api-compat.js`
-  - Per-page in `wwwroot/js/pages/`: `account/`, `agencymaster/`, `companymaster/`, `countrymaster/`, `customer/`, `insurancetypemaster/`, `lead/`, `leadstatusmaster/`, `setting/`, `statemaster/`, `subusersmaster/`
-  - Bundle config: `bundleconfig.json` minifies only `wwwroot/js/_deleteRow.js` into `wwwroot/js/_deleteRow.min.js`. Company and country pages keep the script tags they already have.
+  - Per-page in `wwwroot/js/pages/`: `account/`, `agencymaster/`, `companymaster/`, `countrymaster/`, `customer/`, `customerimport/`, `dashboard/`, `insurancetypemaster/`, `lead/`, `leadstatusmaster/`, `setting/`, `statemaster/`, `subusersmaster/`
+  - Every first-party script under `wwwroot/js` is loaded as its `.min.js`. `bundleconfig.json` with BuildBundlerMinifier generates each `.min` on build (one source per output, no bundling). A script change must be made in the `.js` source and rebuilt, never in the `.min` file.
 
 ### Dual Database Access Pattern
 
