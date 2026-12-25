@@ -181,7 +181,7 @@ BEGIN
 	SET NOCOUNT ON;
 
 	-- Leads whose next follow-up falls on the Kolkata as-of date.
-	-- Converted, deleted, and inactive leads are excluded.
+	-- Converted and deleted leads are excluded. IsActive is not filtered, matching Lead_GetAll.
 	-- The lead list is agency-wide, so this grid is not filtered by AssignedTo or CreatedByUserId.
 	IF @PageNumber IS NULL OR @PageNumber < 0 SET @PageNumber = 0;
 	IF @PageSize IS NULL OR @PageSize < 1 SET @PageSize = 10;
@@ -194,6 +194,7 @@ BEGIN
 		WHEN N''PHONENUMBER'' THEN N''PhoneNumber''
 		WHEN N''EMAIL'' THEN N''Email''
 		WHEN N''POLICYTYPE'' THEN N''PolicyType''
+		WHEN N''LEADSOURCE'' THEN N''LeadSource''
 		WHEN N''LEADSTATUS'' THEN N''LeadStatus''
 		WHEN N''INQUIRYDATE'' THEN N''InquiryDate''
 		WHEN N''NEXTFOLLOWUPDATE'' THEN N''NextFollowUpDate''
@@ -213,8 +214,7 @@ BEGIN
 	WHERE lead.NextFollowUpDate IS NOT NULL
 		AND lead.NextFollowUpDate >= @AsOfDate
 		AND lead.NextFollowUpDate < DATEADD(day, 1, @AsOfDate)
-		AND ISNULL(lead.IsDeleted, 0) = 0
-		AND ISNULL(lead.IsActive, 1) = 1
+		AND ISNULL(lead.IsDeleted, 0) <> 1
 		AND lead.ConvertedCustomerID IS NULL
 		AND (
 			@SearchTerm IS NULL
@@ -243,8 +243,7 @@ BEGIN
 	WHERE lead.NextFollowUpDate IS NOT NULL
 		AND lead.NextFollowUpDate >= @AsOfDate
 		AND lead.NextFollowUpDate < DATEADD(day, 1, @AsOfDate)
-		AND ISNULL(lead.IsDeleted, 0) = 0
-		AND ISNULL(lead.IsActive, 1) = 1
+		AND ISNULL(lead.IsDeleted, 0) <> 1
 		AND lead.ConvertedCustomerID IS NULL
 		AND (
 			@SearchTerm IS NULL
@@ -281,7 +280,7 @@ BEGIN
 	SET NOCOUNT ON;
 
 	-- Leads whose next follow-up falls on the Kolkata as-of date.
-	-- Converted, deleted, and inactive leads are excluded.
+	-- Converted and deleted leads are excluded. IsActive is not filtered, matching Lead_GetAll.
 	-- The lead list is agency-wide, so this grid is not filtered by AssignedTo or CreatedByUserId.
 	IF @PageNumber IS NULL OR @PageNumber < 0 SET @PageNumber = 0;
 	IF @PageSize IS NULL OR @PageSize < 1 SET @PageSize = 10;
@@ -294,6 +293,7 @@ BEGIN
 		WHEN N''PHONENUMBER'' THEN N''PhoneNumber''
 		WHEN N''EMAIL'' THEN N''Email''
 		WHEN N''POLICYTYPE'' THEN N''PolicyType''
+		WHEN N''LEADSOURCE'' THEN N''LeadSource''
 		WHEN N''LEADSTATUS'' THEN N''LeadStatus''
 		WHEN N''INQUIRYDATE'' THEN N''InquiryDate''
 		WHEN N''NEXTFOLLOWUPDATE'' THEN N''NextFollowUpDate''
@@ -313,8 +313,7 @@ BEGIN
 	WHERE lead.NextFollowUpDate IS NOT NULL
 		AND lead.NextFollowUpDate >= @AsOfDate
 		AND lead.NextFollowUpDate < DATEADD(day, 1, @AsOfDate)
-		AND ISNULL(lead.IsDeleted, 0) = 0
-		AND ISNULL(lead.IsActive, 1) = 1
+		AND ISNULL(lead.IsDeleted, 0) <> 1
 		AND lead.ConvertedCustomerID IS NULL
 		AND (
 			@SearchTerm IS NULL
@@ -343,8 +342,7 @@ BEGIN
 	WHERE lead.NextFollowUpDate IS NOT NULL
 		AND lead.NextFollowUpDate >= @AsOfDate
 		AND lead.NextFollowUpDate < DATEADD(day, 1, @AsOfDate)
-		AND ISNULL(lead.IsDeleted, 0) = 0
-		AND ISNULL(lead.IsActive, 1) = 1
+		AND ISNULL(lead.IsDeleted, 0) <> 1
 		AND lead.ConvertedCustomerID IS NULL
 		AND (
 			@SearchTerm IS NULL

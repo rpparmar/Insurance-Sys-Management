@@ -189,7 +189,7 @@ public sealed class DashboardViewModel
         var totals = new Dictionary<string, decimal[]>(StringComparer.Ordinal);
         foreach (var point in points)
         {
-            if (string.IsNullOrWhiteSpace(point.Name) || !indexByBucket.TryGetValue(point.MonthStart, out var bucketIndex))
+            if (string.IsNullOrWhiteSpace(point.Name) || !indexByBucket.TryGetValue(point.BucketStart, out var bucketIndex))
                 continue;
 
             if (!totals.TryGetValue(point.Name, out var values))

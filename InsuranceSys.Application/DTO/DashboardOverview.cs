@@ -38,12 +38,13 @@ public sealed class DashboardSalesPoint
     /// <summary>
     /// Bucket start this premium belongs to.
     /// Month buckets use the first day of the month. Day buckets use the policy start date.
+    /// Dashboard_Overview_Get still returns this date in the MonthStart column.
     /// </summary>
-    public DateOnly MonthStart { get; init; }
+    public DateOnly BucketStart { get; init; }
 
     /// <summary>Insurance type name or company name.</summary>
     public string Name { get; init; } = string.Empty;
 
-    /// <summary>Sum of gross premium for that name in that month.</summary>
+    /// <summary>Sum of gross premium for that name in that bucket.</summary>
     public decimal Premium { get; init; }
 }

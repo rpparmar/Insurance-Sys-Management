@@ -126,7 +126,7 @@ public sealed class DashboardOverviewRepository : IDashboardOverviewService
 
             points.Add(new DashboardSalesPoint
             {
-                MonthStart = ReadMonth(ReadBucketValue(row)),
+                BucketStart = ReadMonth(ReadBucketValue(row)),
                 Name = name,
                 Premium = row["Premium"] == DBNull.Value
                     ? 0m

@@ -199,7 +199,7 @@ var leadFollowUpColumns = [
     },
     {
         data: "LeadSource",
-        bSortable: false,
+        bSortable: true,
         render: function (data) {
             return reviewLeadText(data);
         }
