@@ -241,7 +241,7 @@
                             </div>
                             <div class="js-setting-item" data-search-terms="sms provider">
                                 <div class="form-group row">
-                                    <label class="col-md-5 col-form-label">SMS Provider</label>
+                                    <label class="col-md-5 col-form-label" for="smsProviderKey">SMS Provider</label>
                                     <div class="col-md-4">
                                         <select class="form-control" name="SmsSettings.ProviderKey" id="smsProviderKey">
                                             @foreach (var provider in Model.SmsProviders)
@@ -274,6 +274,7 @@
                                 {
                                     var fieldName = $"SmsSettings.ProviderFields[{field.Name}]";
                                     Model.SmsSettings.ProviderFields.TryGetValue(field.Name, out var fieldValue);
+                                    var smsFieldId = $"smsField_{provider.ProviderKey}_{field.Name}";
                                     <div class="js-setting-item js-sms-provider-field" data-provider="@provider.ProviderKey" data-search-terms="@field.Label">
                                         @if (field.IsSecret)
                                         {
@@ -282,9 +283,9 @@
                                         else
                                         {
                                             <div class="form-group row">
-                                                <label class="col-md-5 col-form-label">@field.Label</label>
+                                                <label class="col-md-5 col-form-label" for="@smsFieldId">@field.Label</label>
                                                 <div class="col-md-4">
-                                                    <input class="form-control" name="@fieldName" value="@fieldValue" maxlength="500" />
+                                                    <input class="form-control" id="@smsFieldId" name="@fieldName" value="@fieldValue" maxlength="500" />
                                                     <small class="form-text text-muted">@field.HelpText</small>
                                                 </div>
                                             </div>
@@ -311,7 +312,7 @@
                             </div>
                             <div class="js-setting-item" data-search-terms="test occasion">
                                 <div class="form-group row">
-                                    <label class="col-md-5 col-form-label">Template occasion</label>
+                                    <label class="col-md-5 col-form-label" for="smsTestOccasion">Template occasion</label>
                                     <div class="col-md-4">
                                         <select class="form-control" name="TestOccasion" id="smsTestOccasion">
                                             <option value="Due">Due</option>
@@ -345,7 +346,7 @@
                             </div>
                             <div class="js-setting-item" data-search-terms="whatsapp provider">
                                 <div class="form-group row">
-                                    <label class="col-md-5 col-form-label">WhatsApp Provider</label>
+                                    <label class="col-md-5 col-form-label" for="whatsAppProviderKey">WhatsApp Provider</label>
                                     <div class="col-md-4">
                                         <select class="form-control" name="WhatsAppSettings.ProviderKey" id="whatsAppProviderKey">
                                             <option value="">Select provider</option>
@@ -373,6 +374,7 @@
                                 {
                                     var fieldName = $"WhatsAppSettings.ProviderFields[{field.Name}]";
                                     Model.WhatsAppSettings.ProviderFields.TryGetValue(field.Name, out var fieldValue);
+                                    var whatsAppFieldId = $"whatsAppField_{provider.ProviderKey}_{field.Name}";
                                     <div class="js-setting-item js-whatsapp-provider-field" data-provider="@provider.ProviderKey" data-search-terms="@field.Label">
                                         @if (field.IsSecret)
                                         {
@@ -381,9 +383,9 @@
                                         else
                                         {
                                             <div class="form-group row">
-                                                <label class="col-md-5 col-form-label">@field.Label</label>
+                                                <label class="col-md-5 col-form-label" for="@whatsAppFieldId">@field.Label</label>
                                                 <div class="col-md-4">
-                                                    <input class="form-control" name="@fieldName" value="@fieldValue" maxlength="500" />
+                                                    <input class="form-control" id="@whatsAppFieldId" name="@fieldName" value="@fieldValue" maxlength="500" />
                                                     <small class="form-text text-muted">@field.HelpText</small>
                                                 </div>
                                             </div>
@@ -457,7 +459,7 @@
                             <input type="hidden" id="templateId" value="0" />
                             <div class="js-setting-item" data-search-terms="template channel">
                                 <div class="form-group row">
-                                    <label class="col-md-5 col-form-label">Channel</label>
+                                    <label class="col-md-5 col-form-label" for="templateChannel">Channel</label>
                                     <div class="col-md-4">
                                         <select class="form-control" id="templateChannel">
                                             <option value="Sms">Sms</option>
@@ -468,7 +470,7 @@
                             </div>
                             <div class="js-setting-item" data-search-terms="template occasion">
                                 <div class="form-group row">
-                                    <label class="col-md-5 col-form-label">Occasion</label>
+                                    <label class="col-md-5 col-form-label" for="templateOccasion">Occasion</label>
                                     <div class="col-md-4">
                                         <select class="form-control" id="templateOccasion">
                                             <option value="Due">Due</option>
