@@ -458,6 +458,10 @@ Key registrations:
 - `IPolicyFormRegistry` — **Scoped**
 - `IDropDownBinderService` → `DropDownBinderRepository` — **Scoped** (companies by insurance type, states by country, etc.)
 - `ILoginService` → `LoginRepository` — **Scoped** (legacy tenant-side login)
+- `IAmazonS3` (`AmazonS3Client`) — **Singleton** (Cloudflare R2 S3-compatible client)
+- `IFileStorageService` → `R2FileStorageService` — **Scoped**
+- `IUploadContentValidator` → `UploadContentValidator` — **Scoped**
+- `IValidateOptions<ObjectStorageOptions>` → `ObjectStorageOptionsValidator` — **Singleton**
 
 ### Master DB Seeding
 
@@ -513,6 +517,12 @@ MapControllerRoute(default)        ← MVC: {controller=Login}/{action=Login}/{i
 **JWT**: `appsettings.json` → `JwtSettings` section (`SecretKey`, `Issuer`, `Audience`, `ExpiryMinutes`). Override `SecretKey` via User Secrets or environment variables in production.
 
 **CORS**: `appsettings.json` → `Cors:AllowedOrigins` string array. Default allows Angular dev server on `localhost:4200`.
+
+### Object storage
+
+Cloudflare R2 is reached through AWSSDK.S3 behind `IFileStorageService`. Each environment uses one private bucket. Credentials come only from user secrets or environment variables. Object keys are server-generated under `agency/{agencyId}/...`. Access is by a pre-signed URL of at most 15 minutes after an application permission check. Document metadata will live in each tenant database in a later change and does not exist yet. `StorageDiagnostics` is Development-only and temporary.
+
+Registrations: `AmazonS3Client` as Singleton, `IFileStorageService` as Scoped, `IUploadContentValidator` as Scoped, and `ObjectStorageOptions` validated on startup.
 
 **Master user seed**: `appsettings.json` → `MasterUesrsCredentials` section (username, password) — reference credentials for documentation; actual seeding is done in `MasterDbContext.SeedSuperAdminAsync()`.
 
