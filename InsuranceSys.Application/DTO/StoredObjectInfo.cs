@@ -1,4 +1,4 @@
-namespace InsuranceSys.Application
+namespace InsuranceSys.Application.DTO
 {
     /// <summary>
     /// Result of a successful object upload: the stored key, byte length, and SHA-256 hex of the content.

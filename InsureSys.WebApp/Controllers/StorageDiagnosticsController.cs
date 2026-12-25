@@ -3,6 +3,7 @@ using Insurancesys.web.Helper;
 using InsuranceSys.Application;
 using InsuranceSys.Application.Constants;
 using InsuranceSys.Application.Interface;
+using InsuranceSys.Domain.Enums;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +17,7 @@ namespace Insurancesys.web.Controllers;
 /// </summary>
 [Authorize(
     AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
-    Roles = "AgencyAdmin")]
+    Roles = nameof(Roles.AgencyAdmin))]
 public class StorageDiagnosticsController : Controller
 {
     #region Fields & Constants
@@ -61,12 +62,8 @@ public class StorageDiagnosticsController : Controller
             return NotFound();
 
         var agencyId = User.GetAgencyId();
-        if (agencyId is null or <= 0)
-        {
-            return Json(BuildResult(
-                false,
-                [new StorageDiagnosticsStep("agency", false, "The signed-in user has no agency id.")]));
-        }
+        if (agencyId is null)
+            return NotFound();
 
         var objectKey = $"{ObjectStorageConstants.DiagnosticsKeyPrefix}{agencyId.Value}/{Guid.NewGuid():N}.txt";
         var payloadText = $"InsureSys storage diagnostics {Guid.NewGuid():N}";
@@ -176,6 +173,9 @@ public class StorageDiagnosticsController : Controller
     public async Task<IActionResult> Cleanup([FromForm] string? key, CancellationToken cancellationToken)
     {
         if (!_environment.IsDevelopment())
+            return NotFound();
+
+        if (User.GetAgencyId() is null)
             return NotFound();
 
         if (string.IsNullOrWhiteSpace(key) || !key.StartsWith(ObjectStorageConstants.DiagnosticsKeyPrefix, StringComparison.Ordinal))

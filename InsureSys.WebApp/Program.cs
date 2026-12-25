@@ -216,14 +216,10 @@ namespace Insurancesys.web
                 .CreateLogger();
             #endregion
 
-            #region Object storage startup validation and log
+            #region Object storage startup validation
             // Resolve validated options after the SQL sink is active so a missing key fails with a named message.
-            // The Information line records only the bucket name and endpoint host. Access keys are never logged.
-            var objectStorageOptions = app.Services.GetRequiredService<IOptions<ObjectStorageOptions>>().Value;
-            Log.Information(
-                "Object storage bucket {BucketName} endpoint host {EndpointHost}",
-                objectStorageOptions.BucketName,
-                objectStorageOptions.EndpointHost);
+            // Access keys are never logged.
+            _ = app.Services.GetRequiredService<IOptions<ObjectStorageOptions>>().Value;
             #endregion
 
             #region Seed Master DB

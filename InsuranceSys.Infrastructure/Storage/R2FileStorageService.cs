@@ -3,6 +3,7 @@ using Amazon.S3;
 using Amazon.S3.Model;
 using InsuranceSys.Application;
 using InsuranceSys.Application.Constants;
+using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -40,12 +41,12 @@ namespace InsuranceSys.Infrastructure.Storage
         #region Public Methods
 
         /// <inheritdoc />
-        public async Task<StoredObjectInfo> UploadAsync(string objectKey, Stream content, string contentType, CancellationToken ct)
+        public async Task<StoredObjectInfo> UploadAsync(string objectKey, Stream content, string contentType, CancellationToken cancellationToken)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(objectKey);
             ArgumentNullException.ThrowIfNull(content);
 
-            ct.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
 
             await using var hashingStream = new HashingReadStream(content, leaveOpen: true);
             var request = new PutObjectRequest
@@ -63,7 +64,7 @@ namespace InsuranceSys.Infrastructure.Storage
 
             try
             {
-                await _s3Client.PutObjectAsync(request, ct).ConfigureAwait(false);
+                await _s3Client.PutObjectAsync(request, cancellationToken).ConfigureAwait(false);
                 return new StoredObjectInfo(objectKey, hashingStream.BytesRead, hashingStream.GetHashHex());
             }
             catch (Exception ex) when (IsProviderFailure(ex))
@@ -78,10 +79,10 @@ namespace InsuranceSys.Infrastructure.Storage
             string downloadFileName,
             bool inline,
             TimeSpan? lifetime,
-            CancellationToken ct)
+            CancellationToken cancellationToken)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(objectKey);
-            ct.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
 
             var expires = DateTime.UtcNow.Add(ResolveLifetime(lifetime));
             var dispositionType = inline ? "inline" : "attachment";
@@ -112,13 +113,13 @@ namespace InsuranceSys.Infrastructure.Storage
         }
 
         /// <inheritdoc />
-        public async Task<bool> ExistsAsync(string objectKey, CancellationToken ct)
+        public async Task<bool> ExistsAsync(string objectKey, CancellationToken cancellationToken)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(objectKey);
 
             try
             {
-                await _s3Client.GetObjectMetadataAsync(_options.BucketName, objectKey, ct).ConfigureAwait(false);
+                await _s3Client.GetObjectMetadataAsync(_options.BucketName, objectKey, cancellationToken).ConfigureAwait(false);
                 return true;
             }
             catch (AmazonS3Exception ex) when (IsMissingObject(ex))
@@ -132,13 +133,13 @@ namespace InsuranceSys.Infrastructure.Storage
         }
 
         /// <inheritdoc />
-        public async Task DeleteAsync(string objectKey, CancellationToken ct)
+        public async Task DeleteAsync(string objectKey, CancellationToken cancellationToken)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(objectKey);
 
             try
             {
-                await _s3Client.DeleteObjectAsync(_options.BucketName, objectKey, ct).ConfigureAwait(false);
+                await _s3Client.DeleteObjectAsync(_options.BucketName, objectKey, cancellationToken).ConfigureAwait(false);
             }
             catch (AmazonS3Exception ex) when (IsMissingObject(ex))
             {

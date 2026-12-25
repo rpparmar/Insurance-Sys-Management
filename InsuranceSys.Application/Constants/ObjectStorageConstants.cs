@@ -1,39 +1,41 @@
+using DomainConstants = InsuranceSys.Domain.Constants;
+
 namespace InsuranceSys.Application.Constants
 {
     /// <summary>
-    /// Configuration keys, defaults, and safe messages for Cloudflare R2 object storage.
-    /// Secret values are never stored here.
+    /// Application aliases for object-storage configuration keys, defaults, and safe messages.
+    /// Numeric defaults and the extension list live on <see cref="DomainConstants.ObjectStorage"/>.
     /// </summary>
     public static class ObjectStorageConstants
     {
         /// <summary>Configuration section that holds object-storage settings.</summary>
-        public const string SectionName = "ObjectStorage";
+        public const string SectionName = DomainConstants.ObjectStorage.SectionName;
 
         /// <summary>Default lifetime of a pre-signed download URL, in minutes.</summary>
-        public const int DefaultPresignedUrlMinutes = 5;
+        public const int DefaultPresignedUrlMinutes = DomainConstants.ObjectStorage.DefaultPresignedUrlMinutes;
 
         /// <summary>Longest lifetime a pre-signed download URL may have, in minutes.</summary>
-        public const int MaxPresignedUrlMinutes = 15;
+        public const int MaxPresignedUrlMinutes = DomainConstants.ObjectStorage.MaxPresignedUrlMinutes;
 
         /// <summary>Shortest lifetime a pre-signed download URL may have, in minutes.</summary>
-        public const int MinPresignedUrlMinutes = 1;
+        public const int MinPresignedUrlMinutes = DomainConstants.ObjectStorage.MinPresignedUrlMinutes;
 
         /// <summary>Default maximum upload size: 10 MB.</summary>
-        public const long DefaultMaxUploadBytes = 10485760;
+        public const long DefaultMaxUploadBytes = DomainConstants.ObjectStorage.DefaultMaxUploadBytes;
 
         /// <summary>R2 S3-compatible host suffix. The account id is the host prefix.</summary>
-        public const string EndpointHostSuffix = "r2.cloudflarestorage.com";
+        public const string EndpointHostSuffix = DomainConstants.ObjectStorage.EndpointHostSuffix;
 
         /// <summary>S3 authentication region required by Cloudflare R2.</summary>
-        public const string AuthenticationRegion = "auto";
+        public const string AuthenticationRegion = DomainConstants.ObjectStorage.AuthenticationRegion;
 
         /// <summary>Generic failure text returned to callers. It never includes a provider detail or a credential.</summary>
-        public const string OperationFailedMessage = "Object storage operation failed.";
+        public const string OperationFailedMessage = DomainConstants.ObjectStorage.OperationFailedMessage;
 
         /// <summary>Prefix reserved for Development diagnostics objects.</summary>
-        public const string DiagnosticsKeyPrefix = "diagnostics/";
+        public const string DiagnosticsKeyPrefix = DomainConstants.ObjectStorage.DiagnosticsKeyPrefix;
 
         /// <summary>Default allowed upload extensions, without a leading dot.</summary>
-        public static readonly string[] DefaultAllowedExtensions = ["pdf", "jpg", "jpeg", "png"];
+        public static readonly string[] DefaultAllowedExtensions = DomainConstants.ObjectStorage.DefaultAllowedExtensions;
     }
 }
