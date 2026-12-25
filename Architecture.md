@@ -533,7 +533,7 @@ Registrations: `AmazonS3Client` as Singleton, `IFileStorageService` as Scoped, `
 
 ### Document management
 
-AgencyAdmin users attach, list, view, download, and remove documents on a saved customer (`AddEditCustomer`) and on each saved policy (`CustomerPolicies`). An unsaved customer or policy shows the documents card as read-only. SuperAdmin has no tenant database and receives Forbid on every `Documents` action. An Agent may use the same actions only for a customer whose `AssignedTo` is that Agent. Customer pages still authorize AgencyAdmin.
+AgencyAdmin users attach, list, view, download, and remove documents on a saved customer (`AddEditCustomer`) and on each saved policy (`CustomerPolicies`). An unsaved customer or policy shows the documents card as read-only. SuperAdmin has no tenant database and receives Forbid on every `Documents` action. Agent and SuperAdmin receive Forbid. Customer pages still authorize AgencyAdmin.
 
 Metadata is stored in tenant table `dbo.DocumentFiles`. `PolicyID` null means a customer-level document. Reads and writes filter by `AgencyID` and exclude `IsDeleted` rows. Soft-deleted customers or policies do not expose their documents. `020_DocumentFiles.sql` creates the table and procedures on an existing tenant. `001_TenentDB_Schema.sql` creates them for a new tenant. Startup does not run either script. `CustomerDocuments` is unchanged.
 

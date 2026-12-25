@@ -22,6 +22,7 @@ public sealed class DocumentService : IDocumentService
     private readonly ICustomerService _customers;
     private readonly IFileStorageService _storage;
     private readonly IUploadContentValidator _validator;
+    private readonly ObjectStorageOptions _storageOptions;
     private readonly DocumentOptions _documentOptions;
     private readonly MasterDbContext _masterDb;
     private readonly ILogger<DocumentService> _logger;
@@ -36,6 +37,7 @@ public sealed class DocumentService : IDocumentService
         ICustomerService customers,
         IFileStorageService storage,
         IUploadContentValidator validator,
+        IOptions<ObjectStorageOptions> storageOptions,
         IOptions<DocumentOptions> documentOptions,
         MasterDbContext masterDb,
         ILogger<DocumentService> logger)
@@ -44,6 +46,7 @@ public sealed class DocumentService : IDocumentService
         _customers = customers;
         _storage = storage;
         _validator = validator;
+        _storageOptions = storageOptions.Value;
         _documentOptions = documentOptions.Value;
         _masterDb = masterDb;
         _logger = logger;
@@ -90,7 +93,8 @@ public sealed class DocumentService : IDocumentService
         }
 
         var rows = await _documents.GetByCustomerAsync(actor.AgencyId, customerId, cancellationToken).ConfigureAwait(false);
-        return await MapListAsync(rows, cancellationToken).ConfigureAwait(false);
+        var customerLevel = rows.Where(row => row.PolicyID == null).ToList();
+        return await MapListAsync(customerLevel, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -171,13 +175,6 @@ public sealed class DocumentService : IDocumentService
                 lifetime: null,
                 cancellationToken).ConfigureAwait(false);
 
-            _logger.LogInformation(
-                "Document download AgencyId={AgencyId} UserId={UserId} DocumentFileId={DocumentFileId} SizeBytes={SizeBytes}",
-                actor.AgencyId,
-                actor.UserId,
-                document.DocumentFileID,
-                document.SizeBytes);
-
             return (true, url, string.Empty);
         }
         catch (StorageException ex)
@@ -215,13 +212,6 @@ public sealed class DocumentService : IDocumentService
                     actor.AgencyId, actor.UserId, document.DocumentFileID);
             }
         }
-
-        _logger.LogInformation(
-            "Document delete AgencyId={AgencyId} UserId={UserId} DocumentFileId={DocumentFileId} SizeBytes={SizeBytes}",
-            actor.AgencyId,
-            actor.UserId,
-            document.DocumentFileID,
-            document.SizeBytes);
 
         return (true, Constants.Documents.DeleteSucceeded);
     }
@@ -275,7 +265,12 @@ public sealed class DocumentService : IDocumentService
         string objectKey;
         try
         {
-            objectKey = StorageKeyBuilder.BuildPolicyDocumentKey(actor.AgencyId, customerId, policyId, extension);
+            objectKey = StorageKeyBuilder.BuildPolicyDocumentKey(
+                actor.AgencyId,
+                customerId,
+                policyId,
+                extension,
+                _storageOptions.AllowedExtensions);
         }
         catch (ArgumentException)
         {
@@ -332,13 +327,6 @@ public sealed class DocumentService : IDocumentService
             return result;
         }
 
-        _logger.LogInformation(
-            "Document upload AgencyId={AgencyId} UserId={UserId} DocumentFileId={DocumentFileId} SizeBytes={SizeBytes}",
-            actor.AgencyId,
-            actor.UserId,
-            documentFileId,
-            stored.SizeBytes);
-
         var saved = await _documents.GetByIdAsync(actor.AgencyId, documentFileId, cancellationToken).ConfigureAwait(false);
         result.Success = true;
         result.Message = Constants.Documents.UploadSucceeded;
@@ -373,7 +361,14 @@ public sealed class DocumentService : IDocumentService
             return null;
 
         if (!await CanAccessCustomerAsync(actor, document.CustomerID, cancellationToken).ConfigureAwait(false))
+        {
+            _logger.LogWarning(
+                "Document access denied AgencyId={AgencyId} UserId={UserId} DocumentFileId={DocumentFileId}",
+                actor.AgencyId,
+                actor.UserId,
+                documentFileId);
             return null;
+        }
 
         if (document.PolicyID is int policyId
             && !await PolicyBelongsToCustomerAsync(document.CustomerID, policyId).ConfigureAwait(false))
@@ -459,18 +454,12 @@ public sealed class DocumentService : IDocumentService
 
     /// <summary>
     /// AgencyAdmin may open any live customer in the tenant.
-    /// An Agent may open a customer only when AssignedTo is that Agent, matching the AssignedTo work.
-    /// Customer pages currently authorize AgencyAdmin; this is the same customer visibility used there.
+    /// Customer pages authorize AgencyAdmin only, and Customer_GetAll does not filter by AssignedTo.
     /// </summary>
     private static bool CanSeeCustomer(DocumentActor actor, CustomerEntity customer)
     {
-        if (actor.IsAgencyAdmin)
-            return true;
-
-        if (actor.IsAgent)
-            return customer.AssignedTo == actor.UserId;
-
-        return false;
+        _ = customer;
+        return actor.IsAgencyAdmin;
     }
 
     private bool IsConfiguredType(string? code, bool policyScope)

@@ -29,6 +29,7 @@ namespace InsuranceSys.Infrastructure.Database
         public DbSet<CustomerNotificationLogEntity> EFCustomerNotificationLogs { get; set; }
         public DbSet<AppLogEntity> AppLogs { get; set; }
         public DbSet<AgencyCommunicationSettingsEntity> EFAgencyCommunicationSettings { get; set; }
+        public DbSet<DocumentFileEntity> EFDocumentFiles { get; set; }
         
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {            
@@ -161,6 +162,25 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.Property(e => e.IncludeRSMD).HasDefaultValue(false);
             });
 
+            modelBuilder.Entity<DocumentFileEntity>(entity =>
+            {
+                entity.ToTable("DocumentFiles");
+                entity.HasKey(e => e.DocumentFileID);
+                entity.Property(e => e.DocumentFileID).UseIdentityColumn();
+                entity.Property(e => e.DocumentTypeCode).HasMaxLength(50).IsRequired();
+                entity.Property(e => e.DisplayName).HasMaxLength(150).IsRequired();
+                entity.Property(e => e.OriginalFileName).HasMaxLength(255).IsRequired();
+                entity.Property(e => e.ObjectKey).HasMaxLength(500).IsRequired();
+                entity.Property(e => e.ContentType).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.FileExtension).HasMaxLength(10).IsRequired();
+                entity.Property(e => e.Sha256).HasMaxLength(64).IsFixedLength().IsRequired();
+                entity.Property(e => e.UploadedOn).HasDefaultValueSql("SYSUTCDATETIME()");
+                entity.Property(e => e.IsDeleted).HasDefaultValue(false);
+                entity.HasIndex(e => new { e.CustomerID, e.IsDeleted }).HasDatabaseName("IX_DocumentFiles_CustomerID_IsDeleted");
+                entity.HasIndex(e => new { e.PolicyID, e.IsDeleted }).HasDatabaseName("IX_DocumentFiles_PolicyID_IsDeleted");
+                entity.HasOne<CustomerEntity>().WithMany().HasForeignKey(e => e.CustomerID).OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne<PolicyDetailsEntity>().WithMany().HasForeignKey(e => e.PolicyID).OnDelete(DeleteBehavior.NoAction);
+            });
             modelBuilder.Entity<AgencyCommunicationSettingsEntity>(entity =>
             {
                 entity.ToTable("AgencyCommunicationSettings");

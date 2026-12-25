@@ -15,7 +15,7 @@ namespace Insurancesys.web.Controllers;
 
 /// <summary>
 /// Lists, uploads, downloads, and removes customer and policy documents.
-/// SuperAdmin has no tenant database and is forbidden.
+/// SuperAdmin and Agent receive Forbid. AgencyAdmin only.
 /// </summary>
 [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme)]
 public sealed class DocumentsController : Controller
@@ -134,6 +134,9 @@ public sealed class DocumentsController : Controller
             return BadRequest(download.Message);
         }
 
+        if (!IsEngineDownloadUrl(download.Url))
+            return BadRequest(Constants.Documents.StorageUnavailable);
+
         return Redirect(download.Url);
     }
 
@@ -175,8 +178,7 @@ public sealed class DocumentsController : Controller
             return (true, null);
 
         var isAgencyAdmin = string.Equals(User.GetRoleName(), nameof(Roles.AgencyAdmin), StringComparison.Ordinal);
-        var isAgent = string.Equals(User.GetRoleName(), nameof(Roles.Agent), StringComparison.Ordinal);
-        if (!isAgencyAdmin && !isAgent)
+        if (!isAgencyAdmin)
             return (true, null);
 
         await Task.CompletedTask.ConfigureAwait(false);
@@ -184,8 +186,8 @@ public sealed class DocumentsController : Controller
         {
             AgencyId = agencyId,
             UserId = userId,
-            IsAgencyAdmin = isAgencyAdmin,
-            IsAgent = isAgent
+            IsAgencyAdmin = true,
+            IsAgent = false
         });
     }
 
@@ -230,6 +232,19 @@ public sealed class DocumentsController : Controller
         var limit = (_documentOptions.MaxFilesPerRequest * _storageOptions.MaxUploadBytes)
             + Constants.Documents.RequestBodyOverheadBytes;
         feature.MaxRequestBodySize = limit;
+    }
+
+    private bool IsEngineDownloadUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            return false;
+
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var expectedHost = _storageOptions.EndpointHost;
+        return !string.IsNullOrWhiteSpace(expectedHost)
+            && string.Equals(uri.Host, expectedHost, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool TryDecryptId(string? token, out int id)
