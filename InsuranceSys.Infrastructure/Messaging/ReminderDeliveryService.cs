@@ -189,22 +189,11 @@ public sealed class ReminderDeliveryService
         if (existing is { Status: NotificationDeliveryStatus.Sent })
             return new ReminderChannelAttempt(label, ReminderChannelDisposition.AlreadySent, null);
 
-        if (automaticRetry && existing != null)
-        {
-            if (existing.Status == NotificationDeliveryStatus.Skipped)
-                return new ReminderChannelAttempt(label, ReminderChannelDisposition.Skipped, existing.FailureReason);
-            if (existing.Status == NotificationDeliveryStatus.Failed
-                && (!existing.IsRetryable || existing.AttemptCount >= maxAttempts))
-            {
-                return new ReminderChannelAttempt(label, ReminderChannelDisposition.Failed, null);
-            }
-        }
-
         if (!plan.Allowed)
         {
             await SaveLogAsync(
                 context, existing, reminder, policyKey, channel, NotificationDeliveryStatus.Skipped,
-                plan.BlockReason, null, null, existing?.AttemptCount ?? 1, false, cancellationToken)
+                plan.BlockReason, null, null, cancellationToken)
                 .ConfigureAwait(false);
             return new ReminderChannelAttempt(label, ReminderChannelDisposition.Skipped, plan.BlockReason);
         }
@@ -214,7 +203,7 @@ public sealed class ReminderDeliveryService
         {
             await SaveLogAsync(
                 context, existing, reminder, policyKey, channel, NotificationDeliveryStatus.Skipped,
-                rendered.ErrorMessage, null, null, existing?.AttemptCount ?? 1, false, cancellationToken)
+                rendered.ErrorMessage, null, null, cancellationToken)
                 .ConfigureAwait(false);
             return new ReminderChannelAttempt(label, ReminderChannelDisposition.Skipped, rendered.ErrorMessage);
         }
@@ -228,7 +217,7 @@ public sealed class ReminderDeliveryService
                     : Constants.CommunicationMessages.SmsNotConfigured;
             await SaveLogAsync(
                 context, existing, reminder, policyKey, channel, NotificationDeliveryStatus.Failed,
-                missingReason, null, null, NextAttempt(existing), false, cancellationToken)
+                missingReason, null, null, cancellationToken)
                 .ConfigureAwait(false);
             return new ReminderChannelAttempt(label, ReminderChannelDisposition.Failed, null);
         }
@@ -266,8 +255,6 @@ public sealed class ReminderDeliveryService
             delivery.Success ? null : ReminderFailureReason(channel, delivery.ErrorMessage),
             delivery.ProviderKey,
             delivery.ProviderMessageId,
-            NextAttempt(existing),
-            !delivery.Success && delivery.IsRetryable,
             cancellationToken).ConfigureAwait(false);
 
         return delivery.Success
@@ -372,9 +359,6 @@ public sealed class ReminderDeliveryService
         => !string.IsNullOrWhiteSpace(settings.SmsProviderKey)
             && !string.Equals(settings.SmsProviderKey, Constants.CommunicationSettings.GenericProviderKey, StringComparison.OrdinalIgnoreCase);
 
-    private static int NextAttempt(CustomerNotificationLogEntity? existing)
-        => existing == null ? 1 : existing.AttemptCount + 1;
-
     private static string ReminderFailureReason(NotificationChannel channel, string errorMessage)
     {
         if (channel == NotificationChannel.Email)
@@ -407,8 +391,6 @@ public sealed class ReminderDeliveryService
         string? reason,
         string? providerKey,
         string? providerMessageId,
-        int attemptCount,
-        bool isRetryable,
         CancellationToken cancellationToken)
     {
         var row = existing ?? new CustomerNotificationLogEntity
@@ -425,8 +407,6 @@ public sealed class ReminderDeliveryService
         row.FailureReason = TrimReason(reason);
         row.ProviderKey = providerKey;
         row.ProviderMessageId = providerMessageId;
-        row.AttemptCount = attemptCount;
-        row.IsRetryable = isRetryable;
 
         if (existing == null)
             context.EFCustomerNotificationLogs.Add(row);

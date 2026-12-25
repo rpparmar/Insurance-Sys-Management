@@ -23,6 +23,9 @@ public sealed class AgencyMessageTemplateDto
     /// <summary>Comma-separated token names in provider order.</summary>
     public string VariableOrder { get; init; } = string.Empty;
 
+    /// <summary>Optional provider variable names in the same order as <see cref="VariableOrder"/>.</summary>
+    public string? ProviderVariableNames { get; init; }
+
     /// <summary>When false, the row is not used for sending.</summary>
     public bool IsActive { get; init; } = true;
 }

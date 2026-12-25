@@ -30,11 +30,6 @@ BEGIN
     IF COL_LENGTH('dbo.AgencyCommunicationSettings', 'WhatsAppProviderConfigProtected') IS NULL
         ALTER TABLE dbo.AgencyCommunicationSettings
             ADD WhatsAppProviderConfigProtected nvarchar(max) NULL;
-
-    IF COL_LENGTH('dbo.AgencyCommunicationSettings', 'AutoSendEnabled') IS NULL
-        ALTER TABLE dbo.AgencyCommunicationSettings
-            ADD AutoSendEnabled bit NOT NULL
-                CONSTRAINT DF_AgencyCommunicationSettings_AutoSendEnabled DEFAULT (0);
 END
 GO
 
@@ -49,6 +44,7 @@ BEGIN
         ProviderTemplateId nvarchar(100) NOT NULL,
         BodyText nvarchar(1000) NOT NULL,
         VariableOrder nvarchar(200) NOT NULL,
+        ProviderVariableNames nvarchar(200) NULL,
         IsActive bit NOT NULL
             CONSTRAINT DF_AgencyMessageTemplates_IsActive DEFAULT (1),
         CreatedOn datetime2 NULL,
@@ -89,15 +85,10 @@ BEGIN
 
     IF COL_LENGTH('dbo.CustomerNotificationLog', 'ProviderMessageId') IS NULL
         ALTER TABLE dbo.CustomerNotificationLog ADD ProviderMessageId nvarchar(100) NULL;
-
-    IF COL_LENGTH('dbo.CustomerNotificationLog', 'AttemptCount') IS NULL
-        ALTER TABLE dbo.CustomerNotificationLog
-            ADD AttemptCount int NOT NULL
-                CONSTRAINT DF_CustomerNotificationLog_AttemptCount DEFAULT (1);
-
-    IF COL_LENGTH('dbo.CustomerNotificationLog', 'IsRetryable') IS NULL
-        ALTER TABLE dbo.CustomerNotificationLog
-            ADD IsRetryable bit NOT NULL
-                CONSTRAINT DF_CustomerNotificationLog_IsRetryable DEFAULT (0);
 END
+GO
+
+IF OBJECT_ID(N'dbo.AgencyMessageTemplates', N'U') IS NOT NULL
+   AND COL_LENGTH('dbo.AgencyMessageTemplates', 'ProviderVariableNames') IS NULL
+    ALTER TABLE dbo.AgencyMessageTemplates ADD ProviderVariableNames nvarchar(200) NULL;
 GO

@@ -14,9 +14,6 @@ namespace InsuranceSys.Application.DTO
         /// <summary>Saved WhatsApp fields. Secrets are always empty.</summary>
         public AgencyWhatsAppSettingsDto WhatsApp { get; init; } = new();
 
-        /// <summary>When true, the automatic daily run may send for this agency.</summary>
-        public bool AutoSendEnabled { get; init; }
-
         /// <summary>Saved templates for the agency.</summary>
         public IReadOnlyList<AgencyMessageTemplateDto> Templates { get; init; } = [];
     }

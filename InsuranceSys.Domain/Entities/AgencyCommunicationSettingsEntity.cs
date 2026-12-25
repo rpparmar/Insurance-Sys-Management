@@ -71,9 +71,6 @@ namespace InsuranceSys.Domain.Entities
         /// <summary>AES ciphertext of WhatsApp provider fields.</summary>
         public string? WhatsAppProviderConfigProtected { get; set; }
 
-        /// <summary>When false, the automatic daily run skips this agency.</summary>
-        public bool AutoSendEnabled { get; set; }
-
         /// <summary>UTC time the row was first saved.</summary>
         public DateTime? CreatedOn { get; set; }
 

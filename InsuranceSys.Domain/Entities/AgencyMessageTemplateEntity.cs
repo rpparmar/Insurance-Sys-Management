@@ -23,6 +23,9 @@ public class AgencyMessageTemplateEntity
     /// <summary>Comma-separated token names in provider order.</summary>
     public string VariableOrder { get; set; } = string.Empty;
 
+    /// <summary>Optional comma-separated provider variable names in the same order as <see cref="VariableOrder"/>.</summary>
+    public string? ProviderVariableNames { get; set; }
+
     /// <summary>When false, the row is ignored and another active row may exist for the same pair.</summary>
     public bool IsActive { get; set; } = true;
 

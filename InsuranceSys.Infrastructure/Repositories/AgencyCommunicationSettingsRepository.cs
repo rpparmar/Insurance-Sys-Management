@@ -105,7 +105,6 @@ namespace InsuranceSys.Infrastructure.Repositories
                     ProviderFields = whatsAppFields.PublicFields,
                     SavedSecretFields = whatsAppFields.SavedSecrets
                 },
-                AutoSendEnabled = entity.AutoSendEnabled,
                 Templates = templates
             };
         }
@@ -213,29 +212,19 @@ namespace InsuranceSys.Infrastructure.Repositories
         }
 
         /// <inheritdoc />
-        public Task SaveAutoSendAsync(bool autoSendEnabled, CancellationToken cancellationToken)
-        {
-            return ExecuteWriteAsync(async context =>
-            {
-                var entity = await LoadTrackedAsync(context, cancellationToken).ConfigureAwait(false);
-                var isNew = entity == null;
-                entity ??= NewSettingsRow();
-                entity.AutoSendEnabled = autoSendEnabled;
-                entity.UpdatedOn = DateTime.UtcNow;
-                if (isNew)
-                    await context.EFAgencyCommunicationSettings.AddAsync(entity, cancellationToken).ConfigureAwait(false);
-
-                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                return true;
-            });
-        }
-
-        /// <inheritdoc />
         public async Task<string?> SaveTemplateAsync(AgencyMessageTemplateDto template, CancellationToken cancellationToken)
         {
             var validation = _templateRenderer.ValidateTemplate(template.BodyText, template.VariableOrder);
             if (validation != null)
                 return validation;
+
+            if (!string.IsNullOrWhiteSpace(template.ProviderVariableNames))
+            {
+                var orderCount = template.VariableOrder.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Length;
+                var providerCount = template.ProviderVariableNames.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Length;
+                if (orderCount != providerCount)
+                    return Constants.CommunicationMessages.TemplateVariableOrderMismatch;
+            }
 
             if (!IsKnownChannel(template.Channel) || !IsKnownOccasion(template.Occasion))
                 return Constants.ErrorMessages.MsgInsertFailure;
@@ -257,6 +246,9 @@ namespace InsuranceSys.Infrastructure.Repositories
                 entity.ProviderTemplateId = template.ProviderTemplateId.Trim();
                 entity.BodyText = template.BodyText.Trim();
                 entity.VariableOrder = template.VariableOrder.Trim();
+                entity.ProviderVariableNames = string.IsNullOrWhiteSpace(template.ProviderVariableNames)
+                    ? null
+                    : template.ProviderVariableNames.Trim();
                 entity.IsActive = template.IsActive;
                 entity.UpdatedOn = DateTime.UtcNow;
                 if (isNew)
@@ -443,6 +435,7 @@ namespace InsuranceSys.Infrastructure.Repositories
                 ProviderTemplateId = row.ProviderTemplateId,
                 BodyText = row.BodyText,
                 VariableOrder = row.VariableOrder,
+                ProviderVariableNames = row.ProviderVariableNames,
                 IsActive = row.IsActive
             }).ToList();
         }

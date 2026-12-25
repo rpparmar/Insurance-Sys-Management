@@ -366,7 +366,6 @@ namespace InsuranceSys.Infrastructure.Repositories
                 existing.NCB = policyDetails.NCB;
                 existing.Dealer = policyDetails.Dealer;
                 existing.SM = policyDetails.SM;
-                existing.RenewalSmsEnabled = policyDetails.RenewalSmsEnabled;
                 existing.RenewalWhatsAppEnabled = policyDetails.RenewalWhatsAppEnabled;
                 existing.IsActive = policyDetails.IsActive;
                 existing.UpdatedOn = DateTime.UtcNow;

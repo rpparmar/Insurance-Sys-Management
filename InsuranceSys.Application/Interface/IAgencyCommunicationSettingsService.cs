@@ -30,9 +30,6 @@ namespace InsuranceSys.Application.Interface
         /// </summary>
         Task SaveWhatsAppAsync(AgencyWhatsAppSettingsDto whatsApp, CancellationToken cancellationToken);
 
-        /// <summary>Stores the agency automatic-send switch.</summary>
-        Task SaveAutoSendAsync(bool autoSendEnabled, CancellationToken cancellationToken);
-
         /// <summary>Inserts or updates one template after token validation.</summary>
         Task<string?> SaveTemplateAsync(AgencyMessageTemplateDto template, CancellationToken cancellationToken);
 

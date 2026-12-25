@@ -96,14 +96,6 @@
                                         <span class="navi-text">Message templates</span>
                                     </a>
                                 </li>
-                                <li class="navi-item">
-                                    <a class="navi-link leftpan-anchor js-setting-nav" href="#autoSendSettings">
-                                        <span class="navi-icon">
-                                            <i class="fas fa-clock"></i>
-                                        </span>
-                                        <span class="navi-text">Automatic reminders</span>
-                                    </a>
-                                </li>
                             </ul>
                         </div>
                     </div>
@@ -504,28 +496,6 @@
                         </div>
                     </div>
 
-                    <div id="autoSendSettings"
-                         class="accordion-inner-content js-setting-section"
-                         data-section-id="autoSendSettings">
-                        <div class="js-setting-division">
-                            <div class="row">
-                                <div class="col-md-12">
-                                    <p class="setting-division-title text-center font-weight-bold font-size-h5 px-8 py-3 mr-2 mb-0">Automatic reminders</p>
-                                    <div class="separator separator-solid separator-border-2 separator-success mb-2"></div>
-                                    <p class="px-8">When the host flag Messaging:AutoSend:Enabled is on and this switch is on, due, birthday, and anniversary reminders are sent to opted-in customers between 09:00 and 20:00 Asia/Kolkata. Nothing is sent while either switch is off.</p>
-                                </div>
-                            </div>
-                            <div class="js-setting-item" data-search-terms="automatic reminders">
-                                @Html.AccordianBaseFormCheckBox("Enable automatic reminders", nameof(Model.AutoSendEnabled), "chkAutoSendEnabled")
-                            </div>
-                            <div class="form-group row js-setting-item" data-search-terms="save automatic reminders">
-                                <div class="col-md-5"></div>
-                                <div class="col-md-4">
-                                    <button type="button" id="btnSaveAutoSend" class="btn btn-primary font-weight-bolder">Save automatic reminders</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>

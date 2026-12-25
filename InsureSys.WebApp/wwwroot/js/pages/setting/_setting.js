@@ -222,10 +222,6 @@
                 self.toggleTemplate($(this));
             });
 
-            this.$page.on('click', '#btnSaveAutoSend', function () {
-                self.saveAutoSend($(this));
-            });
-
             this.$page.on('change', '#smsProviderKey', function () {
                 self.toggleSmsProviderFields();
             });
@@ -359,19 +355,6 @@
             });
         },
 
-        saveAutoSend: function ($button) {
-            const self = this;
-            const enabled = this.$page.find('[name="AutoSendEnabled"]').is(':checked');
-            this.setBusy($button, true);
-            this.post('/Settings/SaveAutoSend', { autoSendEnabled: enabled }).done(function (data, _status, xhr) {
-                self.showResult(self.readResult(data, xhr), xhr);
-            }).fail(function (xhr) {
-                self.showResult(self.readResult(null, xhr), xhr);
-            }).always(function () {
-                self.setBusy($button, false);
-            });
-        },
-
         post: function (url, data) {
             const token = this.$page.find('input[name="__RequestVerificationToken"]').val();
             return $.ajax({
@@ -463,7 +446,28 @@
             const formData = this.$page.find('#frmSettings').serialize();
             this.setBusy($button, true);
             this.post('/Settings/SaveEmailSettings', formData).done(function (data, _status, xhr) {
-                self.showResult(self.readResult(data, xhr), xhr);
+                const emailResult = self.readResult(data, xhr);
+                self.post('/Settings/SaveSmsSettings', formData).done(function (smsData, _smsStatus, smsXhr) {
+                    const smsResult = self.readResult(smsData, smsXhr);
+                    if (emailResult && emailResult.success && smsResult && smsResult.success) {
+                        self.showResult(smsResult, smsXhr);
+                        return;
+                    }
+
+                    if (emailResult && !emailResult.success) {
+                        self.showResult(emailResult, xhr);
+                    }
+
+                    if (smsResult && !smsResult.success) {
+                        self.showResult(smsResult, smsXhr);
+                    }
+                }).fail(function (smsXhr) {
+                    if (emailResult && emailResult.success) {
+                        toastr.success(emailResult.message || 'Saved.');
+                    }
+
+                    self.showResult(self.readResult(null, smsXhr), smsXhr);
+                });
             }).fail(function (xhr) {
                 if (self.showFieldErrors(xhr.responseJSON && xhr.responseJSON.errors)) {
                     return;

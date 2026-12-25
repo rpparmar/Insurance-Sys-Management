@@ -106,21 +106,6 @@ public class SettingController : Controller
         return Json(new { success = true, message = Constants.CommunicationMessages.WhatsAppSettingsSaved });
     }
 
-    /// <summary>Saves the automatic reminder switch for the signed-in agency.</summary>
-    [Authorize(
-        AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
-        Roles = "AgencyAdmin")]
-    [HttpPost("Settings/SaveAutoSend")]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveAutoSend(bool autoSendEnabled, CancellationToken cancellationToken)
-    {
-        if (!CanUseTenantStore())
-            return Forbid();
-
-        await _settingsService.SaveAutoSendAsync(autoSendEnabled, cancellationToken);
-        return Json(new { success = true, message = Constants.CommunicationMessages.AutoSendSettingsSaved });
-    }
-
     /// <summary>Saves one message template after token validation.</summary>
     [Authorize(
         AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
@@ -316,7 +301,6 @@ public class SettingController : Controller
                 ProviderFields = settings.WhatsApp.ProviderFields,
                 SavedSecretFields = settings.WhatsApp.SavedSecretFields
             },
-            AutoSendEnabled = settings.AutoSendEnabled,
             Templates = settings.Templates.Select(template => new MessageTemplateViewModel
             {
                 AgencyMessageTemplateId = template.AgencyMessageTemplateId,
@@ -325,6 +309,7 @@ public class SettingController : Controller
                 ProviderTemplateId = template.ProviderTemplateId,
                 BodyText = template.BodyText,
                 VariableOrder = template.VariableOrder,
+                ProviderVariableNames = template.ProviderVariableNames,
                 IsActive = template.IsActive
             }).ToList(),
             SmsProviders = registry.Providers
@@ -398,6 +383,7 @@ public class SettingController : Controller
             ProviderTemplateId = template.ProviderTemplateId,
             BodyText = template.BodyText,
             VariableOrder = template.VariableOrder,
+            ProviderVariableNames = template.ProviderVariableNames,
             IsActive = template.IsActive
         };
     }

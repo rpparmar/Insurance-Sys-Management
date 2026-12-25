@@ -294,7 +294,7 @@ All roles can change their password via `AccountController.ChangePassword`:
 
 ### Settings
 
-`SettingController` configures the agency email gateway, SMS provider, WhatsApp provider, message templates, and the automatic-reminder switch. Customer reminders are still sent by a person from the dashboard unless both automatic-send gates are on.
+`SettingController` configures the agency email gateway, SMS provider, WhatsApp provider, and message templates. Customer reminders are sent by a person from the dashboard. The dashboard GET does not send.
 
 An AgencyAdmin GET loads the single tenant row `AgencyCommunicationSettings` (`AgencyCommunicationSettingsEntity` on `EfdbContext` only). SMTP password, SMS API key, and provider secrets are stored only as ciphertext from the existing `Cryptography` helper. `GetAsync` replaces secrets with empty strings, and the form never displays them. A later save that posts a blank secret keeps the stored ciphertext. A new value is encrypted before it is written. Secrets are not stored on `AgencyDetails`, in appsettings, or in a log.
 
@@ -320,9 +320,7 @@ Every adapter uses the shared named HttpClient and `OutboundGatewayGuard`. Fixed
 
 Templates live in `dbo.AgencyMessageTemplates`. Tokens are `{{FirstName}}`, `{{PolicyNumber}}`, and `{{DueDate}}`. SMS with no active template falls back to `CustomerReminderTemplates`. WhatsApp with no active template is skipped with "No approved WhatsApp template is set for this occasion."
 
-`ReminderDeliveryService` qualifies, plans, sends, and logs email, SMS, and WhatsApp for the dashboard and the scheduler. WhatsApp requires `CustomersInfo.WhatsAppReminderEnabled`, and for a due reminder also `PolicyDetails.RenewalWhatsAppEnabled`. A Sent log row is never sent again.
-
-`ReminderAutoSendHostedService` runs only when `Messaging:AutoSend:Enabled` is true and the agency `AutoSendEnabled` switch is true. Both default off. The run uses `KolkataReminderCalendar`, the send window, `sp_getapplock` on the master connection, and a short-lived tenant context from an explicit agency id.
+`ReminderDeliveryService` qualifies, plans, sends, and logs email, SMS, and WhatsApp for the dashboard. WhatsApp requires `CustomersInfo.WhatsAppReminderEnabled`, and for a due reminder also `PolicyDetails.RenewalWhatsAppEnabled`. A Sent log row is never sent again. There is no clock or automatic send.
 
 ### Dashboard reminder review
 
@@ -336,7 +334,7 @@ Each sales chart card shows the listing spinner until that chart's ApexCharts re
 
 An existing tenant must have `Dashboard_PolicyRenewals_GetAll.sql` and `019_DashboardOccasions_GetAll.sql` applied by hand. `001_TenentDB_Schema.sql` creates `Dashboard_Occasions_GetAll` for a new tenant. Startup does not run either script. `Dashboard_Birthdays_GetAll` and `Dashboard_Anniversaries_GetAll` remain in the schema and are no longer called.
 
-A person sends the reminder from the row. The dashboard GET does not send. Renewal uses the customer channel switch (`Customer.SmsReminderEnabled`, `Customer.EmailReminderEnabled`, or `Customer.WhatsAppReminderEnabled`) and the matching policy switch (`PolicyDetails.RenewalSmsEnabled`, `PolicyDetails.RenewalEmailEnabled`, or `PolicyDetails.RenewalWhatsAppEnabled`). Birthday and anniversary use the customer channel switch only. WhatsApp stays off until the customer opts in. Automatic sending is a separate hosted service and stays off until both gates are on.
+A person sends the reminder from the row. The dashboard GET does not send. Renewal uses the customer channel switch (`Customer.SmsReminderEnabled`, `Customer.EmailReminderEnabled`, or `Customer.WhatsAppReminderEnabled`) and the matching policy switch (`PolicyDetails.RenewalSmsEnabled`, `PolicyDetails.RenewalEmailEnabled`, or `PolicyDetails.RenewalWhatsAppEnabled`). Birthday and anniversary use the customer channel switch only. WhatsApp stays off until the customer opts in. There is no clock, hosted service, or automatic send.
 
 Each attempt writes one `CustomerNotificationLog` row per customer, policy, channel, occasion, and date. Birthday and anniversary store policy id 0. A row already marked Sent is not sent again. Dates use Asia/Kolkata. A 29 February birthday or anniversary is shown on 28 February when that year is not a leap year. Plain-text copy is `CustomerReminderTemplates`; the page does not post the message body. Apply `011_CustomerNotificationLog.sql` on each existing tenant. Startup does not run it, and the EF migration `AddCustomerNotificationLog` is not a substitute for that script on a database restored from the `.bak`.
 

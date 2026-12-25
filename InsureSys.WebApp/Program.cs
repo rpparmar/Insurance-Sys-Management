@@ -322,12 +322,10 @@ namespace Insurancesys.web
             builder.Services.AddSingleton<IMessageTemplateRenderer, MessageTemplateRenderer>();
             builder.Services.AddScoped<ReminderCandidateQuery>();
             builder.Services.AddScoped<ReminderDeliveryService>();
-            builder.Services.AddScoped<TenantEfdbContextFactory>();
             builder.Services.AddOptions<MessagingOptions>()
                 .Bind(builder.Configuration.GetSection(MessagingOptions.SectionName))
                 .ValidateOnStart();
             builder.Services.AddSingleton<IValidateOptions<MessagingOptions>, MessagingOptionsValidator>();
-            builder.Services.AddHostedService<ReminderAutoSendHostedService>();
 
             // Object storage: validated R2 options, shared S3 client, scoped storage and upload validator.
             builder.Services.AddOptions<ObjectStorageOptions>()

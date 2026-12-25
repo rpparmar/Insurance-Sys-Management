@@ -44,10 +44,4 @@ public class CustomerNotificationLogEntity
 
     /// <summary>Provider message id when the provider returned one.</summary>
     public string? ProviderMessageId { get; set; }
-
-    /// <summary>How many times this row has been attempted.</summary>
-    public int AttemptCount { get; set; } = 1;
-
-    /// <summary>True when a later automatic run may retry a failed attempt.</summary>
-    public bool IsRetryable { get; set; }
 }

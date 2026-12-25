@@ -21,9 +21,6 @@ public sealed class SettingsViewModel
     /// <summary>Agency message templates.</summary>
     public List<MessageTemplateViewModel> Templates { get; set; } = [];
 
-    /// <summary>When true, the automatic daily run may send for this agency.</summary>
-    public bool AutoSendEnabled { get; set; }
-
     /// <summary>SMS providers for the dropdown.</summary>
     public List<ProviderOptionViewModel> SmsProviders { get; set; } = [];
 

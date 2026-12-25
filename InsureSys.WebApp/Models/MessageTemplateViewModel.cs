@@ -35,6 +35,10 @@ public sealed class MessageTemplateViewModel
     [StringLength(200)]
     public string VariableOrder { get; set; } = string.Empty;
 
+    /// <summary>Optional provider variable names in the same order as VariableOrder.</summary>
+    [StringLength(200)]
+    public string? ProviderVariableNames { get; set; }
+
     /// <summary>When false, the row is not used for sending.</summary>
     public bool IsActive { get; set; } = true;
 }
