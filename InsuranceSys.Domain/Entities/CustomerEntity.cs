@@ -1,10 +1,5 @@
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace InsuranceSys.Domain.Entities
 {
@@ -14,10 +9,9 @@ namespace InsuranceSys.Domain.Entities
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public int CustomerID { get; set; }
         /// <summary>
-        /// Deterministic AES-256-GCM token for this customer's ID.
-        /// Generated once on insert via <c>IQueryStringProtector.ProtectIntDeterministic</c>
-        /// and stored here so query-string links can reuse it without re-encrypting.
-        /// </summary>        
+        /// URL-safe token from <c>Cryptography.EncryptUtf16UrlSafe</c>, produced when the customer is inserted.
+        /// Query-string links reuse this stored value.
+        /// </summary>
         public string? EncryptedCustomerId { get; set; }
         public int? LeadID { get; set; }
 

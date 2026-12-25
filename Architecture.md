@@ -152,7 +152,7 @@ Current API endpoints:
 - Service interfaces in `Interface/` (21 interfaces):
   - Master DB: `IMasterLoginService`, `IAgencyOnboardingService`, `ISubUsersService`, `ITenantConnectionResolver`, `ITenantConnectionCache`
   - Tenant DB: `ICustomerService`, `ILeadService`, `ILeadRepository`, `ILeadStatusService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `IDropDownBinderService`, `ILoginService`, `IPolicyFormResolver`, `IAgencyCommunicationSettingsService`, `IEmailSender`, `ITextMessageSender`, `IDashboardReminderReviewService`, `IDashboardReviewGridService`
-- DTOs in `DTO/`: `AgencyDetailsDto`, `OnboardAgencyDto`, `SubUserUpsertDto`, `DropdownItemDto`, `TenantConnectionInfo`, `AgencyCommunicationSettingsDto`, `AgencyEmailSettingsDto`, `AgencySmsSettingsDto`, `MessageSendResult`
+- DTOs in `DTO/`: `AgencyDetailsDto`, `OnboardAgencyDto`, `SubUserUpsertDto`, `DropdownItemDto`, `AgencyCommunicationSettingsDto`, `AgencyEmailSettingsDto`, `AgencySmsSettingsDto`, `MessageSendResult`
 - `PolicyForms/` — `PolicyFormDescriptor`, `PolicyFormResolver` (maps InsuranceTypeCode to slug/icon/partial/prefix)
 - `LeadService.cs` — only concrete application-layer service; wraps `ILeadRepository`. All other services are implemented directly by Infrastructure repositories.
 
@@ -180,13 +180,13 @@ Current API endpoints:
 - **API Controllers** in `Api/` (3 controllers): `AuthController`, `ProductController`, `ProductV2Controller`
 - **Services**: `JwtService` (JWT token generation from `AgencyUsersEntity`)
 - **ViewModels** in `Models/` — named `*ViewModel.cs`:
-  - Core: `CustomerViewModel`, `CustomerViewModelV1`, `PolicyDetailsViewModel`, `LeadViewModel`
+  - Core: `CustomerViewModel`, `PolicyDetailsViewModel`, `LeadViewModel`
   - Policy types: `MotorPolicyViewModel`, `HealthPolicyViewModel`, `LifePolicyViewModel`, `PersonalAccidentPolicyViewModel`, `FirePolicyViewModel`, `BurglaryPolicyViewModel`, `StandardPolicyViewModel`
   - Policy support: `PolicyBasicDetailsViewModel`, `PolicyPaymentDetailsViewModel`, `PolicyVehicleDetailsViewModel`, `FirePolicyRiskDetailsViewModel`, `BurglaryPolicyRiskDetailsViewModel`, `InsuranceTypePolicyGridItemViewModel`, `ICommonPolicyForm`
   - Agency/User: `AgencyOnboardingViewModel`, `SubUserViewModel`, `ChangePasswordViewModel`
   - Masters: `CompanyViewModel`, `CountryViewModel`, `StateViewModel`, `InsuranceTypeViewModel`, `LeadStatusViewModel`
   - Settings: `SettingsViewModel`, `EmailSettingsViewModel` (email gateway on the page; secret input stays blank). `SmsSettingsViewModel` remains for a later screen and is not rendered.
-  - Common: `Models/Common/` (`DataTableRequest`, `DataTableResponse`, `SubmitButtonViewModel`)
+  - Common: `Models/Common/` (`DataTableResponse`, `SubmitButtonViewModel`)
   - Login: `Models/Login/` (`SignInViewModel`, `UsersViewModel`)
   - Enums: `Models/Enums/PolicyVehicleDropdownCodes.cs`, `Models/Enums/FireBurglaryPolicyDropdownCodes.cs`
   - Validation: `PolicyVehicleCodeValidationAttributes.cs`, `FireBurglaryPolicyCodeValidationAttributes.cs`
@@ -207,7 +207,7 @@ Current API endpoints:
 - **Frontend JS** in `wwwroot/js/`:
   - Shared: `_genericDTBinder.js`, `_deleteRow.js`, `_ajaxdropdownbinder.js`, `_layout.js`, `_datatablefunctions.js`, `bs4-data-api-compat.js`
   - Per-page in `wwwroot/js/pages/`: `account/`, `agencymaster/`, `companymaster/`, `countrymaster/`, `customer/`, `insurancetypemaster/`, `lead/`, `leadstatusmaster/`, `setting/`, `statemaster/`, `subusersmaster/`
-  - Bundle config: `bundleconfig.json` (minification for select JS files)
+  - Bundle config: `bundleconfig.json` minifies only `wwwroot/js/_deleteRow.js` into `wwwroot/js/_deleteRow.min.js`. Company and country pages keep the script tags they already have.
 
 ### Dual Database Access Pattern
 
