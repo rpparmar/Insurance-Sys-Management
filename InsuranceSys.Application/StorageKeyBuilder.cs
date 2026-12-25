@@ -1,5 +1,3 @@
-using InsuranceSys.Application.Constants;
-
 namespace InsuranceSys.Application
 {
     /// <summary>
@@ -13,7 +11,7 @@ namespace InsuranceSys.Application
         /// <param name="agencyId">Tenant agency id. Must be greater than 0.</param>
         /// <param name="customerId">Customer id. Must be greater than 0.</param>
         /// <param name="policyId">Policy id when the document belongs to a policy; otherwise null, which writes "none".</param>
-        /// <param name="extension">File extension, with or without a leading dot. Must be in the default allowed list.</param>
+        /// <param name="extension">File extension, with or without a leading dot. Must be letters and digits only.</param>
         /// <returns>The object key.</returns>
         public static string BuildPolicyDocumentKey(int agencyId, int customerId, int? policyId, string extension)
         {
@@ -24,7 +22,7 @@ namespace InsuranceSys.Application
                 throw new ArgumentOutOfRangeException(nameof(customerId), "Customer id must be greater than 0.");
 
             var normalizedExtension = NormalizeExtension(extension);
-            if (!IsAllowedExtension(normalizedExtension))
+            if (!IsSafeExtension(normalizedExtension))
                 throw new ArgumentException("The file extension is not allowed.", nameof(extension));
 
             var policySegment = policyId is > 0 ? policyId.Value.ToString() : "none";
@@ -39,18 +37,22 @@ namespace InsuranceSys.Application
             return extension.Trim().TrimStart('.').ToLowerInvariant();
         }
 
-        private static bool IsAllowedExtension(string normalizedExtension)
+        /// <summary>
+        /// Accepts a normalized extension made of letters and digits.
+        /// The configured allow-list and signature check stay in the upload validator.
+        /// </summary>
+        private static bool IsSafeExtension(string normalizedExtension)
         {
-            if (string.IsNullOrEmpty(normalizedExtension))
+            if (string.IsNullOrEmpty(normalizedExtension) || normalizedExtension.Length > 10)
                 return false;
 
-            foreach (var allowed in ObjectStorageConstants.DefaultAllowedExtensions)
+            foreach (var ch in normalizedExtension)
             {
-                if (string.Equals(allowed, normalizedExtension, StringComparison.Ordinal))
-                    return true;
+                if (!char.IsAsciiLetterOrDigit(ch))
+                    return false;
             }
 
-            return false;
+            return true;
         }
     }
 }

@@ -72,6 +72,7 @@
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\customer\_customer.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\customer\customer-form.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\customer\customer-policies.min.js" Exclude="@(Content)" />
+      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\customer\documents.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\customerimport\customer-import.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\dashboard\review-grids.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\dashboard\sales-column-charts.min.js" Exclude="@(Content)" />

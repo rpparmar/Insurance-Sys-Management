@@ -481,6 +481,9 @@
             this.initializeWholeNumberInputs($policy);
             this.fillPolicyDueDate($policy);
             this.refreshValidation();
+            if (window.DocumentsUi && typeof window.DocumentsUi.init === 'function') {
+                window.DocumentsUi.init($policy);
+            }
         },
 
         initializeBootstrapSelect: function ($container) {

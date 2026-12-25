@@ -93,3 +93,10 @@
                 placeholder: "Enter SM",
                 maxlength: 50)
     </div>
+
+    @{
+        ViewData["DocumentsCustomerId"] = Model.CustomerID;
+        ViewData["DocumentsPolicyId"] = Model.PolicyId;
+        ViewData["DocumentsPolicyScope"] = true;
+    }
+    @await Html.PartialAsync("_DocumentsSection")
