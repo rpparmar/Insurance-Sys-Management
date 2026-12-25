@@ -117,6 +117,7 @@ namespace Insurancesys.web.Controllers
                     IsDeleted = false,
                     SmsReminderEnabled = true,
                     EmailReminderEnabled = true,
+                    WhatsAppReminderEnabled = false,
                     CreatedByUserId = creatorId,
                     AgencyID = User.GetAgencyId(),
                     AssignedTo = lead.AssignedTo

@@ -94,6 +94,11 @@
                 maxlength: 50)
     </div>
 
+    <div class="form-group row mt-3">
+        @Html.TwoColsHorizontalFormCheckBox("Renewal SMS", "RenewalSmsEnabled")
+        @Html.TwoColsHorizontalFormCheckBox("Renewal WhatsApp", "RenewalWhatsAppEnabled")
+    </div>
+
     @{
         ViewData["DocumentsCustomerId"] = Model.CustomerID;
         ViewData["DocumentsPolicyId"] = Model.PolicyId;

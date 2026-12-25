@@ -82,6 +82,24 @@ namespace InsuranceSys.Domain
 
             /// <summary>Header that carries the decrypted SMS API key on the gateway POST.</summary>
             public const string SmsApiKeyHeaderName = "X-Api-Key";
+
+            /// <summary>Named HttpClient used by every messaging adapter.</summary>
+            public const string MessagingHttpClientName = "MessagingGateway";
+
+            /// <summary>Stable key for the existing JSON SMS gateway.</summary>
+            public const string GenericProviderKey = "generic";
+
+            /// <summary>Stable key for MSG91.</summary>
+            public const string Msg91ProviderKey = "msg91";
+
+            /// <summary>Stable key for Fast2SMS.</summary>
+            public const string Fast2SmsProviderKey = "fast2sms";
+
+            /// <summary>Placeholder shown when a secret is already stored.</summary>
+            public const string SavedSecretPlaceholder = "saved";
+
+            /// <summary>Default country code prepended for providers that need an international number.</summary>
+            public const string DefaultCountryCode = "91";
         }
 
         /// <summary>
@@ -124,6 +142,48 @@ namespace InsuranceSys.Domain
 
             /// <summary>Shown when the SMS gateway rejects or cannot complete the test.</summary>
             public const string SmsSendFailed = "The test SMS could not be sent.";
+
+            /// <summary>Shown after WhatsApp fields are stored.</summary>
+            public const string WhatsAppSettingsSaved = "WhatsApp settings saved.";
+
+            /// <summary>Shown after a message template is stored.</summary>
+            public const string MessageTemplateSaved = "Message template saved.";
+
+            /// <summary>Shown after automatic reminder sending is stored.</summary>
+            public const string AutoSendSettingsSaved = "Automatic reminder settings saved.";
+
+            /// <summary>Shown when WhatsApp is turned off or the provider is empty.</summary>
+            public const string WhatsAppNotConfigured = "WhatsApp is not configured.";
+
+            /// <summary>Shown when the WhatsApp provider rejects or cannot complete the test.</summary>
+            public const string WhatsAppSendFailed = "The test WhatsApp message could not be sent.";
+
+            /// <summary>Shown when the WhatsApp gateway accepts the settings test.</summary>
+            public const string SettingsTestWhatsAppSent = "Test WhatsApp message sent.";
+
+            /// <summary>Plain body used only when a generic SMS test has no template.</summary>
+            public const string SettingsTestWhatsAppBody = "This is a settings test message from your agency WhatsApp configuration.";
+
+            /// <summary>Shown when the provider key is not registered.</summary>
+            public const string UnknownProvider = "The selected messaging provider is not available.";
+
+            /// <summary>Shown when the provider does not support the requested channel.</summary>
+            public const string ProviderChannelUnsupported = "The selected provider does not support this channel.";
+
+            /// <summary>Shown when a DLT or WhatsApp send has no approved template id.</summary>
+            public const string ProviderTemplateRequired = "An approved template is required for this provider.";
+
+            /// <summary>Shown when WhatsApp has no active template for the occasion.</summary>
+            public const string WhatsAppTemplateMissing = "No approved WhatsApp template is set for this occasion.";
+
+            /// <summary>Shown when a template body uses a token that is not on the whitelist.</summary>
+            public const string TemplateTokenNotAllowed = "The template uses a token that is not allowed.";
+
+            /// <summary>Shown when VariableOrder does not match the tokens in the body.</summary>
+            public const string TemplateVariableOrderMismatch = "Variable order must list exactly the tokens used in the template.";
+
+            /// <summary>Shown when a required provider field is missing.</summary>
+            public const string ProviderFieldRequired = "A required provider field is missing.";
         }
 
         public static class ScriptMessages

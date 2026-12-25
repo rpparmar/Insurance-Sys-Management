@@ -11,6 +11,11 @@ public sealed class SmsSettingsViewModel
     [Display(Name = "Enable SMS")]
     public bool SmsEnabled { get; set; }
 
+    /// <summary>Selected provider key.</summary>
+    [Display(Name = "SMS Provider")]
+    [StringLength(32)]
+    public string ProviderKey { get; set; } = "generic";
+
     /// <summary>HTTPS address of the agency SMS gateway.</summary>
     [Display(Name = "SMS Gateway URL")]
     [StringLength(500)]
@@ -26,4 +31,13 @@ public sealed class SmsSettingsViewModel
     [DataType(DataType.Password)]
     [StringLength(512)]
     public string ApiKey { get; set; } = string.Empty;
+
+    /// <summary>True when a generic API key is already stored.</summary>
+    public bool HasSavedApiKey { get; set; }
+
+    /// <summary>Posted provider fields keyed by descriptor name.</summary>
+    public Dictionary<string, string> ProviderFields { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Secret field names that already have a stored value.</summary>
+    public HashSet<string> SavedSecretFields { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }

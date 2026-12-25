@@ -43,6 +43,12 @@ namespace InsuranceSys.Domain.Entities
         /// </summary>
         public bool RenewalEmailEnabled { get; set; } = true;
 
+        /// <summary>
+        /// When false, a renewal WhatsApp message is not sent for this policy.
+        /// The customer WhatsApp switch still gates the send. Birthday and anniversary ignore this switch.
+        /// </summary>
+        public bool RenewalWhatsAppEnabled { get; set; } = true;
+
         public bool IsActive { get; set; }
         public bool IsDeleted { get; set; }
         public DateTime? CreatedOn { get; set; }

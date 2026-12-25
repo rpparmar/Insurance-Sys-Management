@@ -38,4 +38,16 @@ public class CustomerNotificationLogEntity
 
     /// <summary>Short reason when the attempt was skipped or failed. Never a secret, message body, or phone number.</summary>
     public string? FailureReason { get; set; }
+
+    /// <summary>Provider key used for this attempt. Null for email and older rows.</summary>
+    public string? ProviderKey { get; set; }
+
+    /// <summary>Provider message id when the provider returned one.</summary>
+    public string? ProviderMessageId { get; set; }
+
+    /// <summary>How many times this row has been attempted.</summary>
+    public int AttemptCount { get; set; } = 1;
+
+    /// <summary>True when a later automatic run may retry a failed attempt.</summary>
+    public bool IsRetryable { get; set; }
 }

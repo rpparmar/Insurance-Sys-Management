@@ -4,6 +4,8 @@
     Layout = User.IsInRole("SuperAdmin") ? "_SuperAdminLayout" : "_Layout";
     ViewData["Title"] = "Settings";
     var emailPrefix = nameof(Model.EmailSettings);
+    var smsPrefix = nameof(Model.SmsSettings);
+    var whatsAppPrefix = nameof(Model.WhatsAppSettings);
 }
 @section Styles {
     <link href="~/css/common.css" rel="stylesheet" type="text/css" />
@@ -68,6 +70,38 @@
                                             <i class="fas fa-envelope"></i>
                                         </span>
                                         <span class="navi-text">Email Features</span>
+                                    </a>
+                                </li>
+                                <li class="navi-item">
+                                    <a class="navi-link leftpan-anchor js-setting-nav" href="#smsSettings">
+                                        <span class="navi-icon">
+                                            <i class="fas fa-sms"></i>
+                                        </span>
+                                        <span class="navi-text">SMS</span>
+                                    </a>
+                                </li>
+                                <li class="navi-item">
+                                    <a class="navi-link leftpan-anchor js-setting-nav" href="#whatsAppSettings">
+                                        <span class="navi-icon">
+                                            <i class="fab fa-whatsapp"></i>
+                                        </span>
+                                        <span class="navi-text">WhatsApp</span>
+                                    </a>
+                                </li>
+                                <li class="navi-item">
+                                    <a class="navi-link leftpan-anchor js-setting-nav" href="#messageTemplates">
+                                        <span class="navi-icon">
+                                            <i class="fas fa-file-alt"></i>
+                                        </span>
+                                        <span class="navi-text">Message templates</span>
+                                    </a>
+                                </li>
+                                <li class="navi-item">
+                                    <a class="navi-link leftpan-anchor js-setting-nav" href="#autoSendSettings">
+                                        <span class="navi-icon">
+                                            <i class="fas fa-clock"></i>
+                                        </span>
+                                        <span class="navi-text">Automatic reminders</span>
                                     </a>
                                 </li>
                             </ul>
@@ -195,6 +229,299 @@
                                         <i class="fas fa-paper-plane icon-sm"></i>
                                         Send Test Email
                                     </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="smsSettings"
+                         class="accordion-inner-content js-setting-section"
+                         data-section-id="smsSettings">
+                        <div class="js-setting-division">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <p class="setting-division-title text-center font-weight-bold font-size-h5 px-8 py-3 mr-2 mb-0">SMS Settings</p>
+                                    <div class="separator separator-solid separator-border-2 separator-success mb-2"></div>
+                                </div>
+                            </div>
+                            <div class="js-setting-item" data-search-terms="enable sms">
+                                @Html.AccordianBaseFormCheckBox("Enable SMS", $"{smsPrefix}.{nameof(Model.SmsSettings.SmsEnabled)}", "chkSmsEnabled")
+                            </div>
+                            <div class="js-setting-item" data-search-terms="sms provider">
+                                <div class="form-group row">
+                                    <label class="col-md-5 col-form-label">SMS Provider</label>
+                                    <div class="col-md-4">
+                                        <select class="form-control" name="SmsSettings.ProviderKey" id="smsProviderKey">
+                                            @foreach (var provider in Model.SmsProviders)
+                                            {
+                                                if (string.Equals(provider.ProviderKey, Model.SmsSettings.ProviderKey, StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    <option value="@provider.ProviderKey" selected>@provider.DisplayName</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="@provider.ProviderKey">@provider.DisplayName</option>
+                                                }
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="js-setting-item js-sms-generic" data-search-terms="sms gateway url">
+                                @Html.AccordianBaseTextBox("SMS Gateway URL", $"{smsPrefix}.{nameof(Model.SmsSettings.SmsGatewayUrl)}", false, "https://sms.example.com/send", 500, true)
+                            </div>
+                            <div class="js-setting-item" data-search-terms="sender id">
+                                @Html.AccordianBaseTextBox("Sender Id", $"{smsPrefix}.{nameof(Model.SmsSettings.SmsSenderId)}", false, "SENDER", 64, true)
+                            </div>
+                            <div class="js-setting-item js-sms-generic" data-search-terms="sms api key">
+                                @Html.AccordianBasePasswordBox("API Key", $"{smsPrefix}.{nameof(Model.SmsSettings.ApiKey)}", new HtmlHelpers.AccordianPasswordOptions { Placeholder = Model.SmsSettings.HasSavedApiKey ? "saved" : "Leave blank to keep the saved key", AutoComplete = "new-password" })
+                            </div>
+                            @foreach (var provider in Model.SmsProviders.Where(item => item.ProviderKey != "generic"))
+                            {
+                                foreach (var field in provider.ConfigFields)
+                                {
+                                    var fieldName = $"SmsSettings.ProviderFields[{field.Name}]";
+                                    Model.SmsSettings.ProviderFields.TryGetValue(field.Name, out var fieldValue);
+                                    <div class="js-setting-item js-sms-provider-field" data-provider="@provider.ProviderKey" data-search-terms="@field.Label">
+                                        @if (field.IsSecret)
+                                        {
+                                            @Html.AccordianBasePasswordBox(field.Label, fieldName, new HtmlHelpers.AccordianPasswordOptions { Placeholder = Model.SmsSettings.SavedSecretFields.Contains(field.Name) ? "saved" : field.HelpText, AutoComplete = "new-password" })
+                                        }
+                                        else
+                                        {
+                                            <div class="form-group row">
+                                                <label class="col-md-5 col-form-label">@field.Label</label>
+                                                <div class="col-md-4">
+                                                    <input class="form-control" name="@fieldName" value="@fieldValue" maxlength="500" />
+                                                    <small class="form-text text-muted">@field.HelpText</small>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            }
+                            <div class="form-group row js-setting-item" data-search-terms="save sms">
+                                <div class="col-md-5"></div>
+                                <div class="col-md-4">
+                                    <button type="button" id="btnSaveSmsSettings" class="btn btn-primary font-weight-bolder">Save SMS Settings</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="js-setting-division">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <p class="setting-division-title text-center font-weight-bold font-size-h5 px-8 py-3 mr-2 mb-0">Test SMS Configuration</p>
+                                    <div class="separator separator-solid separator-border-2 separator-success mb-2"></div>
+                                </div>
+                            </div>
+                            <div class="js-setting-item" data-search-terms="test sms phone">
+                                @Html.AccordianBaseTextBox("To Phone Number", nameof(Model.TestRecipientPhone), false, "10-digit mobile", 32, true)
+                            </div>
+                            <div class="js-setting-item" data-search-terms="test occasion">
+                                <div class="form-group row">
+                                    <label class="col-md-5 col-form-label">Template occasion</label>
+                                    <div class="col-md-4">
+                                        <select class="form-control" name="TestOccasion" id="smsTestOccasion">
+                                            <option value="Due">Due</option>
+                                            <option value="Birthday">Birthday</option>
+                                            <option value="Anniversary">Anniversary</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group row js-setting-item" data-search-terms="send test sms">
+                                <div class="col-md-5"></div>
+                                <div class="col-md-4">
+                                    <button type="button" id="btnSendTestSms" class="btn btn-success font-weight-bolder">Send Test SMS</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="whatsAppSettings"
+                         class="accordion-inner-content js-setting-section"
+                         data-section-id="whatsAppSettings">
+                        <div class="js-setting-division">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <p class="setting-division-title text-center font-weight-bold font-size-h5 px-8 py-3 mr-2 mb-0">WhatsApp Settings</p>
+                                    <div class="separator separator-solid separator-border-2 separator-success mb-2"></div>
+                                </div>
+                            </div>
+                            <div class="js-setting-item" data-search-terms="enable whatsapp">
+                                @Html.AccordianBaseFormCheckBox("Enable WhatsApp", $"{whatsAppPrefix}.{nameof(Model.WhatsAppSettings.WhatsAppEnabled)}", "chkWhatsAppEnabled")
+                            </div>
+                            <div class="js-setting-item" data-search-terms="whatsapp provider">
+                                <div class="form-group row">
+                                    <label class="col-md-5 col-form-label">WhatsApp Provider</label>
+                                    <div class="col-md-4">
+                                        <select class="form-control" name="WhatsAppSettings.ProviderKey" id="whatsAppProviderKey">
+                                            <option value="">Select provider</option>
+                                            @foreach (var provider in Model.WhatsAppProviders)
+                                            {
+                                                if (string.Equals(provider.ProviderKey, Model.WhatsAppSettings.ProviderKey, StringComparison.OrdinalIgnoreCase))
+                                                {
+                                                    <option value="@provider.ProviderKey" selected>@provider.DisplayName</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="@provider.ProviderKey">@provider.DisplayName</option>
+                                                }
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="js-setting-item" data-search-terms="whatsapp sender">
+                                @Html.AccordianBaseTextBox("Sender Id", $"{whatsAppPrefix}.{nameof(Model.WhatsAppSettings.SenderId)}", false, "Integrated number", 64, true)
+                            </div>
+                            @foreach (var provider in Model.WhatsAppProviders)
+                            {
+                                foreach (var field in provider.ConfigFields)
+                                {
+                                    var fieldName = $"WhatsAppSettings.ProviderFields[{field.Name}]";
+                                    Model.WhatsAppSettings.ProviderFields.TryGetValue(field.Name, out var fieldValue);
+                                    <div class="js-setting-item js-whatsapp-provider-field" data-provider="@provider.ProviderKey" data-search-terms="@field.Label">
+                                        @if (field.IsSecret)
+                                        {
+                                            @Html.AccordianBasePasswordBox(field.Label, fieldName, new HtmlHelpers.AccordianPasswordOptions { Placeholder = Model.WhatsAppSettings.SavedSecretFields.Contains(field.Name) ? "saved" : field.HelpText, AutoComplete = "new-password" })
+                                        }
+                                        else
+                                        {
+                                            <div class="form-group row">
+                                                <label class="col-md-5 col-form-label">@field.Label</label>
+                                                <div class="col-md-4">
+                                                    <input class="form-control" name="@fieldName" value="@fieldValue" maxlength="500" />
+                                                    <small class="form-text text-muted">@field.HelpText</small>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            }
+                            <div class="form-group row js-setting-item" data-search-terms="save whatsapp">
+                                <div class="col-md-5"></div>
+                                <div class="col-md-4">
+                                    <button type="button" id="btnSaveWhatsAppSettings" class="btn btn-primary font-weight-bolder">Save WhatsApp Settings</button>
+                                </div>
+                            </div>
+                            <div class="form-group row js-setting-item" data-search-terms="send test whatsapp">
+                                <div class="col-md-5"></div>
+                                <div class="col-md-4">
+                                    <button type="button" id="btnSendTestWhatsApp" class="btn btn-success font-weight-bolder">Send Test WhatsApp</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="messageTemplates"
+                         class="accordion-inner-content js-setting-section"
+                         data-section-id="messageTemplates">
+                        <div class="js-setting-division">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <p class="setting-division-title text-center font-weight-bold font-size-h5 px-8 py-3 mr-2 mb-0">Message templates</p>
+                                    <div class="separator separator-solid separator-border-2 separator-success mb-2"></div>
+                                    <p class="px-8">Allowed tokens: {{FirstName}}, {{PolicyNumber}}, {{DueDate}}. The stored text must match the template approved with the provider (DLT for SMS in India, Meta approval for WhatsApp).</p>
+                                </div>
+                            </div>
+                            <div class="js-setting-item" data-search-terms="templates grid">
+                                <table class="table table-bordered">
+                                    <thead>
+                                        <tr>
+                                            <th>Channel</th>
+                                            <th>Occasion</th>
+                                            <th>Provider template id</th>
+                                            <th>Active</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                    @foreach (var template in Model.Templates)
+                                    {
+                                        <tr>
+                                            <td>@template.Channel</td>
+                                            <td>@template.Occasion</td>
+                                            <td>@template.ProviderTemplateId</td>
+                                            <td>@(template.IsActive ? "Yes" : "No")</td>
+                                            <td>
+                                                <button type="button" class="btn btn-sm btn-light-primary js-edit-template"
+                                                        data-id="@template.AgencyMessageTemplateId"
+                                                        data-channel="@template.Channel"
+                                                        data-occasion="@template.Occasion"
+                                                        data-provider-id="@template.ProviderTemplateId"
+                                                        data-body="@template.BodyText"
+                                                        data-order="@template.VariableOrder"
+                                                        data-active="@template.IsActive">Edit</button>
+                                                <button type="button" class="btn btn-sm btn-light js-toggle-template"
+                                                        data-id="@template.AgencyMessageTemplateId"
+                                                        data-active="@(!template.IsActive)">@(template.IsActive ? "Deactivate" : "Activate")</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                    </tbody>
+                                </table>
+                            </div>
+                            <input type="hidden" id="templateId" value="0" />
+                            <div class="js-setting-item" data-search-terms="template channel">
+                                <div class="form-group row">
+                                    <label class="col-md-5 col-form-label">Channel</label>
+                                    <div class="col-md-4">
+                                        <select class="form-control" id="templateChannel">
+                                            <option value="Sms">Sms</option>
+                                            <option value="WhatsApp">WhatsApp</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="js-setting-item" data-search-terms="template occasion">
+                                <div class="form-group row">
+                                    <label class="col-md-5 col-form-label">Occasion</label>
+                                    <div class="col-md-4">
+                                        <select class="form-control" id="templateOccasion">
+                                            <option value="Due">Due</option>
+                                            <option value="Birthday">Birthday</option>
+                                            <option value="Anniversary">Anniversary</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="js-setting-item" data-search-terms="provider template id">
+                                @Html.AccordianBaseTextBox("Provider template id", "TemplateProviderId", false, "DLT id or WhatsApp template name", 100, true)
+                            </div>
+                            <div class="js-setting-item" data-search-terms="template body">
+                                @Html.AccordianBaseTextArea("Body text", "TemplateBodyText", 3, 1000, "Hello {{FirstName}}")
+                            </div>
+                            <div class="js-setting-item" data-search-terms="variable order">
+                                @Html.AccordianBaseTextBox("Variable order", "TemplateVariableOrder", false, "FirstName,PolicyNumber,DueDate", 200, true)
+                            </div>
+                            <div class="form-group row js-setting-item" data-search-terms="save template">
+                                <div class="col-md-5"></div>
+                                <div class="col-md-4">
+                                    <button type="button" id="btnSaveTemplate" class="btn btn-primary font-weight-bolder">Save template</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="autoSendSettings"
+                         class="accordion-inner-content js-setting-section"
+                         data-section-id="autoSendSettings">
+                        <div class="js-setting-division">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <p class="setting-division-title text-center font-weight-bold font-size-h5 px-8 py-3 mr-2 mb-0">Automatic reminders</p>
+                                    <div class="separator separator-solid separator-border-2 separator-success mb-2"></div>
+                                    <p class="px-8">When the host flag Messaging:AutoSend:Enabled is on and this switch is on, due, birthday, and anniversary reminders are sent to opted-in customers between 09:00 and 20:00 Asia/Kolkata. Nothing is sent while either switch is off.</p>
+                                </div>
+                            </div>
+                            <div class="js-setting-item" data-search-terms="automatic reminders">
+                                @Html.AccordianBaseFormCheckBox("Enable automatic reminders", nameof(Model.AutoSendEnabled), "chkAutoSendEnabled")
+                            </div>
+                            <div class="form-group row js-setting-item" data-search-terms="save automatic reminders">
+                                <div class="col-md-5"></div>
+                                <div class="col-md-4">
+                                    <button type="button" id="btnSaveAutoSend" class="btn btn-primary font-weight-bolder">Save automatic reminders</button>
                                 </div>
                             </div>
                         </div>

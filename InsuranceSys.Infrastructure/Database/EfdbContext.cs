@@ -29,6 +29,7 @@ namespace InsuranceSys.Infrastructure.Database
         public DbSet<CustomerNotificationLogEntity> EFCustomerNotificationLogs { get; set; }
         public DbSet<AppLogEntity> AppLogs { get; set; }
         public DbSet<AgencyCommunicationSettingsEntity> EFAgencyCommunicationSettings { get; set; }
+        public DbSet<AgencyMessageTemplateEntity> EFAgencyMessageTemplates { get; set; }
         public DbSet<DocumentFileEntity> EFDocumentFiles { get; set; }
         
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -59,6 +60,7 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.Property(e => e.AgencyID).HasColumnName("AgencyID");
                 entity.Property(e => e.SmsReminderEnabled).HasDefaultValue(true);
                 entity.Property(e => e.EmailReminderEnabled).HasDefaultValue(true);
+                entity.Property(e => e.WhatsAppReminderEnabled).HasDefaultValue(false);
                 entity.HasIndex(e => e.AssignedTo).HasDatabaseName("IX_CustomersInfo_AssignedTo");
                 entity.HasIndex(e => e.CreatedByUserId).HasDatabaseName("IX_CustomersInfo_CreatedByUserId");
             });
@@ -67,6 +69,7 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.ToTable("PolicyDetails");
                 entity.Property(e => e.RenewalSmsEnabled).HasDefaultValue(true);
                 entity.Property(e => e.RenewalEmailEnabled).HasDefaultValue(true);
+                entity.Property(e => e.RenewalWhatsAppEnabled).HasDefaultValue(true);
             });
             modelBuilder.Entity<CustomerNotificationLogEntity>(entity =>
             {
@@ -88,6 +91,10 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.Property(e => e.FailureReason).HasMaxLength(200);
                 entity.Property(e => e.OccasionDate).HasColumnType("date");
                 entity.Property(e => e.SentOnUtc).HasColumnType("datetime2");
+                entity.Property(e => e.ProviderKey).HasMaxLength(32);
+                entity.Property(e => e.ProviderMessageId).HasMaxLength(100);
+                entity.Property(e => e.AttemptCount).HasDefaultValue(1);
+                entity.Property(e => e.IsRetryable).HasDefaultValue(false);
                 entity.HasIndex(e => new { e.CustomerId, e.PolicyId, e.Channel, e.Occasion, e.OccasionDate })
                     .IsUnique()
                     .HasDatabaseName("UX_CustomerNotificationLog_Customer_Policy_Channel_Occasion_Date");
@@ -197,6 +204,29 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.Property(e => e.SmsGatewayUrl).HasMaxLength(500).IsRequired();
                 entity.Property(e => e.SmsSenderId).HasMaxLength(64).IsRequired();
                 entity.Property(e => e.SmsApiKeyProtected).HasColumnType("nvarchar(max)").IsRequired();
+                entity.Property(e => e.SmsProviderKey).HasMaxLength(32).IsRequired().HasDefaultValue("generic");
+                entity.Property(e => e.SmsProviderConfigProtected).HasColumnType("nvarchar(max)");
+                entity.Property(e => e.WhatsAppEnabled).HasDefaultValue(false);
+                entity.Property(e => e.WhatsAppProviderKey).HasMaxLength(32);
+                entity.Property(e => e.WhatsAppSenderId).HasMaxLength(64);
+                entity.Property(e => e.WhatsAppProviderConfigProtected).HasColumnType("nvarchar(max)");
+                entity.Property(e => e.AutoSendEnabled).HasDefaultValue(false);
+            });
+            modelBuilder.Entity<AgencyMessageTemplateEntity>(entity =>
+            {
+                entity.ToTable("AgencyMessageTemplates");
+                entity.HasKey(e => e.AgencyMessageTemplateId);
+                entity.Property(e => e.AgencyMessageTemplateId).UseIdentityColumn();
+                entity.Property(e => e.Channel).HasMaxLength(16).IsRequired();
+                entity.Property(e => e.Occasion).HasMaxLength(32).IsRequired();
+                entity.Property(e => e.ProviderTemplateId).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.BodyText).HasMaxLength(1000).IsRequired();
+                entity.Property(e => e.VariableOrder).HasMaxLength(200).IsRequired();
+                entity.Property(e => e.IsActive).HasDefaultValue(true);
+                entity.HasIndex(e => new { e.Channel, e.Occasion })
+                    .IsUnique()
+                    .HasFilter("[IsActive] = 1")
+                    .HasDatabaseName("UX_AgencyMessageTemplates_Channel_Occasion_Active");
             });
             modelBuilder.Entity<AppLogEntity>(entity =>
             {
