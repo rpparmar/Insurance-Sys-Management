@@ -61,12 +61,12 @@ var KTDashboardSalesColumnCharts = function () {
 
     var emptyMessage = function () {
         var dropdown = document.getElementById("ddlSalesPeriod");
-        return dropdown ? (dropdown.getAttribute("data-no-sales") || "") : "";
+        return dropdown ? (dropdown.dataset.noSales || "") : "";
     };
 
     var loadFailedMessage = function () {
         var dropdown = document.getElementById("ddlSalesPeriod");
-        return dropdown ? (dropdown.getAttribute("data-load-failed") || "") : "";
+        return dropdown ? (dropdown.dataset.loadFailed || "") : "";
     };
 
     var chartHosts = function () {
@@ -124,7 +124,12 @@ var KTDashboardSalesColumnCharts = function () {
                     formatter: formatRupee
                 }
             },
-            colors: colors
+            colors: colors,
+            noData: {
+                text: emptyMessage(),
+                align: "center",
+                verticalAlign: "middle"
+            }
         };
     };
 

@@ -161,56 +161,25 @@ var occasionColumns = [
     }
 ];
 
+function leadTextColumn(field) {
+    return {
+        data: field,
+        bSortable: true,
+        render: function (data) {
+            return reviewLeadText(data);
+        }
+    };
+}
+
 var leadFollowUpColumns = [
-    {
-        data: "FirstName",
-        bSortable: true,
-        render: function (data) {
-            return reviewLeadText(data);
-        }
-    },
-    {
-        data: "LastName",
-        bSortable: true,
-        render: function (data) {
-            return reviewLeadText(data);
-        }
-    },
-    {
-        data: "PhoneNumber",
-        bSortable: true,
-        render: function (data) {
-            return reviewLeadText(data);
-        }
-    },
-    {
-        data: "Email",
-        bSortable: true,
-        render: function (data) {
-            return reviewLeadText(data);
-        }
-    },
-    {
-        data: "PolicyType",
-        bSortable: true,
-        render: function (data) {
-            return reviewLeadText(data);
-        }
-    },
-    {
-        data: "LeadSource",
-        bSortable: true,
-        render: function (data) {
-            return reviewLeadText(data);
-        }
-    },
-    {
-        data: "LeadStatus",
-        bSortable: true,
-        render: function (data) {
-            return reviewLeadText(data);
-        }
-    },
+    "FirstName",
+    "LastName",
+    "PhoneNumber",
+    "Email",
+    "PolicyType",
+    "LeadSource",
+    "LeadStatus"
+].map(leadTextColumn).concat([
     {
         data: "InquiryDate",
         bSortable: true,
@@ -241,7 +210,7 @@ var leadFollowUpColumns = [
             return leadFollowUpReminderButton();
         }
     }
-];
+]);
 
 function initPolicyGrid() {
     LoadGridData({
