@@ -1,9 +1,41 @@
-@model IReadOnlyList<Insurancesys.web.Models.Dashboard.SalesColumnChartViewModel>
+@model Insurancesys.web.Models.Dashboard.DashboardViewModel
+@using InsuranceSys.Application
+@using InsuranceSys.Domain
 @{
-    var charts = Model ?? [];
+    var charts = Model.SalesCharts ?? [];
+    var periods = Model.ChartPeriodOptions ?? DashboardChartPeriod.Options;
+    var selectedPeriod = string.IsNullOrWhiteSpace(Model.SelectedChartPeriod)
+        ? DashboardChartPeriod.Last6MonthsCode
+        : Model.SelectedChartPeriod;
 }
 @if (charts.Count > 0)
 {
+    <!--begin::Sales charts period-->
+    <div class="row">
+        <div class="col-12 d-flex justify-content-end align-items-center mb-4">
+            <label class="mb-0 mr-3" for="ddlSalesPeriod">@Constants.Dashboard.PeriodLabel</label>
+            <div class="col-lg-2 col-md-3 px-0">
+                <select id="ddlSalesPeriod"
+                        class="form-control form-control-sm"
+                        aria-label="@Constants.Dashboard.PeriodLabel"
+                        data-load-failed="@Constants.Dashboard.SalesChartsLoadFailed"
+                        data-no-sales="@Constants.Dashboard.NoSalesForPeriod">
+                    @foreach (var period in periods)
+                    {
+                        if (period.Code == selectedPeriod)
+                        {
+                            <option value="@period.Code" selected>@period.Label</option>
+                        }
+                        else
+                        {
+                            <option value="@period.Code">@period.Label</option>
+                        }
+                    }
+                </select>
+            </div>
+        </div>
+    </div>
+    <!--end::Sales charts period-->
     <!--begin::Sales charts row-->
     <div class="row">
         @foreach (var chart in charts)

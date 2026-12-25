@@ -16,6 +16,7 @@ public sealed class DashboardOverviewRepository : IDashboardOverviewService
     #region Fields & Constants
 
     private const string ProcedureName = "Dashboard_Overview_Get";
+    private const string SalesChartProcedureName = "Dashboard_SalesChart_Get";
 
     private readonly IAdoNetDBContext _dbcontext;
 
@@ -71,6 +72,34 @@ public sealed class DashboardOverviewRepository : IDashboardOverviewService
         };
     }
 
+    /// <summary>
+    /// Loads raw sales rows from Dashboard_SalesChart_Get for one chart period.
+    /// </summary>
+    public async Task<DashboardSalesCharts> GetSalesChartsAsync(DashboardChartPeriod period)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+
+        var parameters = new Dictionary<string, object>
+        {
+            ["@RangeStart"] = ToSqlDate(period.RangeStart),
+            ["@RangeEnd"] = ToSqlDate(period.RangeEnd),
+            ["@Granularity"] = period.Granularity
+        }.ToImmutableDictionary();
+
+        var data = await _dbcontext
+            .GetDataSetAsync(parameters, CommandType.StoredProcedure, SalesChartProcedureName)
+            .ConfigureAwait(false);
+
+        if (data.Tables.Count < 2)
+            throw new InvalidOperationException("Dashboard_SalesChart_Get did not return both sales results.");
+
+        return new DashboardSalesCharts
+        {
+            InsuranceTypeSales = ReadPoints(data.Tables[0]),
+            CompanySales = ReadPoints(data.Tables[1])
+        };
+    }
+
     #endregion
 
     #region Private Helpers
@@ -97,7 +126,7 @@ public sealed class DashboardOverviewRepository : IDashboardOverviewService
 
             points.Add(new DashboardSalesPoint
             {
-                MonthStart = ReadMonth(row["MonthStart"]),
+                MonthStart = ReadMonth(ReadBucketValue(row)),
                 Name = name,
                 Premium = row["Premium"] == DBNull.Value
                     ? 0m
@@ -106,6 +135,14 @@ public sealed class DashboardOverviewRepository : IDashboardOverviewService
         }
 
         return points;
+    }
+
+    private static object ReadBucketValue(DataRow row)
+    {
+        if (row.Table.Columns.Contains("BucketStart"))
+            return row["BucketStart"];
+
+        return row["MonthStart"];
     }
 
     private static DateOnly ReadMonth(object value)

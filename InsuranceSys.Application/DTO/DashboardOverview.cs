@@ -31,11 +31,14 @@ public sealed class DashboardOverview
 }
 
 /// <summary>
-/// One month of gross premium for a named insurance type or company.
+/// One bucket of gross premium for a named insurance type or company.
 /// </summary>
 public sealed class DashboardSalesPoint
 {
-    /// <summary>First day of the Kolkata month this premium belongs to.</summary>
+    /// <summary>
+    /// Bucket start this premium belongs to.
+    /// Month buckets use the first day of the month. Day buckets use the policy start date.
+    /// </summary>
     public DateOnly MonthStart { get; init; }
 
     /// <summary>Insurance type name or company name.</summary>

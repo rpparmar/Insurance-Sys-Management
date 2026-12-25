@@ -23,7 +23,8 @@
 <div class="d-flex flex-column-fluid">
     <div class="container-fluid">
         @await Html.PartialAsync("Partials/_DashboardStatsRow", Model.Stats)
-        @await Html.PartialAsync("Partials/_DashboardChartsRow", Model.SalesCharts)
+        @await Html.PartialAsync("Partials/_DashboardChartsRow", Model)
+        @await Html.PartialAsync("Partials/_DashboardLeadFollowUps")
         @await Html.PartialAsync("Partials/_DashboardReviewLists")
     </div>
 </div>
@@ -35,6 +36,8 @@
         var dashboardGrids = {
             policyUrl: "@Html.Raw(Url.Action("PolicyRenewals", "Dashboard"))",
             occasionUrl: "@Html.Raw(Url.Action("Occasions", "Dashboard"))",
+            leadFollowUpUrl: "@Html.Raw(Url.Action("LeadFollowUps", "Dashboard"))",
+            salesChartsUrl: "@Html.Raw(Url.Action("SalesCharts", "Dashboard"))",
             sendUrl: "@Html.Raw(Url.Action("SendReminder", "Dashboard"))"
         };
     </script>

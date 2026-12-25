@@ -6,7 +6,7 @@ using InsuranceSys.Infrastructure.Database.Interface;
 namespace InsuranceSys.Infrastructure.Repositories;
 
 /// <summary>
-/// Reads the dashboard review grids through the current request's tenant connection.
+/// Reads the dashboard review grids and today's lead follow-ups through the current request's tenant connection.
 /// </summary>
 public sealed class DashboardReviewGridRepository : IDashboardReviewGridService
 {
@@ -41,6 +41,14 @@ public sealed class DashboardReviewGridRepository : IDashboardReviewGridService
     {
         return await _dbcontext
             .GetDataSetAsync(parameters, CommandType.StoredProcedure, "Dashboard_Occasions_GetAll")
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Returns leads whose next follow-up falls on the Kolkata as-of date.</summary>
+    public async Task<DataSet> GetLeadFollowUpsAsync(ImmutableDictionary<string, object> parameters)
+    {
+        return await _dbcontext
+            .GetDataSetAsync(parameters, CommandType.StoredProcedure, "Dashboard_LeadFollowUps_GetAll")
             .ConfigureAwait(false);
     }
 

@@ -662,6 +662,33 @@ namespace InsuranceSys.Domain
                 ("Other", "Other")
             ];
         }
+
+        /// <summary>
+        /// Labels and messages for the executive dashboard sales charts and lead follow-up grid.
+        /// </summary>
+        public static class Dashboard
+        {
+            /// <summary>Label beside the sales-chart period dropdown.</summary>
+            public const string PeriodLabel = "Period";
+
+            /// <summary>Shown when a period change cannot load the sales charts.</summary>
+            public const string SalesChartsLoadFailed = "Unable to load the sales charts.";
+
+            /// <summary>Shown on a sales chart when the selected period has no premium.</summary>
+            public const string NoSalesForPeriod = "No sales for the selected period.";
+
+            /// <summary>Heading of the lead follow-up card.</summary>
+            public const string LeadFollowUpsTitle = "Today's Lead Follow-ups";
+
+            /// <summary>Subtext of the lead follow-up card.</summary>
+            public const string LeadFollowUpsSubtext = "Leads whose next follow-up is today.";
+
+            /// <summary>Placeholder button label on a lead follow-up row.</summary>
+            public const string LeadFollowUpReminderLabel = "Send Reminder";
+
+            /// <summary>Title on the placeholder lead reminder button.</summary>
+            public const string LeadFollowUpReminderUnavailable = "Reminder sending for leads is not available yet.";
+        }
     }
 
 }
