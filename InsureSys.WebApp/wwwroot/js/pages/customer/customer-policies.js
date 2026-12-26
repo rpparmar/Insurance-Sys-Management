@@ -707,6 +707,15 @@
                 this.scrollToFirstError();
                 return false;
             }
+            // Selected documents upload only after the policies save succeeds.
+            if (window.DocumentsUi && window.DocumentsUi.hasPending()) {
+                e.preventDefault();
+                if (!window.DocumentsUi.validatePending()) {
+                    return false;
+                }
+                window.DocumentsUi.saveThenUpload($form);
+                return false;
+            }
             return true;
         },
 

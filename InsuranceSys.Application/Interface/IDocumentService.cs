@@ -37,6 +37,14 @@ public interface IDocumentService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Authorizes the actor, then returns the file bytes, content type, and sanitized file name.
+    /// </summary>
+    Task<(bool Success, byte[]? Content, string ContentType, string FileName, string Message)> OpenDownloadAsync(
+        DocumentActor actor,
+        int documentFileId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Soft-deletes a document the actor may access. Optionally deletes the stored object.
     /// </summary>
     Task<(bool Success, string Message)> DeleteAsync(

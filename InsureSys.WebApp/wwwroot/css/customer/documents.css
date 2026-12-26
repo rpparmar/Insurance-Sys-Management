@@ -1,0 +1,50 @@
+/* Centers the documents spinner over the documents card. */
+.documents-spinner {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.documents-spinner .spinner {
+  width: 2rem;
+  height: 2rem;
+}
+
+/* Caps the documents list the same way listing pages cap their grids. */
+.documents-list-scroll {
+  max-height: 50vh;
+  overflow: auto;
+  border: 1px solid #ebedf3;
+}
+
+.documents-list-scroll .documents-table {
+  margin-bottom: 0;
+}
+
+.documents-list-scroll .documents-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fff;
+}
+
+/* Error text grows downward so the inputs in the row stay on one line. */
+.documents-repeater-row {
+  align-items: flex-start;
+}
+
+.documents-repeater-row .invalid-feedback {
+  margin-top: 0.35rem;
+}
+
+.documents-remove-col .btn {
+  margin-top: 0;
+}
+
+.documents-table .btn-icon {
+  vertical-align: middle;
+}

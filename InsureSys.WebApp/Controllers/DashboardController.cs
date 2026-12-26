@@ -15,7 +15,7 @@ namespace Insurancesys.web.Controllers;
 
 /// <summary>
 /// Serves the executive dashboard. Tiles and sales charts load from the tenant for AgencyAdmin and Agent.
-/// SuperAdmin sees zeros and empty charts. The two review grids load from their own posts.
+/// SuperAdmin sees zeros and empty charts. The review grids and today's lead follow-ups load from their own posts.
 /// A reminder is sent only from Send reminder.
 /// </summary>
 [Authorize(
@@ -90,6 +90,43 @@ public sealed class DashboardController : Controller
     }
 
     /// <summary>
+    /// Returns both sales charts for one period code.
+    /// An unknown or empty period falls back to Last 6 months. Dates are not read from the request.
+    /// SuperAdmin receives empty series and no tenant database is opened.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> SalesCharts(string? period)
+    {
+        var chartPeriod = DashboardChartPeriod.ForUtcNow(DateTime.UtcNow, period);
+        if (!CanUseTenant())
+        {
+            return Json(DashboardViewModel.FromSalesCharts(null, chartPeriod)
+                .Select(chart => chart.ToPeriodJson()));
+        }
+
+        var sales = await _overview.GetSalesChartsAsync(chartPeriod);
+        return Json(DashboardViewModel.FromSalesCharts(sales, chartPeriod)
+            .Select(chart => chart.ToPeriodJson()));
+    }
+
+    /// <summary>
+    /// Returns leads whose next follow-up is today.
+    /// SuperAdmin receives an empty grid and no tenant database is opened.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> LeadFollowUps()
+    {
+        if (!CanUseTenant())
+            return Json(new DataTableResponse());
+
+        var result = await DataTableHelper.BuildGridResponseAsync(
+            Request,
+            _grids.GetLeadFollowUpsAsync,
+            _ => KolkataAsOfParameter());
+        return Json(result);
+    }
+
+    /// <summary>
     /// Sends every channel the clicked row allows. AgencyAdmin and Agent only.
     /// SuperAdmin is rejected before a tenant database is opened.
     /// </summary>
@@ -146,6 +183,19 @@ public sealed class DashboardController : Controller
             parameters["@OccasionFilter"] = occasionFilter;
 
         return parameters;
+    }
+
+    /// <summary>
+    /// Kolkata business date for today's lead follow-ups.
+    /// This value is not taken from the request.
+    /// </summary>
+    private static IDictionary<string, object> KolkataAsOfParameter()
+    {
+        var today = KolkataReminderCalendar.Today(DateTime.UtcNow);
+        return new Dictionary<string, object>
+        {
+            ["@AsOfDate"] = today.ToDateTime(TimeOnly.MinValue)
+        };
     }
 
     /// <summary>

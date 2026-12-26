@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using Amazon.S3;
 using Amazon.S3.Model;
 using InsuranceSys.Application;
@@ -48,24 +49,32 @@ namespace InsuranceSys.Infrastructure.Storage
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            await using var hashingStream = new HashingReadStream(content, leaveOpen: true);
+            // R2 rejects STREAMING-AWS4-HMAC-SHA256-PAYLOAD. Buffer the file so the
+            // request body is seekable, then send a single signed HTTPS payload.
+            await using var payload = new MemoryStream();
+            await content.CopyToAsync(payload, cancellationToken).ConfigureAwait(false);
+            payload.Position = 0;
+
+            var sha256 = Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
+            payload.Position = 0;
+
             var request = new PutObjectRequest
             {
                 BucketName = _options.BucketName,
                 Key = objectKey,
-                InputStream = hashingStream,
+                InputStream = payload,
                 ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType,
                 AutoCloseStream = false,
-                AutoResetStreamPosition = false
+                AutoResetStreamPosition = false,
+                UseChunkEncoding = false,
+                DisablePayloadSigning = true
             };
-
-            if (content.CanSeek)
-                request.Headers.ContentLength = content.Length - content.Position;
+            request.Headers.ContentLength = payload.Length;
 
             try
             {
                 await _s3Client.PutObjectAsync(request, cancellationToken).ConfigureAwait(false);
-                return new StoredObjectInfo(objectKey, hashingStream.BytesRead, hashingStream.GetHashHex());
+                return new StoredObjectInfo(objectKey, payload.Length, sha256);
             }
             catch (Exception ex) when (IsProviderFailure(ex))
             {
@@ -109,6 +118,24 @@ namespace InsuranceSys.Infrastructure.Storage
             catch (Exception ex) when (IsProviderFailure(ex))
             {
                 throw MapFailure(ex, "create download URL");
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<byte[]> DownloadAsync(string objectKey, CancellationToken cancellationToken)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(objectKey);
+
+            try
+            {
+                using var response = await _s3Client.GetObjectAsync(_options.BucketName, objectKey, cancellationToken).ConfigureAwait(false);
+                await using var buffer = new MemoryStream();
+                await response.ResponseStream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+                return buffer.ToArray();
+            }
+            catch (Exception ex) when (IsProviderFailure(ex))
+            {
+                throw MapFailure(ex, "download");
             }
         }
 

@@ -102,5 +102,6 @@
         ViewData["DocumentsCustomerId"] = Model.CustomerID;
         ViewData["DocumentsPolicyId"] = Model.PolicyId;
         ViewData["DocumentsPolicyScope"] = true;
+        ViewData["DocumentsPendingOwner"] = $"{policyType}Policies[{index}]";
     }
     @await Html.PartialAsync("_DocumentsSection")
