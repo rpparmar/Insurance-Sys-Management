@@ -121,6 +121,17 @@
     }
   },
   {
+    "outputFileName": "wwwroot/js/pages/customer/documents.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/customer/documents.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
     "outputFileName": "wwwroot/js/pages/customer/customer-policies.min.js",
     "inputFiles": [
       "wwwroot/js/pages/customer/customer-policies.js"

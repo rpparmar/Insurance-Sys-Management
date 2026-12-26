@@ -515,6 +515,93 @@ namespace InsuranceSys.Domain
             /// <summary>Default allowed upload extensions, without a leading dot.</summary>
             public static readonly string[] DefaultAllowedExtensions = ["pdf", "jpg", "jpeg", "png"];
         }
+
+        /// <summary>
+        /// Messages, defaults, and limits for customer and policy documents.
+        /// </summary>
+        public static class Documents
+        {
+            /// <summary>Configuration section name.</summary>
+            public const string SectionName = "Documents";
+
+            /// <summary>Default maximum files in one upload request.</summary>
+            public const int DefaultMaxFilesPerRequest = 5;
+
+            /// <summary>Default maximum customer-level documents.</summary>
+            public const int DefaultMaxFilesPerCustomer = 50;
+
+            /// <summary>Default maximum documents on one policy.</summary>
+            public const int DefaultMaxFilesPerPolicy = 25;
+
+            /// <summary>Default maximum display-name length.</summary>
+            public const int DefaultMaxDisplayNameLength = 150;
+
+            /// <summary>Extra bytes added to the request body limit above files times max size.</summary>
+            public const long RequestBodyOverheadBytes = 1048576;
+
+            /// <summary>Hint shown until the customer or policy is saved.</summary>
+            public const string SaveBeforeAttach = "Save the customer to attach documents.";
+
+            /// <summary>Hint shown on an unsaved policy card.</summary>
+            public const string SavePolicyBeforeAttach = "Save the policy to attach documents.";
+
+            /// <summary>Shown when the documents list is empty.</summary>
+            public const string EmptyList = "No documents attached.";
+
+            /// <summary>Shown when a document type is missing or not in the configured list.</summary>
+            public const string InvalidDocumentType = "Select a document type from the list.";
+
+            /// <summary>Shown when the display name is longer than the configured maximum.</summary>
+            public const string DisplayNameTooLong = "The display name is too long.";
+
+            /// <summary>Shown when the request has more files than MaxFilesPerRequest.</summary>
+            public const string TooManyFilesInRequest = "Too many files in this upload.";
+
+            /// <summary>Shown when the customer-level file-count limit is reached.</summary>
+            public const string CustomerFileLimitReached = "This customer already has the maximum number of documents.";
+
+            /// <summary>Shown when the policy file-count limit is reached.</summary>
+            public const string PolicyFileLimitReached = "This policy already has the maximum number of documents.";
+
+            /// <summary>Shown when a customer or policy token cannot be read.</summary>
+            public const string InvalidReference = "Invalid document reference.";
+
+            /// <summary>Shown when the customer or policy cannot be opened.</summary>
+            public const string NotFound = "The document could not be found.";
+
+            /// <summary>Shown when object storage fails. Never includes a provider detail.</summary>
+            public const string StorageUnavailable = "Documents are temporarily unavailable. Please try again later.";
+
+            /// <summary>Shown after a successful upload of one file.</summary>
+            public const string UploadSucceeded = "Document uploaded.";
+
+            /// <summary>Shown after a successful delete.</summary>
+            public const string DeleteSucceeded = "Document removed.";
+
+            /// <summary>Shown when a delete cannot be completed.</summary>
+            public const string DeleteFailed = "The document could not be removed.";
+
+            /// <summary>Default customer document types.</summary>
+            public static readonly (string Code, string Label)[] DefaultCustomerDocumentTypes =
+            [
+                ("Photo", "Photo"),
+                ("IdProof", "ID proof"),
+                ("AddressProof", "Address proof"),
+                ("PanCard", "PAN card"),
+                ("Other", "Other")
+            ];
+
+            /// <summary>Default policy document types.</summary>
+            public static readonly (string Code, string Label)[] DefaultPolicyDocumentTypes =
+            [
+                ("PolicyCopy", "Policy copy"),
+                ("ProposalForm", "Proposal form"),
+                ("PreviousPolicy", "Previous policy"),
+                ("Invoice", "Invoice"),
+                ("ClaimDocument", "Claim document"),
+                ("Other", "Other")
+            ];
+        }
     }
 
 }

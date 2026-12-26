@@ -147,6 +147,13 @@
             </div>
         </div>
     </form>
+    @{
+        ViewData["DocumentsCustomerId"] = Model.CustomerID;
+        ViewData["DocumentsPolicyId"] = 0;
+        ViewData["DocumentsPolicyScope"] = false;
+    }
+    @Html.AntiForgeryToken()
+    @await Html.PartialAsync("_DocumentsSection")
 </div>
 
 <!-- Hidden message container for toastr -->
@@ -157,5 +164,7 @@
 
 @section Scripts {
     <script src="~/assets/js/bootstrap-datetimepicker.min.js"></script>
+    <script src="~/assets/js/pages/features/miscellaneous/sweetalert2.min.js"></script>
     <script src="~/js/pages/customer/customer-form.min.js" asp-append-version="true"></script>
+    <script src="~/js/pages/customer/documents.min.js" asp-append-version="true"></script>
 }

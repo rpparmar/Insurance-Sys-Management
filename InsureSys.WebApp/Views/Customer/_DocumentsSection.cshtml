@@ -1,0 +1,136 @@
+@using InsuranceSys.Application
+@using InsuranceSys.Domain
+@using InsuranceSys.Infrastructure.Utility
+@using Microsoft.Extensions.Options
+@inject IOptions<DocumentOptions> DocumentOptionsAccessor
+@inject IOptions<ObjectStorageOptions> ObjectStorageOptionsAccessor
+@{
+    var documentOptions = DocumentOptionsAccessor.Value;
+    var storageOptions = ObjectStorageOptionsAccessor.Value;
+    var customerId = ViewData["DocumentsCustomerId"] as int? ?? 0;
+    var policyId = ViewData["DocumentsPolicyId"] as int? ?? 0;
+    var isPolicyScope = ViewData["DocumentsPolicyScope"] as bool? ?? false;
+    var canAttach = customerId > 0 && (!isPolicyScope || policyId > 0);
+    var customerToken = customerId > 0
+        ? Cryptography.EncryptUtf16UrlSafe(customerId.ToString())
+        : string.Empty;
+    var policyToken = policyId > 0
+        ? Cryptography.EncryptUtf16UrlSafe(policyId.ToString())
+        : string.Empty;
+    var types = isPolicyScope ? documentOptions.PolicyDocumentTypes : documentOptions.CustomerDocumentTypes;
+    var maxEntityFiles = isPolicyScope ? documentOptions.MaxFilesPerPolicy : documentOptions.MaxFilesPerCustomer;
+    var accept = string.Join(",", (storageOptions.AllowedExtensions ?? []).Select(ext => "." + ext.Trim().TrimStart('.')));
+    var hint = isPolicyScope ? Constants.Documents.SavePolicyBeforeAttach : Constants.Documents.SaveBeforeAttach;
+    var sectionId = isPolicyScope ? $"documents-policy-{policyId}-{Guid.NewGuid():N}" : "documents-customer";
+}
+
+<div class="card card-custom gutter-b documents-section mt-5"
+     id="@sectionId"
+     data-documents-section="true"
+     data-customer-token="@customerToken"
+     data-policy-token="@policyToken"
+     data-can-attach="@(canAttach.ToString().ToLowerInvariant())"
+     data-max-bytes="@storageOptions.MaxUploadBytes"
+     data-max-files-per-request="@documentOptions.MaxFilesPerRequest"
+     data-max-entity-files="@maxEntityFiles"
+     data-max-display-name="@documentOptions.MaxDisplayNameLength"
+     data-accept="@accept"
+     data-allowed-extensions="@string.Join(",", storageOptions.AllowedExtensions ?? [])">
+    <div class="card-header">
+        <div class="card-title">
+            <h3 class="card-label">Documents</h3>
+        </div>
+    </div>
+    <div class="card-body position-relative">
+        <div class="documents-spinner dt-listing-overlay d-none" aria-hidden="true">
+            <span class="dt-listing-overlay__spinner spinner spinner-primary spinner-lg"></span>
+        </div>
+
+        @if (!canAttach)
+        {
+            <div class="alert alert-custom alert-light-primary fade show mb-0" role="alert">
+                <div class="alert-text">@hint</div>
+            </div>
+        }
+        else
+        {
+            <p class="text-muted font-size-sm documents-limits-hint mb-4">
+                Up to @documentOptions.MaxFilesPerRequest file(s) per upload,
+                @FormatSize(storageOptions.MaxUploadBytes) each,
+                @maxEntityFiles total.
+                Allowed: @string.Join(", ", storageOptions.AllowedExtensions ?? []).
+            </p>
+
+            <div class="documents-repeater mb-4"></div>
+            <div class="mb-4">
+                <button type="button" class="btn btn-light-primary btn-sm documents-add-row mr-2">Add document</button>
+                <button type="button" class="btn btn-primary btn-sm documents-upload">Upload</button>
+            </div>
+            <div class="documents-upload-progress progress d-none mb-4">
+                <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+            </div>
+            <div class="documents-row-results mb-4"></div>
+
+            <div class="table-responsive">
+                <table class="table table-head-custom table-vertical-center documents-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>File</th>
+                            <th>Size</th>
+                            <th>Uploaded on</th>
+                            <th>Uploaded by</th>
+                            <th class="text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="documents-list-body">
+                        <tr class="documents-empty-row">
+                            <td colspan="7" class="text-muted">@Constants.Documents.EmptyList</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <template class="documents-row-template">
+                <div class="form-group row documents-repeater-row align-items-end">
+                    <div class="col-md-3">
+                        <label>Document type</label>
+                        <select class="form-control documents-type">
+                            <option value="">Select</option>
+                            @foreach (var type in types)
+                            {
+                                <option value="@type.Code">@type.Label</option>
+                            }
+                        </select>
+                        <div class="invalid-feedback documents-type-error"></div>
+                    </div>
+                    <div class="col-md-3">
+                        <label>Display name</label>
+                        <input type="text" class="form-control documents-display-name" maxlength="@documentOptions.MaxDisplayNameLength" />
+                        <div class="invalid-feedback documents-name-error"></div>
+                    </div>
+                    <div class="col-md-4">
+                        <label>File</label>
+                        <input type="file" class="form-control documents-file" accept="@accept" />
+                        <div class="invalid-feedback documents-file-error"></div>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="button" class="btn btn-light-danger btn-sm documents-remove-row">Remove</button>
+                    </div>
+                </div>
+            </template>
+        }
+    </div>
+</div>
+
+@functions {
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024)
+            return bytes + " B";
+        if (bytes < 1048576)
+            return (bytes / 1024d).ToString("0.#") + " KB";
+        return (bytes / 1048576d).ToString("0.#") + " MB";
+    }
+}
