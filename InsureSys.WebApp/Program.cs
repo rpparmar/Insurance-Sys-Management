@@ -3,6 +3,7 @@ using Insurancesys.web.Middleware;
 using Insurancesys.web.Services;
 using Insurancesys.web.Utility;
 using InsuranceSys.Application;
+using InsuranceSys.Application.Constants;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Application.PolicyForms;
 using Insurancesys.web.PolicyForms;
@@ -13,7 +14,11 @@ using InsuranceSys.Infrastructure.Logging;
 using InsuranceSys.Domain;
 using InsuranceSys.Infrastructure.Messaging;
 using InsuranceSys.Infrastructure.Repositories;
+using InsuranceSys.Infrastructure.Storage;
 using InsuranceSys.Infrastructure.Utility;
+using Amazon.Runtime;
+using Amazon.S3;
+using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
@@ -211,6 +216,12 @@ namespace Insurancesys.web
                 .CreateLogger();
             #endregion
 
+            #region Object storage startup validation
+            // Resolve validated options after the SQL sink is active so a missing key fails with a named message.
+            // Access keys are never logged.
+            _ = app.Services.GetRequiredService<IOptions<ObjectStorageOptions>>().Value;
+            #endregion
+
             #region Seed Master DB
             using (var scope = app.Services.CreateScope())
             {
@@ -299,6 +310,30 @@ namespace Insurancesys.web
             {
                 AllowAutoRedirect = false
             });
+
+            // Object storage: validated R2 options, shared S3 client, scoped storage and upload validator.
+            builder.Services.AddOptions<ObjectStorageOptions>()
+                .Bind(builder.Configuration.GetSection(ObjectStorageConstants.SectionName))
+                .ValidateOnStart();
+            builder.Services.AddSingleton<IValidateOptions<ObjectStorageOptions>, ObjectStorageOptionsValidator>();
+            builder.Services.AddSingleton(serviceProvider =>
+            {
+                var storageOptions = serviceProvider.GetRequiredService<IOptions<ObjectStorageOptions>>().Value;
+                var s3Config = new AmazonS3Config
+                {
+                    ServiceURL = storageOptions.ServiceUrl,
+                    AuthenticationRegion = ObjectStorageConstants.AuthenticationRegion,
+                    ForcePathStyle = true,
+                    RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+                    ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED
+                };
+
+                return new AmazonS3Client(storageOptions.AccessKeyId, storageOptions.SecretAccessKey, s3Config);
+            });
+            builder.Services.AddSingleton<IAmazonS3>(serviceProvider => serviceProvider.GetRequiredService<AmazonS3Client>());
+            builder.Services.AddScoped<IFileStorageService, R2FileStorageService>();
+            builder.Services.AddScoped<IUploadContentValidator, UploadContentValidator>();
+            builder.Services.AddHttpClient();
         }
     }
 }

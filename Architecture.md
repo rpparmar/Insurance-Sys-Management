@@ -152,7 +152,8 @@ Current API endpoints:
 - Service interfaces in `Interface/` (21 interfaces):
   - Master DB: `IMasterLoginService`, `IAgencyOnboardingService`, `ISubUsersService`, `ITenantConnectionResolver`, `ITenantConnectionCache`
   - Tenant DB: `ICustomerService`, `ILeadService`, `ILeadRepository`, `ILeadStatusService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `IDropDownBinderService`, `ILoginService`, `IPolicyFormResolver`, `IAgencyCommunicationSettingsService`, `IEmailSender`, `ITextMessageSender`, `IDashboardReminderReviewService`, `IDashboardReviewGridService`
-- DTOs in `DTO/`: `AgencyDetailsDto`, `OnboardAgencyDto`, `SubUserUpsertDto`, `DropdownItemDto`, `AgencyCommunicationSettingsDto`, `AgencyEmailSettingsDto`, `AgencySmsSettingsDto`, `MessageSendResult`
+  - Object storage: `IFileStorageService`, `IUploadContentValidator`
+- DTOs in `DTO/`: `AgencyDetailsDto`, `OnboardAgencyDto`, `SubUserUpsertDto`, `DropdownItemDto`, `AgencyCommunicationSettingsDto`, `AgencyEmailSettingsDto`, `AgencySmsSettingsDto`, `MessageSendResult`, `StoredObjectInfo`
 - `PolicyForms/` — `PolicyFormDescriptor`, `PolicyFormResolver` (maps InsuranceTypeCode to slug/icon/partial/prefix)
 - `LeadService.cs` — only concrete application-layer service; wraps `ILeadRepository`. All other services are implemented directly by Infrastructure repositories.
 
@@ -161,6 +162,7 @@ Current API endpoints:
   - Master DB repos: `MasterLoginRepository`, `AgencyOnboardingRepository`, `SubUsersRepository`
   - Tenant DB repos: `CustomerRepository`, `LeadRepository`, `LeadStatusRepository`, `InsuranceTypeRepository`, `CompanyRepository`, `CountryRepository`, `StateRepository`, `DropDownBinderRepository`, `LoginRepository`, `AgencyCommunicationSettingsRepository`, `DashboardReminderReviewRepository`, `DashboardReviewGridRepository`
 - `Messaging/` — `SmtpEmailSender` (MailKit) implements `IEmailSender`; `HttpTextMessageSender` implements `ITextMessageSender`
+- `Storage/` — `R2FileStorageService` implements `IFileStorageService`; `UploadContentValidator` implements `IUploadContentValidator`
 - `Database/` — dual DB access:
   - EF Core: `EfdbContext` (tenant; DbSets include `EFFirePolicyRiskDetails`, `EFBurglaryPolicyRiskDetails`, `EFAgencyCommunicationSettings`, and `EFCustomerNotificationLogs`), `MasterDbContext` (master), `EFdbContextProvider`. `EfdbContextDesignTimeFactory.cs` is compiled for EF Core tools. It uses a placeholder connection and does not open a tenant database.
   - ADO.NET: `AdoNetDBContext`, `SqlConnectionProvider`
@@ -458,6 +460,10 @@ Key registrations:
 - `IPolicyFormRegistry` — **Scoped**
 - `IDropDownBinderService` → `DropDownBinderRepository` — **Scoped** (companies by insurance type, states by country, etc.)
 - `ILoginService` → `LoginRepository` — **Scoped** (legacy tenant-side login)
+- `IAmazonS3` (`AmazonS3Client`) — **Singleton** (Cloudflare R2 S3-compatible client)
+- `IFileStorageService` → `R2FileStorageService` — **Scoped**
+- `IUploadContentValidator` → `UploadContentValidator` — **Scoped**
+- `IValidateOptions<ObjectStorageOptions>` → `ObjectStorageOptionsValidator` — **Singleton**
 
 ### Master DB Seeding
 
@@ -513,6 +519,12 @@ MapControllerRoute(default)        ← MVC: {controller=Login}/{action=Login}/{i
 **JWT**: `appsettings.json` → `JwtSettings` section (`SecretKey`, `Issuer`, `Audience`, `ExpiryMinutes`). Override `SecretKey` via User Secrets or environment variables in production.
 
 **CORS**: `appsettings.json` → `Cors:AllowedOrigins` string array. Default allows Angular dev server on `localhost:4200`.
+
+### Object storage
+
+Cloudflare R2 is reached through AWSSDK.S3 behind `IFileStorageService`. The implementation lives in `InsuranceSys.Infrastructure/Storage`. Each environment uses one private bucket. Credentials come only from user secrets or environment variables. Object keys are server-generated under `agency/{agencyId}/...`. Access is by a pre-signed URL of at most 15 minutes after an application permission check. Document metadata will live in each tenant database in a later change and does not exist yet. `CustomerDocuments` stays unmapped. `StorageDiagnostics` is Development-only and temporary.
+
+Registrations: `AmazonS3Client` as Singleton, `IFileStorageService` as Scoped, `IUploadContentValidator` as Scoped, and `ObjectStorageOptions` validated on startup.
 
 **Master user seed**: `appsettings.json` → `MasterUesrsCredentials` section (username, password) — reference credentials for documentation; actual seeding is done in `MasterDbContext.SeedSuperAdminAsync()`.
 
