@@ -1,6 +1,7 @@
 @using InsuranceSys.Application
 @using InsuranceSys.Domain
 @using InsuranceSys.Infrastructure.Utility
+@using Insurancesys.web.Helper
 @using Microsoft.Extensions.Options
 @inject IOptions<DocumentOptions> DocumentOptionsAccessor
 @inject IOptions<ObjectStorageOptions> ObjectStorageOptionsAccessor
@@ -42,8 +43,8 @@
         </div>
     </div>
     <div class="card-body position-relative">
-        <div class="documents-spinner dt-listing-overlay d-none" aria-hidden="true">
-            <span class="dt-listing-overlay__spinner spinner spinner-primary spinner-lg"></span>
+        <div class="documents-spinner d-none" aria-hidden="true">
+            <span class="spinner spinner-primary spinner-lg spinner-center"></span>
         </div>
 
         @if (!canAttach)
@@ -71,7 +72,7 @@
             </div>
             <div class="documents-row-results mb-4"></div>
 
-            <div class="table-responsive">
+            <div class="table-responsive documents-list-scroll">
                 <table class="table table-head-custom table-vertical-center documents-table">
                     <thead>
                         <tr>
@@ -86,14 +87,14 @@
                     </thead>
                     <tbody class="documents-list-body">
                         <tr class="documents-empty-row">
-                            <td colspan="7" class="text-muted">@Constants.Documents.EmptyList</td>
+                            <td colspan="7" class="text-muted text-center">@Constants.Documents.EmptyList</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
 
             <template class="documents-row-template">
-                <div class="form-group row documents-repeater-row align-items-end">
+                <div class="form-group row documents-repeater-row align-items-start">
                     <div class="col-md-3">
                         <label>Document type</label>
                         <select class="form-control documents-type">
@@ -112,11 +113,14 @@
                     </div>
                     <div class="col-md-4">
                         <label>File</label>
-                        <input type="file" class="form-control documents-file" accept="@accept" />
+                        @Html.CustomFileBrowser("documents-file", accept)
                         <div class="invalid-feedback documents-file-error"></div>
                     </div>
-                    <div class="col-md-2">
-                        <button type="button" class="btn btn-light-danger btn-sm documents-remove-row">Remove</button>
+                    <div class="col-md-2 documents-remove-col">
+                        <label class="d-none d-md-block">&nbsp;</label>
+                        <button type="button" class="btn btn-light-danger btn-sm btn-icon documents-remove-row" aria-label="Remove" title="Remove">
+                            <i class="fas fa-trash"></i>
+                        </button>
                     </div>
                 </div>
             </template>

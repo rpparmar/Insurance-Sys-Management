@@ -41,7 +41,11 @@
             if (typeof toastr !== 'undefined') toastr.warning('You can add up to ' + maxRows + ' file(s) in one upload.');
             return;
         }
-        $repeater.append(rowTemplate($section));
+        var $row = rowTemplate($section);
+        var inputId = 'documents-file-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
+        $row.find('.documents-file').attr('id', inputId);
+        $row.find('.custom-file-label').attr('for', inputId);
+        $repeater.append($row);
     }
 
     function validateRow($section, $row) {
@@ -90,7 +94,7 @@
         var $body = $section.find('.documents-list-body');
         $body.empty();
         if (!documents || !documents.length) {
-            $body.append('<tr class="documents-empty-row"><td colspan="7" class="text-muted">No documents attached.</td></tr>');
+            $body.append('<tr class="documents-empty-row"><td colspan="7" class="text-muted text-center">No documents attached.</td></tr>');
             return;
         }
 
@@ -106,10 +110,10 @@
                 '<td>' + formatSize(doc.sizeBytes || doc.SizeBytes) + '</td>' +
                 '<td>' + formatDate(doc.uploadedOn || doc.UploadedOn) + '</td>' +
                 '<td>' + $('<div>').text(doc.uploadedByName || doc.UploadedByName || '').html() + '</td>' +
-                '<td class="text-right">' +
-                '<a class="btn btn-sm btn-light-primary mr-1" target="_blank" rel="noopener" href="' + viewUrl + '">View</a>' +
-                '<a class="btn btn-sm btn-light-info mr-1" href="' + downloadUrl + '">Download</a>' +
-                '<button type="button" class="btn btn-sm btn-light-danger documents-delete" data-token="' + tokenValue + '">Delete</button>' +
+                '<td class="text-right text-nowrap">' +
+                '<a class="btn btn-sm btn-icon btn-light-primary mr-1" target="_blank" rel="noopener" href="' + viewUrl + '" title="View" aria-label="View"><i class="fas fa-eye"></i></a>' +
+                '<a class="btn btn-sm btn-icon btn-light-info mr-1 documents-download" href="' + downloadUrl + '" data-file-name="' + encodeURIComponent(doc.originalFileName || doc.OriginalFileName || 'document') + '" title="Download" aria-label="Download"><i class="fas fa-download"></i></a>' +
+                '<button type="button" class="btn btn-sm btn-icon btn-light-danger documents-delete" data-token="' + tokenValue + '" title="Delete" aria-label="Delete"><i class="fas fa-trash"></i></button>' +
                 '</td></tr>';
             $body.append(row);
         });
@@ -209,6 +213,32 @@
         });
     }
 
+    function downloadDocument($section, url, fileName) {
+        showSpinner($section, true);
+        fetch(url, { credentials: 'same-origin' })
+            .then(function (response) {
+                if (!response.ok || response.redirected) throw new Error('download');
+                return response.blob();
+            })
+            .then(function (blob) {
+                var objectUrl = URL.createObjectURL(blob);
+                var link = document.createElement('a');
+                link.href = objectUrl;
+                link.download = fileName || 'document';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1000);
+            })
+            .catch(function () {
+                if (typeof toastr !== 'undefined') toastr.error('The document could not be downloaded.');
+            })
+            .finally(function () {
+                showSpinner($section, false);
+                $('.loading').removeClass('show');
+            });
+    }
+
     function deleteDocument($section, documentToken) {
         var confirmDelete = function () {
             $.ajax({
@@ -266,6 +296,10 @@
     $(function () {
         window.DocumentsUi.init(document);
 
+        $(document).on('change', '.documents-file', function () {
+            var fileName = this.files && this.files[0] ? this.files[0].name : 'Choose file';
+            $(this).next('.custom-file-label').addClass('selected').text(fileName);
+        });
         $(document).on('click', '.documents-add-row', function () {
             addRow($(this).closest('[data-documents-section="true"]'));
         });
@@ -276,6 +310,13 @@
         });
         $(document).on('click', '.documents-upload', function () {
             upload($(this).closest('[data-documents-section="true"]'));
+        });
+        $(document).on('click', '.documents-download', function (event) {
+            event.preventDefault();
+            downloadDocument(
+                $(this).closest('[data-documents-section="true"]'),
+                $(this).attr('href'),
+                decodeURIComponent($(this).attr('data-file-name') || 'document'));
         });
         $(document).on('click', '.documents-delete', function () {
             deleteDocument($(this).closest('[data-documents-section="true"]'), $(this).attr('data-token'));

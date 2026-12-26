@@ -186,6 +186,32 @@ public sealed class DocumentService : IDocumentService
     }
 
     /// <inheritdoc />
+    public async Task<(bool Success, byte[]? Content, string ContentType, string FileName, string Message)> OpenDownloadAsync(
+        DocumentActor actor,
+        int documentFileId,
+        CancellationToken cancellationToken = default)
+    {
+        var document = await LoadAuthorizedDocumentAsync(actor, documentFileId, cancellationToken).ConfigureAwait(false);
+        if (document == null)
+            return (false, null, string.Empty, string.Empty, Constants.Documents.NotFound);
+
+        try
+        {
+            var content = await _storage.DownloadAsync(document.ObjectKey, cancellationToken).ConfigureAwait(false);
+            var contentType = string.IsNullOrWhiteSpace(document.ContentType)
+                ? "application/octet-stream"
+                : document.ContentType;
+            return (true, content, contentType, SanitizeFileName(document.OriginalFileName), string.Empty);
+        }
+        catch (StorageException ex)
+        {
+            _logger.LogError(ex, "Document download failed AgencyId={AgencyId} UserId={UserId} DocumentFileId={DocumentFileId}",
+                actor.AgencyId, actor.UserId, document.DocumentFileID);
+            return (false, null, string.Empty, string.Empty, Constants.Documents.StorageUnavailable);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<(bool Success, string Message)> DeleteAsync(
         DocumentActor actor,
         int documentFileId,

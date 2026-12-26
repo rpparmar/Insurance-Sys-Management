@@ -1211,6 +1211,39 @@ namespace Insurancesys.web.Helper
             return col;
         }
 
+        /// <summary>
+        /// Renders the Metronic custom file browser without a model field.
+        /// Used by repeated document rows, which are cloned after the page loads.
+        /// </summary>
+        public static IHtmlContent CustomFileBrowser(
+            this IHtmlHelper htmlHelper,
+            string inputCssClass,
+            string acceptedFileTypes = "",
+            string chooserText = "Choose file")
+        {
+            var customFileDiv = new TagBuilder("div");
+            customFileDiv.AddCssClass("custom-file");
+
+            var fileInput = new TagBuilder("input")
+            {
+                TagRenderMode = TagRenderMode.SelfClosing
+            };
+            fileInput.Attributes["type"] = "file";
+            fileInput.AddCssClass("custom-file-input");
+            if (!string.IsNullOrWhiteSpace(inputCssClass))
+                fileInput.AddCssClass(inputCssClass);
+            if (!string.IsNullOrEmpty(acceptedFileTypes))
+                fileInput.Attributes["accept"] = acceptedFileTypes;
+
+            var fileLabel = new TagBuilder("label");
+            fileLabel.AddCssClass("custom-file-label");
+            fileLabel.InnerHtml.Append(chooserText);
+
+            customFileDiv.InnerHtml.AppendHtml(fileInput);
+            customFileDiv.InnerHtml.AppendHtml(fileLabel);
+            return customFileDiv;
+        }
+
         public static IHtmlContent ThreeColsVerticalFormFileUpload(
     this IHtmlHelper htmlHelper,
     string label,

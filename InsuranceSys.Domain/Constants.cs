@@ -557,8 +557,8 @@ namespace InsuranceSys.Domain
             /// <summary>Longest allowed pre-signed URL lifetime in minutes.</summary>
             public const int MaxPresignedUrlMinutes = 15;
 
-            /// <summary>Default maximum upload size in bytes (10 MB).</summary>
-            public const long DefaultMaxUploadBytes = 10485760;
+            /// <summary>Default maximum upload size in bytes (1 MB).</summary>
+            public const long DefaultMaxUploadBytes = 1048576;
 
             /// <summary>R2 S3-compatible host suffix.</summary>
             public const string EndpointHostSuffix = "r2.cloudflarestorage.com";
@@ -573,7 +573,7 @@ namespace InsuranceSys.Domain
             public const string DiagnosticsKeyPrefix = "diagnostics/";
 
             /// <summary>Default allowed upload extensions, without a leading dot.</summary>
-            public static readonly string[] DefaultAllowedExtensions = ["pdf", "jpg", "jpeg", "png"];
+            public static readonly string[] DefaultAllowedExtensions = []; //["pdf", "jpg", "jpeg", "png"];
         }
 
         /// <summary>
@@ -588,7 +588,7 @@ namespace InsuranceSys.Domain
             public const int DefaultMaxFilesPerRequest = 5;
 
             /// <summary>Default maximum customer-level documents.</summary>
-            public const int DefaultMaxFilesPerCustomer = 50;
+            public const int DefaultMaxFilesPerCustomer = 10;
 
             /// <summary>Default maximum documents on one policy.</summary>
             public const int DefaultMaxFilesPerPolicy = 25;
@@ -644,22 +644,22 @@ namespace InsuranceSys.Domain
             /// <summary>Default customer document types.</summary>
             public static readonly (string Code, string Label)[] DefaultCustomerDocumentTypes =
             [
-                ("Photo", "Photo"),
-                ("IdProof", "ID proof"),
-                ("AddressProof", "Address proof"),
-                ("PanCard", "PAN card"),
-                ("Other", "Other")
+                //("Photo", "Photo"),
+                //("IdProof", "ID proof"),
+                //("AddressProof", "Address proof"),
+                //("PanCard", "PAN card"),
+                //("Other", "Other")
             ];
 
             /// <summary>Default policy document types.</summary>
             public static readonly (string Code, string Label)[] DefaultPolicyDocumentTypes =
             [
-                ("PolicyCopy", "Policy copy"),
-                ("ProposalForm", "Proposal form"),
-                ("PreviousPolicy", "Previous policy"),
-                ("Invoice", "Invoice"),
-                ("ClaimDocument", "Claim document"),
-                ("Other", "Other")
+                //("PolicyCopy", "Policy copy"),
+                //("ProposalForm", "Proposal form"),
+                //("PreviousPolicy", "Previous policy"),
+                //("Invoice", "Invoice"),
+                //("ClaimDocument", "Claim document"),
+                //("Other", "Other")
             ];
         }
 

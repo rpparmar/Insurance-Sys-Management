@@ -566,7 +566,7 @@ Metadata is stored in tenant table `dbo.DocumentFiles`. `PolicyID` null means a 
 
 Upload flow in `IDocumentService`: validate the configured type, validate size/extension/signature, check the per-customer or per-policy count, build the key with `StorageKeyBuilder.BuildPolicyDocumentKey`, upload through `IFileStorageService`, then insert metadata. If the insert fails after the upload, the object is deleted. A multi-file request reports a result per file. The original file name is metadata only.
 
-`DocumentsController` routes: GET `Documents/List`, POST `Documents/Upload`, GET `Documents/Download` (302 to a pre-signed URL), POST `Documents/Delete`. Customer, policy, and document ids in URLs and form posts are encrypted tokens. Download and delete authorize the caller for the document's customer. Delete is a soft delete. When `DeleteObjectOnRemove` is true, the object is also removed from R2.
+`DocumentsController` routes: GET `Documents/List`, POST `Documents/Upload`, GET `Documents/Download` (inline view redirects to a pre-signed URL; attachment download returns the file from the app), POST `Documents/Delete`. Customer, policy, and document ids in URLs and form posts are encrypted tokens. Download and delete authorize the caller for the document's customer. Delete is a soft delete. When `DeleteObjectOnRemove` is true, the object is also removed from R2.
 
 The reusable UI is `Views/Customer/_DocumentsSection.cshtml` plus `wwwroot/js/pages/customer/documents.js`. `_CommonPolicyDetails` includes that partial once for every policy card. The browser reads limits from data attributes rendered from server options.
 
