@@ -605,6 +605,12 @@ namespace InsuranceSys.Domain
             /// <summary>Hint shown on an unsaved policy card.</summary>
             public const string SavePolicyBeforeAttach = "Save the policy to attach documents.";
 
+            /// <summary>Hint shown while a new customer can select documents that upload after save.</summary>
+            public const string UploadAfterCustomerSave = "Selected documents are uploaded after the customer is saved.";
+
+            /// <summary>Hint shown while a new policy can select documents that upload after save.</summary>
+            public const string UploadAfterPolicySave = "Selected documents are uploaded after the policy is saved.";
+
             /// <summary>Shown when the documents list is empty.</summary>
             public const string EmptyList = "No documents attached.";
 

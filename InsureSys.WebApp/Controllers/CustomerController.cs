@@ -182,9 +182,13 @@ namespace Insurancesys.web.Controllers
 
             if (!ModelState.IsValid)
             {
-                TempData["Message"] = resolution.IsValid
+                var invalidMessage = resolution.IsValid
                     ? "Please correct the errors and try again."
                     : Constants.SubUserMapping.SelectFromAgency;
+                if (WantsJsonSave())
+                    return Json(new { success = false, message = invalidMessage });
+
+                TempData["Message"] = invalidMessage;
                 TempData["RowsAffected"] = "0";
                 await PopulateCountryStateDropdownsAsync(model);
                 return View("AddEditCustomer", model);
@@ -193,33 +197,37 @@ namespace Insurancesys.web.Controllers
             var customer = await SaveOrUpdateCustomer(model, resolution.UserId);
             if (customer is null || customer.CustomerID <= 0)
             {
-                TempData["Message"] = "Failed to save customer. Please try again.";
+                const string saveFailed = "Failed to save customer. Please try again.";
+                if (WantsJsonSave())
+                    return Json(new { success = false, message = saveFailed });
+
+                TempData["Message"] = saveFailed;
                 TempData["RowsAffected"] = "0";
                 await PopulateCountryStateDropdownsAsync(model);
                 return View("AddEditCustomer", model);
             }
 
-            if (!model.IsEditMode && customer.CustomerID > 0)
-                TempData["Message"] = "Customer saved successfully.";
-            else
-                TempData["Message"] = "Customer updated successfully.";
-            TempData["RowsAffected"] = "1";
+            var savedMessage = !model.IsEditMode && customer.CustomerID > 0
+                ? "Customer saved successfully."
+                : "Customer updated successfully.";
+            var customerToken = Cryptography.EncryptUtf16UrlSafe(Convert.ToString(customer.CustomerID));
+            var redirectUrl = CustomerSaveRedirectUrl(model.SubmitType, customer);
 
-            if (string.IsNullOrWhiteSpace(model.SubmitType))
-                return RedirectToAction("ListOfCustomers");
-
-            if (model.SubmitType.Equals("customeronly", StringComparison.OrdinalIgnoreCase))
-                return RedirectToAction("ListOfCustomers");
-
-            if (model.SubmitType.Equals("customerwithpolicies", StringComparison.OrdinalIgnoreCase))
+            if (WantsJsonSave())
             {
-                var cid = !string.IsNullOrEmpty(customer.EncryptedCustomerId)
-                    ? customer.EncryptedCustomerId
-                    : Cryptography.EncryptUtf16UrlSafe(Convert.ToString(customer.CustomerID));
-                return RedirectToAction("ManagePolicies", new { cid });
+                return Json(new
+                {
+                    success = true,
+                    message = savedMessage,
+                    customerId = customer.CustomerID,
+                    customerToken,
+                    redirectUrl
+                });
             }
 
-            return RedirectToAction("ListOfCustomers");
+            TempData["Message"] = savedMessage;
+            TempData["RowsAffected"] = "1";
+            return Redirect(redirectUrl);
         }
 
         [HttpPost]
@@ -231,7 +239,11 @@ namespace Insurancesys.web.Controllers
             var activeTypeIds = await _insuranceTypeService.GetActiveInsuranceTypeIdsAsync();
             if (activeTypeIds == null || activeTypeIds.Count == 0)
             {
-                TempData["Message"] = "No active insurance types are configured in the system. Please configure insurance types before saving policies.";
+                const string noTypes = "No active insurance types are configured in the system. Please configure insurance types before saving policies.";
+                if (WantsJsonSave())
+                    return Json(new { success = false, message = noTypes });
+
+                TempData["Message"] = noTypes;
                 TempData["RowsAffected"] = "0";
                 await RepopulatePolicyDropdownsAsync(model);
                 model.InsuranceTypesForGrid = await BuildInsuranceTypesForGridAsync();
@@ -241,7 +253,11 @@ namespace Insurancesys.web.Controllers
 
             if (!await ValidatePostedPoliciesAgainstMasterAsync(model))
             {
-                TempData["Message"] = "One or more policies use an inactive or invalid insurance type.";
+                const string invalidType = "One or more policies use an inactive or invalid insurance type.";
+                if (WantsJsonSave())
+                    return Json(new { success = false, message = invalidType });
+
+                TempData["Message"] = invalidType;
                 TempData["RowsAffected"] = "0";
                 await RepopulatePolicyDropdownsAsync(model);
                 model.InsuranceTypesForGrid = await BuildInsuranceTypesForGridAsync();
@@ -251,7 +267,11 @@ namespace Insurancesys.web.Controllers
 
             if (!ModelState.IsValid)
             {
-                TempData["Message"] = "Please correct the errors and try again.";
+                const string invalidPolicies = "Please correct the errors and try again.";
+                if (WantsJsonSave())
+                    return Json(new { success = false, message = invalidPolicies });
+
+                TempData["Message"] = invalidPolicies;
                 TempData["RowsAffected"] = "0";
                 await RepopulatePolicyDropdownsAsync(model);
                 model.InsuranceTypesForGrid = await BuildInsuranceTypesForGridAsync();
@@ -263,7 +283,20 @@ namespace Insurancesys.web.Controllers
             foreach (var handler in _policyFormRegistry.All)
                 await handler.SavePostedAsync(model, customerId, agencyId);
 
-            TempData["Message"] = "Policy details saved successfully.";
+            const string policiesSaved = "Policy details saved successfully.";
+            if (WantsJsonSave())
+            {
+                return Json(new
+                {
+                    success = true,
+                    message = policiesSaved,
+                    customerToken = Cryptography.EncryptUtf16UrlSafe(Convert.ToString(customerId)),
+                    redirectUrl = Url.Action(nameof(ListOfCustomers)) ?? "/Customers",
+                    policies = SavedPolicyTokens(model)
+                });
+            }
+
+            TempData["Message"] = policiesSaved;
             TempData["RowsAffected"] = "1";
             return RedirectToAction(nameof(ListOfCustomers));
         }
@@ -689,6 +722,68 @@ namespace Insurancesys.web.Controllers
             else
             {
                 model.State = null;
+            }
+        }
+
+        /// <summary>
+        /// True when the browser asked to save first and upload documents only after that save succeeds.
+        /// </summary>
+        private bool WantsJsonSave() =>
+            string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Same destinations as the normal customer save redirect.
+        /// </summary>
+        private string CustomerSaveRedirectUrl(string? submitType, CustomerEntity customer)
+        {
+            if (string.Equals(submitType, "customerwithpolicies", StringComparison.OrdinalIgnoreCase))
+            {
+                var cid = !string.IsNullOrEmpty(customer.EncryptedCustomerId)
+                    ? customer.EncryptedCustomerId
+                    : Cryptography.EncryptUtf16UrlSafe(Convert.ToString(customer.CustomerID));
+                return Url.Action("ManagePolicies", new { cid }) ?? "/Customer/Policies";
+            }
+
+            return Url.Action(nameof(ListOfCustomers)) ?? "/Customers";
+        }
+
+        /// <summary>
+        /// Policy ids written back by save, keyed by the documents card owner on the policies form.
+        /// </summary>
+        private static List<object> SavedPolicyTokens(PolicyDetailsViewModel model)
+        {
+            var policies = new List<object>();
+            AddSavedPolicies(policies, "MotorPolicies", model.MotorPolicies);
+            AddSavedPolicies(policies, "HealthPolicies", model.HealthPolicies);
+            AddSavedPolicies(policies, "LifePolicies", model.LifePolicies);
+            AddSavedPolicies(policies, "PersonalAccidentPolicies", model.PersonalAccidentPolicies);
+            AddSavedPolicies(policies, "FirePolicies", model.FirePolicies);
+            AddSavedPolicies(policies, "BurglaryPolicies", model.BurglaryPolicies);
+            AddSavedPolicies(policies, "StandardPolicies", model.StandardPolicies);
+            return policies;
+        }
+
+        /// <summary>
+        /// Adds one saved policy token for each posted row that received a policy id.
+        /// </summary>
+        private static void AddSavedPolicies<TPolicy>(List<object> policies, string prefix, List<TPolicy>? items)
+            where TPolicy : class, ICommonPolicyForm
+        {
+            if (items == null)
+                return;
+
+            for (var index = 0; index < items.Count; index++)
+            {
+                var policyId = items[index].BasicDetails?.PolicyId ?? 0;
+                if (policyId <= 0)
+                    continue;
+
+                policies.Add(new
+                {
+                    owner = prefix + "[" + index + "]",
+                    policyId,
+                    policyToken = Cryptography.EncryptUtf16UrlSafe(Convert.ToString(policyId))
+                });
             }
         }
     }

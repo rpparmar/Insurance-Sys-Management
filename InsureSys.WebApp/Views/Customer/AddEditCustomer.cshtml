@@ -155,6 +155,7 @@
         ViewData["DocumentsCustomerId"] = Model.CustomerID;
         ViewData["DocumentsPolicyId"] = 0;
         ViewData["DocumentsPolicyScope"] = false;
+        ViewData["DocumentsPendingOwner"] = "customer";
     }
     @Html.AntiForgeryToken()
     @await Html.PartialAsync("_DocumentsSection")

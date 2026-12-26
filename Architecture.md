@@ -558,7 +558,7 @@ Registrations: `AmazonS3Client` as Singleton, `IFileStorageService` as Scoped, `
 
 ### Document management
 
-AgencyAdmin users attach, list, view, download, and remove documents on a saved customer (`AddEditCustomer`) and on each saved policy (`CustomerPolicies`). An unsaved customer or policy shows the documents card as read-only. SuperAdmin has no tenant database and receives Forbid on every `Documents` action. Agent and SuperAdmin receive Forbid. Customer pages still authorize AgencyAdmin.
+AgencyAdmin users attach, list, view, download, and remove documents on a saved customer (`AddEditCustomer`) and on each saved policy (`CustomerPolicies`). A new customer or policy can select documents on the same form. Those files stay in the browser until Save succeeds. The save request does not include the files. After the save returns the new customer or policy id, the browser uploads the selected documents to `Documents/Upload`. A failed save uploads nothing. A save with no selected documents still uses the normal form post. SuperAdmin has no tenant database and receives Forbid on every `Documents` action. Agent and SuperAdmin receive Forbid. Customer pages still authorize AgencyAdmin.
 
 Metadata is stored in tenant table `dbo.DocumentFiles`. `PolicyID` null means a customer-level document. Reads and writes filter by `AgencyID` and exclude `IsDeleted` rows. Soft-deleted customers or policies do not expose their documents. `020_DocumentFiles.sql` creates the table and procedures on an existing tenant. `001_TenentDB_Schema.sql` creates them for a new tenant. Startup does not run either script. `CustomerDocuments` is unchanged.
 
@@ -568,7 +568,7 @@ Upload flow in `IDocumentService`: validate the configured type, validate size/e
 
 `DocumentsController` routes: GET `Documents/List`, POST `Documents/Upload`, GET `Documents/Download` (inline view redirects to a pre-signed URL; attachment download returns the file from the app), POST `Documents/Delete`. Customer, policy, and document ids in URLs and form posts are encrypted tokens. Download and delete authorize the caller for the document's customer. Delete is a soft delete. When `DeleteObjectOnRemove` is true, the object is also removed from R2.
 
-The reusable UI is `Views/Customer/_DocumentsSection.cshtml` plus `wwwroot/js/pages/customer/documents.js`. `_CommonPolicyDetails` includes that partial once for every policy card. The browser reads limits from data attributes rendered from server options.
+The reusable UI is `Views/Customer/_DocumentsSection.cshtml` plus `wwwroot/js/pages/customer/documents.js`. `_CommonPolicyDetails` includes that partial once for every policy card. The browser reads limits from data attributes rendered from server options. When selected documents are present, `SaveCustomer` and `SavePolicies` accept `X-Requested-With: XMLHttpRequest` and return JSON with the saved ids and redirect URL. The page then uploads the documents and follows that redirect. If a document upload fails after the save, the customer or policy stays saved and the page remains open so the upload can be retried.
 
 ### SQL Script Organization
 
