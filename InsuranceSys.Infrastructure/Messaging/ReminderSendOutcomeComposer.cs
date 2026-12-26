@@ -7,9 +7,14 @@ namespace InsuranceSys.Infrastructure.Messaging;
 internal static class ReminderSendOutcomeComposer
 {
     /// <summary>Builds the success, already-sent, or blocked message for one click.</summary>
-    public static ReminderSendOutcome Compose(ReminderChannelAttempt email, ReminderChannelAttempt sms)
+    public static ReminderSendOutcome Compose(
+        ReminderChannelAttempt email,
+        ReminderChannelAttempt sms,
+        ReminderChannelAttempt? whatsApp = null)
     {
-        var attempts = new[] { email, sms };
+        var attempts = new List<ReminderChannelAttempt> { email, sms };
+        if (whatsApp != null)
+            attempts.Add(whatsApp);
         if (attempts.Any(attempt => attempt.Disposition == ReminderChannelDisposition.Sent))
             return Sent(attempts);
 

@@ -12,6 +12,7 @@ namespace Insurancesys.web.Models
         public bool IsDeleted { get; set; }
         public bool SmsReminderEnabled { get; set; } = true;
         public bool EmailReminderEnabled { get; set; } = true;
+        public bool WhatsAppReminderEnabled { get; set; }
         public DateTime CreatedOn { get; set; }
         public DateTime UpdatedOn { get; set; }
 

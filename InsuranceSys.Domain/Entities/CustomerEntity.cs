@@ -40,6 +40,9 @@ namespace InsuranceSys.Domain.Entities
         public bool SmsReminderEnabled { get; set; } = true;
         public bool EmailReminderEnabled { get; set; } = true;
 
+        /// <summary>WhatsApp is opt-in only. New customers start with this off.</summary>
+        public bool WhatsAppReminderEnabled { get; set; }
+
         /// <summary>
         /// The assignee's AgencyUsers.UserId.
         /// </summary>

@@ -13,6 +13,7 @@ using InsuranceSys.Infrastructure.Database.Interface;
 using InsuranceSys.Infrastructure.Logging;
 using InsuranceSys.Domain;
 using InsuranceSys.Infrastructure.Messaging;
+using InsuranceSys.Infrastructure.Messaging.Providers;
 using InsuranceSys.Infrastructure.Repositories;
 using InsuranceSys.Infrastructure.Storage;
 using InsuranceSys.Infrastructure.Utility;
@@ -304,7 +305,7 @@ namespace Insurancesys.web
             builder.Services.AddScoped<IDashboardReviewGridService, DashboardReviewGridRepository>();
             builder.Services.AddScoped<IAgencyCommunicationSettingsService, AgencyCommunicationSettingsRepository>();
             builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
-            builder.Services.AddHttpClient<ITextMessageSender, HttpTextMessageSender>(client =>
+            builder.Services.AddHttpClient(Constants.CommunicationSettings.MessagingHttpClientName, client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(Constants.CommunicationSettings.SmsHttpTimeoutSeconds);
             })
@@ -312,6 +313,19 @@ namespace Insurancesys.web
             {
                 AllowAutoRedirect = false
             });
+            builder.Services.AddSingleton<IMessagingProvider, GenericJsonGatewayProvider>();
+            builder.Services.AddSingleton<IMessagingProvider, Msg91Provider>();
+            builder.Services.AddSingleton<IMessagingProvider, Fast2SmsProvider>();
+            builder.Services.AddSingleton<IMessagingProviderRegistry, MessagingProviderRegistry>();
+            builder.Services.AddScoped<ITextMessageSender, ProviderTextMessageSender>();
+            builder.Services.AddScoped<IWhatsAppMessageSender, ProviderWhatsAppMessageSender>();
+            builder.Services.AddSingleton<IMessageTemplateRenderer, MessageTemplateRenderer>();
+            builder.Services.AddScoped<ReminderCandidateQuery>();
+            builder.Services.AddScoped<ReminderDeliveryService>();
+            builder.Services.AddOptions<MessagingOptions>()
+                .Bind(builder.Configuration.GetSection(MessagingOptions.SectionName))
+                .ValidateOnStart();
+            builder.Services.AddSingleton<IValidateOptions<MessagingOptions>, MessagingOptionsValidator>();
 
             // Object storage: validated R2 options, shared S3 client, scoped storage and upload validator.
             builder.Services.AddOptions<ObjectStorageOptions>()

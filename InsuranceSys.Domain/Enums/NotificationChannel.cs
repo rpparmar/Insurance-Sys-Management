@@ -9,5 +9,8 @@ public enum NotificationChannel
     Email = 0,
 
     /// <summary>Plain-text SMS.</summary>
-    Sms = 1
+    Sms = 1,
+
+    /// <summary>WhatsApp template message. Stored as the enum name, same as Email and Sms.</summary>
+    WhatsApp = 2
 }

@@ -86,6 +86,33 @@ namespace InsuranceSys.Infrastructure.Database
             return _context;
         }
 
+        /// <inheritdoc />
+        public async Task<EfdbContext> CreateForAgencyAsync(int agencyId, CancellationToken cancellationToken = default)
+        {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(EFdbContextProvider));
+            if (agencyId <= 0)
+                throw new InvalidOperationException("Agency id must be a positive value.");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var connectionString = await _tenantConnectionResolver.GetConnectionStringAsync(agencyId).ConfigureAwait(false);
+            var optionsBuilder = new DbContextOptionsBuilder<EfdbContext>();
+            optionsBuilder.AddInterceptors(new TenantAgencyStampInterceptor(agencyId));
+            optionsBuilder.UseSqlServer(
+                connectionString,
+                sqlOptions =>
+                {
+                    sqlOptions.EnableRetryOnFailure(
+                        maxRetryCount: 3,
+                        maxRetryDelay: TimeSpan.FromSeconds(5),
+                        errorNumbersToAdd: null);
+                    sqlOptions.CommandTimeout(30);
+                    sqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
+                });
+            optionsBuilder.UseModel(_sharedModel);
+            return new EfdbContext(optionsBuilder.Options);
+        }
+
         /// <summary>
         /// Gets the connection string for the current tenant
         /// </summary>

@@ -15,10 +15,15 @@ public static class KolkataReminderCalendar
 
     /// <summary>Today's calendar date in Asia/Kolkata.</summary>
     public static DateOnly Today(DateTime utcNow)
-    {
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc), Kolkata);
-        return DateOnly.FromDateTime(local);
-    }
+        => DateOnly.FromDateTime(ToLocal(utcNow));
+
+    /// <summary>The Kolkata local clock time for a UTC instant.</summary>
+    public static DateTime ToLocal(DateTime utcNow)
+        => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc), Kolkata);
+
+    /// <summary>Converts a Kolkata local clock time to UTC.</summary>
+    public static DateTime ToUtc(DateTime kolkataLocal)
+        => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(kolkataLocal, DateTimeKind.Unspecified), Kolkata);
 
     /// <summary>True when <paramref name="date"/> is today or no later than <paramref name="windowDays"/> after today.</summary>
     public static bool IsOnOrWithin(DateOnly date, DateOnly today, int windowDays)
