@@ -265,6 +265,7 @@ namespace InsuranceSys.Infrastructure.Repositories
                 existing.IsActive = incoming.IsActive;
                 existing.SmsReminderEnabled = incoming.SmsReminderEnabled;
                 existing.EmailReminderEnabled = incoming.EmailReminderEnabled;
+                existing.WhatsAppReminderEnabled = incoming.WhatsAppReminderEnabled;
                 existing.AssignedTo = incoming.AssignedTo;
                 if (existing.AgencyID is null)
                     existing.AgencyID = incoming.AgencyID;
@@ -365,6 +366,7 @@ namespace InsuranceSys.Infrastructure.Repositories
                 existing.NCB = policyDetails.NCB;
                 existing.Dealer = policyDetails.Dealer;
                 existing.SM = policyDetails.SM;
+                existing.RenewalWhatsAppEnabled = policyDetails.RenewalWhatsAppEnabled;
                 existing.IsActive = policyDetails.IsActive;
                 existing.UpdatedOn = DateTime.UtcNow;
 

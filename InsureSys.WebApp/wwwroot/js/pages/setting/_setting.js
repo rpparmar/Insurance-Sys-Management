@@ -193,6 +193,166 @@
             this.$page.on('click', '#btnSendTestEmail', function () {
                 self.sendTestEmail($(this));
             });
+
+            this.$page.on('click', '#btnSaveSmsSettings', function () {
+                self.saveSmsSettings($(this));
+            });
+
+            this.$page.on('click', '#btnSendTestSms', function () {
+                self.sendTestSms($(this));
+            });
+
+            this.$page.on('click', '#btnSaveWhatsAppSettings', function () {
+                self.saveWhatsAppSettings($(this));
+            });
+
+            this.$page.on('click', '#btnSendTestWhatsApp', function () {
+                self.sendTestWhatsApp($(this));
+            });
+
+            this.$page.on('click', '#btnSaveTemplate', function () {
+                self.saveTemplate($(this));
+            });
+
+            this.$page.on('click', '.js-edit-template', function () {
+                self.editTemplate($(this));
+            });
+
+            this.$page.on('click', '.js-toggle-template', function () {
+                self.toggleTemplate($(this));
+            });
+
+            this.$page.on('change', '#smsProviderKey', function () {
+                self.toggleSmsProviderFields();
+            });
+
+            this.$page.on('change', '#whatsAppProviderKey', function () {
+                self.toggleWhatsAppProviderFields();
+            });
+
+            this.toggleSmsProviderFields();
+            this.toggleWhatsAppProviderFields();
+        },
+
+        toggleSmsProviderFields: function () {
+            const provider = this.$page.find('#smsProviderKey').val();
+            const isGeneric = provider === 'generic';
+            this.$page.find('.js-sms-generic').toggle(isGeneric);
+            this.$page.find('.js-sms-provider-field').each(function () {
+                $(this).toggle($(this).attr('data-provider') === provider);
+            });
+        },
+
+        toggleWhatsAppProviderFields: function () {
+            const provider = this.$page.find('#whatsAppProviderKey').val();
+            this.$page.find('.js-whatsapp-provider-field').each(function () {
+                $(this).toggle($(this).attr('data-provider') === provider);
+            });
+        },
+
+        saveSmsSettings: function ($button) {
+            const self = this;
+            this.setBusy($button, true);
+            this.post('/Settings/SaveSmsSettings', this.$page.find('#frmSettings').serialize()).done(function (data, _status, xhr) {
+                self.showResult(self.readResult(data, xhr), xhr);
+            }).fail(function (xhr) {
+                self.showResult(self.readResult(null, xhr), xhr);
+            }).always(function () {
+                self.setBusy($button, false);
+            });
+        },
+
+        sendTestSms: function ($button) {
+            const self = this;
+            const phone = this.$page.find('[name="TestRecipientPhone"]').val();
+            const occasion = this.$page.find('#smsTestOccasion').val();
+            const provider = this.$page.find('#smsProviderKey').val();
+            const url = provider === 'generic' ? '/Settings/SendTestSms' : '/Settings/SendTestSmsWithTemplate';
+            this.setBusy($button, true);
+            this.post(url, {
+                testRecipientPhone: phone,
+                testOccasion: occasion
+            }).done(function (response, _status, xhr) {
+                self.showResult(self.readResult(response, xhr), xhr);
+            }).fail(function (xhr) {
+                self.showResult(self.readResult(null, xhr), xhr);
+            }).always(function () {
+                self.setBusy($button, false);
+            });
+        },
+
+        saveWhatsAppSettings: function ($button) {
+            const self = this;
+            this.setBusy($button, true);
+            this.post('/Settings/SaveWhatsAppSettings', this.$page.find('#frmSettings').serialize()).done(function (data, _status, xhr) {
+                self.showResult(self.readResult(data, xhr), xhr);
+            }).fail(function (xhr) {
+                self.showResult(self.readResult(null, xhr), xhr);
+            }).always(function () {
+                self.setBusy($button, false);
+            });
+        },
+
+        sendTestWhatsApp: function ($button) {
+            const self = this;
+            this.setBusy($button, true);
+            this.post('/Settings/SendTestWhatsApp', {
+                testRecipientPhone: this.$page.find('[name="TestRecipientPhone"]').val(),
+                testOccasion: this.$page.find('#smsTestOccasion').val()
+            }).done(function (response, _status, xhr) {
+                self.showResult(self.readResult(response, xhr), xhr);
+            }).fail(function (xhr) {
+                self.showResult(self.readResult(null, xhr), xhr);
+            }).always(function () {
+                self.setBusy($button, false);
+            });
+        },
+
+        saveTemplate: function ($button) {
+            const self = this;
+            this.setBusy($button, true);
+            this.post('/Settings/SaveTemplate', {
+                AgencyMessageTemplateId: this.$page.find('#templateId').val(),
+                Channel: this.$page.find('#templateChannel').val(),
+                Occasion: this.$page.find('#templateOccasion').val(),
+                ProviderTemplateId: this.$page.find('[name="TemplateProviderId"]').val(),
+                BodyText: this.$page.find('[name="TemplateBodyText"]').val(),
+                VariableOrder: this.$page.find('[name="TemplateVariableOrder"]').val(),
+                IsActive: true
+            }).done(function (data, _status, xhr) {
+                self.showResult(self.readResult(data, xhr), xhr);
+                if (data && data.success) {
+                    window.location.reload();
+                }
+            }).fail(function (xhr) {
+                self.showResult(self.readResult(null, xhr), xhr);
+            }).always(function () {
+                self.setBusy($button, false);
+            });
+        },
+
+        editTemplate: function ($button) {
+            this.$page.find('#templateId').val($button.attr('data-id'));
+            this.$page.find('#templateChannel').val($button.attr('data-channel'));
+            this.$page.find('#templateOccasion').val($button.attr('data-occasion'));
+            this.$page.find('[name="TemplateProviderId"]').val($button.attr('data-provider-id'));
+            this.$page.find('[name="TemplateBodyText"]').val($button.attr('data-body'));
+            this.$page.find('[name="TemplateVariableOrder"]').val($button.attr('data-order'));
+        },
+
+        toggleTemplate: function ($button) {
+            const self = this;
+            this.post('/Settings/SetTemplateActive', {
+                templateId: $button.attr('data-id'),
+                isActive: $button.attr('data-active')
+            }).done(function (data, _status, xhr) {
+                self.showResult(self.readResult(data, xhr), xhr);
+                if (data && data.success) {
+                    window.location.reload();
+                }
+            }).fail(function (xhr) {
+                self.showResult(self.readResult(null, xhr), xhr);
+            });
         },
 
         post: function (url, data) {
@@ -286,7 +446,28 @@
             const formData = this.$page.find('#frmSettings').serialize();
             this.setBusy($button, true);
             this.post('/Settings/SaveEmailSettings', formData).done(function (data, _status, xhr) {
-                self.showResult(self.readResult(data, xhr), xhr);
+                const emailResult = self.readResult(data, xhr);
+                self.post('/Settings/SaveSmsSettings', formData).done(function (smsData, _smsStatus, smsXhr) {
+                    const smsResult = self.readResult(smsData, smsXhr);
+                    if (emailResult && emailResult.success && smsResult && smsResult.success) {
+                        self.showResult(smsResult, smsXhr);
+                        return;
+                    }
+
+                    if (emailResult && !emailResult.success) {
+                        self.showResult(emailResult, xhr);
+                    }
+
+                    if (smsResult && !smsResult.success) {
+                        self.showResult(smsResult, smsXhr);
+                    }
+                }).fail(function (smsXhr) {
+                    if (emailResult && emailResult.success) {
+                        toastr.success(emailResult.message || 'Saved.');
+                    }
+
+                    self.showResult(self.readResult(null, smsXhr), smsXhr);
+                });
             }).fail(function (xhr) {
                 if (self.showFieldErrors(xhr.responseJSON && xhr.responseJSON.errors)) {
                     return;

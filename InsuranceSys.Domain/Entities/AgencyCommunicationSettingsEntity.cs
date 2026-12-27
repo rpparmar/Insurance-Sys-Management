@@ -53,6 +53,24 @@ namespace InsuranceSys.Domain.Entities
         /// <summary>AES ciphertext of the SMS API key. Never plaintext.</summary>
         public string SmsApiKeyProtected { get; set; } = string.Empty;
 
+        /// <summary>Stable SMS provider key. Existing rows read as generic.</summary>
+        public string SmsProviderKey { get; set; } = "generic";
+
+        /// <summary>AES ciphertext of SMS provider fields that are not the legacy URL and API key.</summary>
+        public string? SmsProviderConfigProtected { get; set; }
+
+        /// <summary>When false, WhatsApp sends are refused before any HTTP call.</summary>
+        public bool WhatsAppEnabled { get; set; }
+
+        /// <summary>Stable WhatsApp provider key. Null until the agency saves one.</summary>
+        public string? WhatsAppProviderKey { get; set; }
+
+        /// <summary>WhatsApp sender id or integrated number.</summary>
+        public string? WhatsAppSenderId { get; set; }
+
+        /// <summary>AES ciphertext of WhatsApp provider fields.</summary>
+        public string? WhatsAppProviderConfigProtected { get; set; }
+
         /// <summary>UTC time the row was first saved.</summary>
         public DateTime? CreatedOn { get; set; }
 

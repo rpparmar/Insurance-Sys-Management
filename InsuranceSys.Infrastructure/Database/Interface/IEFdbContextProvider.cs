@@ -16,5 +16,11 @@ namespace InsuranceSys.Infrastructure.Database.Interface
         /// Gets the tenant's connection string
         /// </summary>
         Task<string> GetConnectionStringAsync();
+
+        /// <summary>
+        /// Builds a context for an explicit agency id. Does not replace the request-scoped context.
+        /// The caller disposes the returned context.
+        /// </summary>
+        Task<EfdbContext> CreateForAgencyAsync(int agencyId, CancellationToken cancellationToken = default);
     }
 }

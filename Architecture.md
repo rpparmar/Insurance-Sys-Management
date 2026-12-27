@@ -161,7 +161,7 @@ Current API endpoints:
 - `Repositories/` — 15 repository implementations:
   - Master DB repos: `MasterLoginRepository`, `AgencyOnboardingRepository`, `SubUsersRepository`
   - Tenant DB repos: `CustomerRepository`, `LeadRepository`, `LeadStatusRepository`, `InsuranceTypeRepository`, `CompanyRepository`, `CountryRepository`, `StateRepository`, `DropDownBinderRepository`, `LoginRepository`, `AgencyCommunicationSettingsRepository`, `DashboardReminderReviewRepository`, `DashboardReviewGridRepository`
-- `Messaging/` — `SmtpEmailSender` (MailKit) implements `IEmailSender`; `HttpTextMessageSender` implements `ITextMessageSender`
+- `Messaging/` — `SmtpEmailSender` (MailKit) implements `IEmailSender`; `ProviderTextMessageSender` implements `ITextMessageSender`; `ProviderWhatsAppMessageSender` implements `IWhatsAppMessageSender`; adapters `GenericJsonGatewayProvider`, `Msg91Provider`, and `Fast2SmsProvider` implement `IMessagingProvider`
 - `Storage/` — `R2FileStorageService` implements `IFileStorageService`; `UploadContentValidator` implements `IUploadContentValidator`
 - `Database/` — dual DB access:
   - EF Core: `EfdbContext` (tenant; DbSets include `EFFirePolicyRiskDetails`, `EFBurglaryPolicyRiskDetails`, `EFAgencyCommunicationSettings`, and `EFCustomerNotificationLogs`), `MasterDbContext` (master), `EFdbContextProvider`. `EfdbContextDesignTimeFactory.cs` is compiled for EF Core tools. It uses a placeholder connection and does not open a tenant database.
@@ -294,16 +294,33 @@ All roles can change their password via `AccountController.ChangePassword`:
 
 ### Settings
 
-`SettingController` configures the agency email gateway only. SMS columns remain on the tenant row for a later screen and are not shown or validated on this page. Customer reminders are sent by a person from the dashboard. This page does not schedule messages, read renewal switches, or send a customer birthday, anniversary, or renewal message.
+`SettingController` configures the agency email gateway, SMS provider, WhatsApp provider, and message templates. Customer reminders are sent by a person from the dashboard. The dashboard GET does not send.
 
-An AgencyAdmin GET loads the single tenant row `AgencyCommunicationSettings` (`AgencyCommunicationSettingsEntity` on `EfdbContext` only). SMTP password and SMS API key are stored only as ciphertext from the existing `Cryptography` helper. `GetAsync` replaces both secrets with empty strings, and the form never displays them. A later save that posts a blank password or API key keeps the stored ciphertext. A new value is encrypted before it is written. Secrets are not stored on `AgencyDetails`, in appsettings, or in a log.
+An AgencyAdmin GET loads the single tenant row `AgencyCommunicationSettings` (`AgencyCommunicationSettingsEntity` on `EfdbContext` only). SMTP password, SMS API key, and provider secrets are stored only as ciphertext from the existing `Cryptography` helper. `GetAsync` replaces secrets with empty strings, and the form never displays them. A later save that posts a blank secret keeps the stored ciphertext. A new value is encrypted before it is written. Secrets are not stored on `AgencyDetails`, in appsettings, or in a log.
 
 - `IAgencyCommunicationSettingsService` (`AgencyCommunicationSettingsRepository`) reads and saves that row in the current tenant database.
 - `IEmailSender` (`SmtpEmailSender`, MailKit) sends through the saved SMTP host, port, credentials, domain, SSL flag, timeout, and from-address. The password is decrypted only inside the sender, immediately before the network call.
-- `ITextMessageSender` (`HttpTextMessageSender`) posts one JSON body (`sender`, `to`, `text`) to the saved HTTPS gateway with the decrypted key in the `X-Api-Key` header. If SMS is disabled or the gateway URL is empty, the result fails and no HTTP call is made.
-- AgencyAdmin `POST` actions `SaveEmailSettings` and `SendTestEmail` are anti-forgery protected. Field validation is shown by the form validator beside the input. A settings-test email uses the saved SMTP row. `SaveSmsSettings` and `SendTestSms` remain for a later screen and are not posted by this page.
-- SuperAdmin may open the page. Any save or test post uses `/Account/AccessDenied` and does not resolve a tenant connection.
-- Existing tenant databases get the table from `InsuranceSys.Infrastructure/App_Data/SPs/010_AgencyCommunicationSettings.sql`. The EF migration `AddAgencyCommunicationSettings` is not applied by the application.
+- `IMessagingProviderRegistry` resolves `generic`, `msg91`, or `fast2sms`. Adding a provider is one `IMessagingProvider` class plus one DI registration. The settings page builds fields from `ConfigFields`.
+- `ITextMessageSender` (`ProviderTextMessageSender`) reads `SmsProviderKey` and sends through the registry. A `generic` agency still posts `{sender,to,text}` with `X-Api-Key` to the saved HTTPS URL. Existing agencies with a saved gateway URL and API key keep working.
+- `IWhatsAppMessageSender` sends through a WhatsApp-capable provider. WhatsApp never falls back to free text.
+- AgencyAdmin `POST` actions are anti-forgery protected. SuperAdmin save, test, and template posts return Forbid and do not resolve a tenant connection.
+- Existing tenant databases get the original table from `010_AgencyCommunicationSettings.sql` and the provider columns from `021_MessagingProviders.sql`. Startup does not run those scripts.
+
+### Messaging providers
+
+`IMessagingProvider` exposes `ProviderKey`, `DisplayName`, `SupportedChannels`, `ConfigFields`, and `SendAsync`. `ProviderSendRequest` carries the channel, recipient, sender, template id, rendered text, ordered variables, and decrypted config for one call. `ProviderSendResult` carries success, provider message id, a short error code, a safe message, and whether a later automatic run may retry. Provider response bodies and credentials are never copied into the result.
+
+Adapters live in `InsuranceSys.Infrastructure/Messaging/Providers`:
+
+- `generic` — SMS only. Same JSON fields, `X-Api-Key` header, HTTPS-only public-address checks, no-redirect client, and 30 second timeout as the previous sender.
+- `msg91` — SMS via `POST https://control.msg91.com/api/v5/flow` with the `authkey` header, `template_id`, and `recipients[].mobiles` plus `VAR1`…; WhatsApp via `POST https://control.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/` with `integrated_number` and template `body_1`….
+- `fast2sms` — SMS DLT route `POST https://www.fast2sms.com/dev/bulkV2` with the `authorization` header, `route=dlt`, `sender_id`, Message ID in `message`, pipe-separated `variables_values`, and 10-digit `numbers`.
+
+Every adapter uses the shared named HttpClient and `OutboundGatewayGuard`. Fixed-host providers also check a hard-coded allow-list. Logs keep the provider key, channel, error code, and agency id only.
+
+Templates live in `dbo.AgencyMessageTemplates`. Tokens are `{{FirstName}}`, `{{PolicyNumber}}`, and `{{DueDate}}`. SMS with no active template falls back to `CustomerReminderTemplates`. WhatsApp with no active template is skipped with "No approved WhatsApp template is set for this occasion."
+
+`ReminderDeliveryService` qualifies, plans, sends, and logs email, SMS, and WhatsApp for the dashboard. WhatsApp requires `CustomersInfo.WhatsAppReminderEnabled`, and for a due reminder also `PolicyDetails.RenewalWhatsAppEnabled`. A Sent log row is never sent again. There is no clock or automatic send.
 
 ### Dashboard reminder review
 
@@ -317,7 +334,7 @@ Each sales chart card shows the listing spinner until that chart's ApexCharts re
 
 An existing tenant must have `Dashboard_PolicyRenewals_GetAll.sql` and `019_DashboardOccasions_GetAll.sql` applied by hand. `001_TenentDB_Schema.sql` creates `Dashboard_Occasions_GetAll` for a new tenant. Startup does not run either script. `Dashboard_Birthdays_GetAll` and `Dashboard_Anniversaries_GetAll` remain in the schema and are no longer called.
 
-A person sends the reminder from the row. There is no clock, hosted service, or automatic send, and the dashboard GET does not send. Renewal uses the customer channel switch (`Customer.SmsReminderEnabled` or `Customer.EmailReminderEnabled`) and the matching policy switch (`PolicyDetails.RenewalSmsEnabled` or `PolicyDetails.RenewalEmailEnabled`). Birthday and anniversary use the customer channel switch only.
+A person sends the reminder from the row. The dashboard GET does not send. Renewal uses the customer channel switch (`Customer.SmsReminderEnabled`, `Customer.EmailReminderEnabled`, or `Customer.WhatsAppReminderEnabled`) and the matching policy switch (`PolicyDetails.RenewalSmsEnabled`, `PolicyDetails.RenewalEmailEnabled`, or `PolicyDetails.RenewalWhatsAppEnabled`). Birthday and anniversary use the customer channel switch only. WhatsApp stays off until the customer opts in. There is no clock, hosted service, or automatic send.
 
 Each attempt writes one `CustomerNotificationLog` row per customer, policy, channel, occasion, and date. Birthday and anniversary store policy id 0. A row already marked Sent is not sent again. Dates use Asia/Kolkata. A 29 February birthday or anniversary is shown on 28 February when that year is not a leap year. Plain-text copy is `CustomerReminderTemplates`; the page does not post the message body. Apply `011_CustomerNotificationLog.sql` on each existing tenant. Startup does not run it, and the EF migration `AddCustomerNotificationLog` is not a substitute for that script on a database restored from the `.bak`.
 
@@ -332,7 +349,7 @@ Each attempt writes one `CustomerNotificationLog` row per customer, policy, chan
 ### Encryption & Security
 
 - **Tenant DB passwords**: AES-256-CBC encryption via `Cryptography.cs` with PBKDF2 key derivation. Master key loaded from `appsettings.json` (`Encryption:MasterKey`) on startup via `Cryptography.Initialize()`.
-- **Agency gateway secrets**: the SMTP password and SMS API key use the same `Cryptography.EncryptUtf16` / `DecryptUtf16` helper. Ciphertext is stored only on `AgencyCommunicationSettings`.
+- **Agency gateway secrets**: the SMTP password, SMS API key, and provider config JSON use the same `Cryptography.EncryptUtf16` / `DecryptUtf16` helper. Ciphertext is stored only on `AgencyCommunicationSettings`. Secrets are decrypted only inside the send call. Phone numbers in logs keep the last four digits.
 - **User passwords**: PBKDF2-SHA256 with 100K iterations and 16-byte random salt via `PasswordHasher.cs`. Hash and salt stored separately in `AgencyUsers`.
 - **Customer IDs**: AES-encrypted URL-safe tokens via `Cryptography.EncryptUtf16UrlSafe()` / `DecryptUtf16()`. Stored as `EncryptedCustomerId` on the customer row and used in query strings (`/Customer/Policies?cid=`), edit URLs (`/Customer/Edit/{id}`), and `HttpDelete Customer/Delete`. Never put raw numeric `CustomerID` in public links.
 

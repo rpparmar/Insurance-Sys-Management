@@ -346,6 +346,7 @@ public sealed class CustomerWorkbookImporter
             IsActive = true,
             SmsReminderEnabled = true,
             EmailReminderEnabled = true,
+            WhatsAppReminderEnabled = false,
             CreatedByUserId = createdByUserId,
             AgencyID = agencyId
         });

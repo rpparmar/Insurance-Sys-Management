@@ -3,6 +3,7 @@ using Insurancesys.web.Models;
 using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain;
+using InsuranceSys.Domain.Enums;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,15 +21,19 @@ public class SettingController : Controller
     #region Fields & Constants
 
     private readonly IAgencyCommunicationSettingsService _settingsService;
+    private readonly IMessagingProviderRegistry _providerRegistry;
 
     #endregion
 
     #region Constructor
 
     /// <summary>Creates the controller.</summary>
-    public SettingController(IAgencyCommunicationSettingsService settingsService)
+    public SettingController(
+        IAgencyCommunicationSettingsService settingsService,
+        IMessagingProviderRegistry providerRegistry)
     {
         _settingsService = settingsService;
+        _providerRegistry = providerRegistry;
     }
 
     #endregion
@@ -47,7 +52,7 @@ public class SettingController : Controller
             return View(new SettingsViewModel());
 
         var settings = await _settingsService.GetAsync(cancellationToken);
-        return View(ToViewModel(settings));
+        return View(ToViewModel(settings, _providerRegistry));
     }
 
     /// <summary>Saves SMTP fields for the signed-in agency. A blank password keeps the stored password.</summary>
@@ -84,6 +89,57 @@ public class SettingController : Controller
 
         await _settingsService.SaveSmsAsync(ToSmsDto(smsSettings), cancellationToken);
         return Json(new { success = true, message = Constants.CommunicationMessages.SmsSettingsSaved });
+    }
+
+    /// <summary>Saves WhatsApp fields for the signed-in agency. A blank secret keeps the stored value.</summary>
+    [Authorize(
+        AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
+        Roles = "AgencyAdmin")]
+    [HttpPost("Settings/SaveWhatsAppSettings")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveWhatsAppSettings(WhatsAppSettingsViewModel whatsAppSettings, CancellationToken cancellationToken)
+    {
+        if (!CanUseTenantStore())
+            return Forbid();
+
+        await _settingsService.SaveWhatsAppAsync(ToWhatsAppDto(whatsAppSettings), cancellationToken);
+        return Json(new { success = true, message = Constants.CommunicationMessages.WhatsAppSettingsSaved });
+    }
+
+    /// <summary>Saves one message template after token validation.</summary>
+    [Authorize(
+        AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
+        Roles = "AgencyAdmin")]
+    [HttpPost("Settings/SaveTemplate")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveTemplate(MessageTemplateViewModel template, CancellationToken cancellationToken)
+    {
+        if (!CanUseTenantStore())
+            return Forbid();
+
+        if (!ModelState.IsValid)
+            return BadRequest(new { success = false, message = FirstModelError() });
+
+        var error = await _settingsService.SaveTemplateAsync(ToTemplateDto(template), cancellationToken);
+        if (error != null)
+            return Json(new { success = false, message = error });
+
+        return Json(new { success = true, message = Constants.CommunicationMessages.MessageTemplateSaved });
+    }
+
+    /// <summary>Activates or deactivates one message template.</summary>
+    [Authorize(
+        AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
+        Roles = "AgencyAdmin")]
+    [HttpPost("Settings/SetTemplateActive")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetTemplateActive(int templateId, bool isActive, CancellationToken cancellationToken)
+    {
+        if (!CanUseTenantStore())
+            return Forbid();
+
+        await _settingsService.SetTemplateActiveAsync(templateId, isActive, cancellationToken);
+        return Json(new { success = true, message = Constants.CommunicationMessages.MessageTemplateSaved });
     }
 
     /// <summary>Sends one settings-test email to the posted recipient using the saved SMTP settings.</summary>
@@ -144,6 +200,54 @@ public class SettingController : Controller
         });
     }
 
+    /// <summary>Sends one settings-test SMS using the selected occasion template when the provider needs one.</summary>
+    [Authorize(
+        AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
+        Roles = "AgencyAdmin")]
+    [HttpPost("Settings/SendTestSmsWithTemplate")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendTestSmsWithTemplate(
+        string testRecipientPhone,
+        string testOccasion,
+        CancellationToken cancellationToken)
+    {
+        if (!CanUseTenantStore())
+            return Forbid();
+
+        var result = await _settingsService.SendTestSmsAsync(testRecipientPhone, testOccasion, cancellationToken);
+        return Json(new
+        {
+            success = result.Success,
+            message = result.Success
+                ? Constants.CommunicationMessages.SettingsTestSmsSent
+                : result.ErrorMessage
+        });
+    }
+
+    /// <summary>Sends one settings-test WhatsApp message using the selected occasion template.</summary>
+    [Authorize(
+        AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme,
+        Roles = "AgencyAdmin")]
+    [HttpPost("Settings/SendTestWhatsApp")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendTestWhatsApp(
+        string testRecipientPhone,
+        string testOccasion,
+        CancellationToken cancellationToken)
+    {
+        if (!CanUseTenantStore())
+            return Forbid();
+
+        var result = await _settingsService.SendTestWhatsAppAsync(testRecipientPhone, testOccasion, cancellationToken);
+        return Json(new
+        {
+            success = result.Success,
+            message = result.Success
+                ? Constants.CommunicationMessages.SettingsTestWhatsAppSent
+                : result.ErrorMessage
+        });
+    }
+
     #endregion
 
     #region Private Helpers
@@ -162,7 +266,7 @@ public class SettingController : Controller
     }
 
     /// <summary>Copies saved fields onto the page model and leaves both secret inputs empty.</summary>
-    private static SettingsViewModel ToViewModel(AgencyCommunicationSettingsDto settings)
+    private static SettingsViewModel ToViewModel(AgencyCommunicationSettingsDto settings, IMessagingProviderRegistry registry)
     {
         return new SettingsViewModel
         {
@@ -177,9 +281,55 @@ public class SettingController : Controller
                 UseSsl = settings.Email.UseSsl,
                 SendAsAddress = settings.Email.SendAsAddress,
                 ReportingEmailAddress = settings.Email.ReportingEmailAddress
-            }
+            },
+            SmsSettings = new SmsSettingsViewModel
+            {
+                SmsEnabled = settings.Sms.SmsEnabled,
+                ProviderKey = settings.Sms.ProviderKey,
+                SmsGatewayUrl = settings.Sms.SmsGatewayUrl,
+                SmsSenderId = settings.Sms.SmsSenderId,
+                ApiKey = string.Empty,
+                HasSavedApiKey = settings.Sms.HasSavedApiKey,
+                ProviderFields = settings.Sms.ProviderFields,
+                SavedSecretFields = settings.Sms.SavedSecretFields
+            },
+            WhatsAppSettings = new WhatsAppSettingsViewModel
+            {
+                WhatsAppEnabled = settings.WhatsApp.WhatsAppEnabled,
+                ProviderKey = settings.WhatsApp.ProviderKey,
+                SenderId = settings.WhatsApp.SenderId,
+                ProviderFields = settings.WhatsApp.ProviderFields,
+                SavedSecretFields = settings.WhatsApp.SavedSecretFields
+            },
+            Templates = settings.Templates.Select(template => new MessageTemplateViewModel
+            {
+                AgencyMessageTemplateId = template.AgencyMessageTemplateId,
+                Channel = template.Channel,
+                Occasion = template.Occasion,
+                ProviderTemplateId = template.ProviderTemplateId,
+                BodyText = template.BodyText,
+                VariableOrder = template.VariableOrder,
+                ProviderVariableNames = template.ProviderVariableNames,
+                IsActive = template.IsActive
+            }).ToList(),
+            SmsProviders = registry.Providers
+                .Where(provider => provider.SupportedChannels.Contains(NotificationChannel.Sms))
+                .Select(ToProviderOption)
+                .ToList(),
+            WhatsAppProviders = registry.Providers
+                .Where(provider => provider.SupportedChannels.Contains(NotificationChannel.WhatsApp))
+                .Select(ToProviderOption)
+                .ToList()
         };
     }
+
+    private static ProviderOptionViewModel ToProviderOption(IMessagingProvider provider)
+        => new()
+        {
+            ProviderKey = provider.ProviderKey,
+            DisplayName = provider.DisplayName,
+            ConfigFields = provider.ConfigFields
+        };
 
     /// <summary>Maps the posted SMTP form onto the save DTO. The password is not written back to the page.</summary>
     private static AgencyEmailSettingsDto ToEmailDto(EmailSettingsViewModel emailSettings)
@@ -204,9 +354,37 @@ public class SettingController : Controller
         return new AgencySmsSettingsDto
         {
             SmsEnabled = smsSettings.SmsEnabled,
+            ProviderKey = smsSettings.ProviderKey,
             SmsGatewayUrl = smsSettings.SmsGatewayUrl,
             SmsSenderId = smsSettings.SmsSenderId,
-            ApiKey = smsSettings.ApiKey
+            ApiKey = smsSettings.ApiKey,
+            ProviderFields = smsSettings.ProviderFields ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        };
+    }
+
+    private static AgencyWhatsAppSettingsDto ToWhatsAppDto(WhatsAppSettingsViewModel whatsAppSettings)
+    {
+        return new AgencyWhatsAppSettingsDto
+        {
+            WhatsAppEnabled = whatsAppSettings.WhatsAppEnabled,
+            ProviderKey = whatsAppSettings.ProviderKey ?? string.Empty,
+            SenderId = whatsAppSettings.SenderId ?? string.Empty,
+            ProviderFields = whatsAppSettings.ProviderFields ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        };
+    }
+
+    private static AgencyMessageTemplateDto ToTemplateDto(MessageTemplateViewModel template)
+    {
+        return new AgencyMessageTemplateDto
+        {
+            AgencyMessageTemplateId = template.AgencyMessageTemplateId,
+            Channel = template.Channel,
+            Occasion = template.Occasion,
+            ProviderTemplateId = template.ProviderTemplateId,
+            BodyText = template.BodyText,
+            VariableOrder = template.VariableOrder,
+            ProviderVariableNames = template.ProviderVariableNames,
+            IsActive = template.IsActive
         };
     }
 

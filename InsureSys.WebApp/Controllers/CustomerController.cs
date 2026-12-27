@@ -365,7 +365,9 @@ namespace Insurancesys.web.Controllers
             var basic = new PolicyBasicDetailsViewModel
             {
                 InsuranceTypeID = insuranceTypeId,
-                PolicyTermYears = 1
+                PolicyTermYears = 1,
+                RenewalSmsEnabled = true,
+                RenewalWhatsAppEnabled = true
             };
             basic.CompanySelectList = await GetCompanySelectListAsync(basic.InsuranceTypeID, basic.Company);
 

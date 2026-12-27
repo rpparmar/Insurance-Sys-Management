@@ -51,6 +51,12 @@ namespace Insurancesys.web.Models
         public string? Dealer { get; set; }
         public string? SM { get; set; }
 
+        /// <summary>When false, a renewal SMS is not sent for this policy.</summary>
+        public bool RenewalSmsEnabled { get; set; } = true;
+
+        /// <summary>When false, a renewal WhatsApp message is not sent for this policy.</summary>
+        public bool RenewalWhatsAppEnabled { get; set; } = true;
+
         public bool IsActive { get; set; }
         public bool IsDeleted { get; set; }
         public DateTime? CreatedOn { get; set; }

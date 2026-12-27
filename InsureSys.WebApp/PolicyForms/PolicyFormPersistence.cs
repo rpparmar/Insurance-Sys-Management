@@ -40,6 +40,7 @@ namespace Insurancesys.web.PolicyForms
                 NCB = source.NCB,
                 Dealer = source.Dealer,
                 SM = source.SM,
+                RenewalWhatsAppEnabled = source.RenewalWhatsAppEnabled,
                 CreatedOn = DateTime.UtcNow,
                 UpdatedOn = DateTime.UtcNow,
                 IsActive = true
