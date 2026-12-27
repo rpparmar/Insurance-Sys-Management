@@ -1,0 +1,59 @@
+@using InsuranceSys.Domain
+<style>
+    #dt_dashboard_lead_followups {
+        display: none;
+    }
+</style>
+<!--begin::Today's lead follow-ups-->
+<div class="row">
+    <div class="col-12">
+        <div class="card card-custom gutter-b">
+            <div class="card-header flex-wrap border-0 pt-6 pb-0">
+                <div class="card-title">
+                    <h3 class="card-label">
+                        @Constants.Dashboard.LeadFollowUpsTitle
+                        <span class="text-muted pt-2 font-size-sm d-block">@Constants.Dashboard.LeadFollowUpsSubtext</span>
+                    </h3>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="form-group mb-0">
+                    <div class="row dvSearch" style="display: flex; gap: 1rem;">
+                        <div class="col-lg-2 col-md-3">
+                            <div class="d-flex">
+                                <div class="input-icon flex-grow-1">
+                                    <label class="sr-only" for="txtLeadFollowUpSearch">Search lead follow-ups</label>
+                                    <input type="text" class="form-control" placeholder="Search..." id="txtLeadFollowUpSearch" />
+                                    <span>
+                                        <i class="flaticon2-search-1 text-muted"></i>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="dvLeadFollowUpListing" class="theme-default-table-wrapper position-relative dt-listing-host">
+                    @await Html.PartialAsync("_ListingLoadingOverlay")
+                    <table class="table table-separate table-head-custom table-checkable" id="dt_dashboard_lead_followups">
+                        <thead>
+                            <tr>
+                                <th>First Name</th>
+                                <th>Last Name</th>
+                                <th>Phone</th>
+                                <th>Email</th>
+                                <th>Policy Type</th>
+                                <th>Lead Source</th>
+                                <th>Status</th>
+                                <th>Inquiry Date</th>
+                                <th>Follow-up Date</th>
+                                <th>Notes</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!--end::Today's lead follow-ups-->

@@ -12,6 +12,44 @@ function formatReviewDate(data) {
     return moment(data).format("YYYY/MM/DD");
 }
 
+function formatFollowUpDate(data) {
+    if (!data || data === "NA" || !moment(data).isValid()) {
+        return "NA";
+    }
+
+    var followUp = moment(data);
+    if (followUp.hours() === 0 && followUp.minutes() === 0 && followUp.seconds() === 0) {
+        return followUp.format("YYYY/MM/DD");
+    }
+
+    return followUp.format("YYYY/MM/DD HH:mm");
+}
+
+function reviewLeadText(data) {
+    if (data === null || data === undefined || data === "" || data === "NA") {
+        return "NA";
+    }
+
+    return escapeReviewHtml(data);
+}
+
+function reviewLeadNotes(data) {
+    if (data === null || data === undefined || data === "" || data === "NA") {
+        return "NA";
+    }
+
+    var notes = String(data);
+    var shortened = notes.length > 60 ? notes.substring(0, 60) : notes;
+    return '<span title="' + escapeReviewHtml(notes) + '">' + escapeReviewHtml(shortened) + "</span>";
+}
+
+function leadFollowUpReminderButton() {
+    // Encrypted lead token is attached here when reminder sending is wired.
+    return '<button type="button" class="btn btn-sm btn-light-primary js-lead-followup-reminder"' +
+        ' title="Reminder sending for leads is not available yet.">' +
+        '<i class="flaticon2-bell-2"></i> Send Reminder</button>';
+}
+
 function formatReviewPremium(data) {
     if (data === null || data === undefined || data === "" || data === "NA") {
         return "NA";
@@ -123,6 +161,57 @@ var occasionColumns = [
     }
 ];
 
+function leadTextColumn(field) {
+    return {
+        data: field,
+        bSortable: true,
+        render: function (data) {
+            return reviewLeadText(data);
+        }
+    };
+}
+
+var leadFollowUpColumns = [
+    "FirstName",
+    "LastName",
+    "PhoneNumber",
+    "Email",
+    "PolicyType",
+    "LeadSource",
+    "LeadStatus"
+].map(leadTextColumn).concat([
+    {
+        data: "InquiryDate",
+        bSortable: true,
+        render: function (data) {
+            return formatReviewDate(data);
+        }
+    },
+    {
+        data: "NextFollowUpDate",
+        bSortable: true,
+        render: function (data) {
+            return formatFollowUpDate(data);
+        }
+    },
+    {
+        data: "Notes",
+        bSortable: false,
+        render: function (data) {
+            return reviewLeadNotes(data);
+        }
+    },
+    {
+        title: "Actions",
+        bSortable: false,
+        defaultContent: "",
+        className: "text-center",
+        render: function () {
+            return leadFollowUpReminderButton();
+        }
+    }
+]);
+
 function initPolicyGrid() {
     LoadGridData({
         tableId: "#dt_dashboard_policies",
@@ -132,6 +221,18 @@ function initPolicyGrid() {
         scrollY: "50vh",
         scrollX: true,
         loadingHostSelector: "#dvPolicyListing"
+    });
+}
+
+function initLeadFollowUpGrid() {
+    LoadGridData({
+        tableId: "#dt_dashboard_lead_followups",
+        url: dashboardGrids.leadFollowUpUrl,
+        columns: leadFollowUpColumns,
+        extraParams: [{ name: "searchText", value: $("#txtLeadFollowUpSearch").val() }],
+        scrollY: "50vh",
+        scrollX: true,
+        loadingHostSelector: "#dvLeadFollowUpListing"
     });
 }
 
@@ -152,7 +253,8 @@ function initOccasionGrid() {
 
 var reviewGridLoaders = {
     policy: initPolicyGrid,
-    occasion: initOccasionGrid
+    occasion: initOccasionGrid,
+    leadFollowUp: initLeadFollowUpGrid
 };
 
 function showReviewToast(level, message) {
@@ -185,6 +287,7 @@ $(function () {
 
     initPolicyGrid();
     initOccasionGrid();
+    initLeadFollowUpGrid();
 });
 
 $("#txtPolicySearch").on("keyup", function () {
@@ -193,6 +296,10 @@ $("#txtPolicySearch").on("keyup", function () {
 
 $("#txtOccasionSearch").on("keyup", function () {
     initOccasionGrid();
+});
+
+$("#txtLeadFollowUpSearch").on("keyup", function () {
+    initLeadFollowUpGrid();
 });
 
 $("#ddlOccasionFilter").on("change", function () {

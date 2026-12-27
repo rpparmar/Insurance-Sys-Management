@@ -28,6 +28,13 @@ namespace InsuranceSys.Application.Interface
         Task<string> CreateDownloadUrlAsync(string objectKey, string downloadFileName, bool inline, TimeSpan? lifetime, CancellationToken cancellationToken);
 
         /// <summary>
+        /// Reads one private object into memory. Callers authorize the request before this read.
+        /// </summary>
+        /// <param name="objectKey">Object key to read.</param>
+        /// <param name="cancellationToken">Cancellation token.</param>
+        Task<byte[]> DownloadAsync(string objectKey, CancellationToken cancellationToken);
+
+        /// <summary>
         /// True when the object key exists in the private bucket.
         /// </summary>
         /// <param name="objectKey">Object key to check.</param>

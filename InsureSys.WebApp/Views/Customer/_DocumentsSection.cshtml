@@ -1,6 +1,7 @@
 @using InsuranceSys.Application
 @using InsuranceSys.Domain
 @using InsuranceSys.Infrastructure.Utility
+@using Insurancesys.web.Helper
 @using Microsoft.Extensions.Options
 @inject IOptions<DocumentOptions> DocumentOptionsAccessor
 @inject IOptions<ObjectStorageOptions> ObjectStorageOptionsAccessor
@@ -20,7 +21,8 @@
     var types = isPolicyScope ? documentOptions.PolicyDocumentTypes : documentOptions.CustomerDocumentTypes;
     var maxEntityFiles = isPolicyScope ? documentOptions.MaxFilesPerPolicy : documentOptions.MaxFilesPerCustomer;
     var accept = string.Join(",", (storageOptions.AllowedExtensions ?? []).Select(ext => "." + ext.Trim().TrimStart('.')));
-    var hint = isPolicyScope ? Constants.Documents.SavePolicyBeforeAttach : Constants.Documents.SaveBeforeAttach;
+    var pendingHint = isPolicyScope ? Constants.Documents.UploadAfterPolicySave : Constants.Documents.UploadAfterCustomerSave;
+    var pendingOwner = ViewData["DocumentsPendingOwner"] as string ?? (isPolicyScope ? string.Empty : "customer");
     var sectionId = isPolicyScope ? $"documents-policy-{policyId}-{Guid.NewGuid():N}" : "documents-customer";
 }
 
@@ -30,6 +32,8 @@
      data-customer-token="@customerToken"
      data-policy-token="@policyToken"
      data-can-attach="@(canAttach.ToString().ToLowerInvariant())"
+     data-can-select="true"
+     data-pending-owner="@pendingOwner"
      data-max-bytes="@storageOptions.MaxUploadBytes"
      data-max-files-per-request="@documentOptions.MaxFilesPerRequest"
      data-max-entity-files="@maxEntityFiles"
@@ -42,85 +46,80 @@
         </div>
     </div>
     <div class="card-body position-relative">
-        <div class="documents-spinner dt-listing-overlay d-none" aria-hidden="true">
-            <span class="dt-listing-overlay__spinner spinner spinner-primary spinner-lg"></span>
+        <div class="documents-spinner d-none" aria-hidden="true">
+            <span class="spinner spinner-primary spinner-lg spinner-center"></span>
         </div>
 
-        @if (!canAttach)
-        {
-            <div class="alert alert-custom alert-light-primary fade show mb-0" role="alert">
-                <div class="alert-text">@hint</div>
-            </div>
-        }
-        else
-        {
-            <p class="text-muted font-size-sm documents-limits-hint mb-4">
-                Up to @documentOptions.MaxFilesPerRequest file(s) per upload,
-                @FormatSize(storageOptions.MaxUploadBytes) each,
-                @maxEntityFiles total.
-                Allowed: @string.Join(", ", storageOptions.AllowedExtensions ?? []).
-            </p>
+        <p class="text-muted font-size-sm documents-limits-hint mb-4">
+            Up to @documentOptions.MaxFilesPerRequest file(s) per upload,
+            @FormatSize(storageOptions.MaxUploadBytes) each,
+            @maxEntityFiles total.
+            Allowed: @string.Join(", ", storageOptions.AllowedExtensions ?? []).
+        </p>
+        <p class="text-muted font-size-sm documents-after-save-hint mb-4 @(canAttach ? "d-none" : null)">@pendingHint</p>
 
-            <div class="documents-repeater mb-4"></div>
-            <div class="mb-4">
-                <button type="button" class="btn btn-light-primary btn-sm documents-add-row mr-2">Add document</button>
-                <button type="button" class="btn btn-primary btn-sm documents-upload">Upload</button>
-            </div>
-            <div class="documents-upload-progress progress d-none mb-4">
-                <div class="progress-bar" role="progressbar" style="width: 0%"></div>
-            </div>
-            <div class="documents-row-results mb-4"></div>
+        <div class="documents-repeater mb-4"></div>
+        <div class="mb-4">
+            <button type="button" class="btn btn-light-primary btn-sm documents-add-row mr-2">Add document</button>
+            <button type="button" class="btn btn-primary btn-sm documents-upload @(canAttach ? null : "d-none")">Upload</button>
+        </div>
+        <div class="documents-upload-progress progress d-none mb-4">
+            <div class="progress-bar" role="progressbar" style="width: 0%"></div>
+        </div>
+        <div class="documents-row-results mb-4"></div>
 
-            <div class="table-responsive">
-                <table class="table table-head-custom table-vertical-center documents-table">
-                    <thead>
-                        <tr>
-                            <th>Name</th>
-                            <th>Type</th>
-                            <th>File</th>
-                            <th>Size</th>
-                            <th>Uploaded on</th>
-                            <th>Uploaded by</th>
-                            <th class="text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="documents-list-body">
-                        <tr class="documents-empty-row">
-                            <td colspan="7" class="text-muted">@Constants.Documents.EmptyList</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+        <div class="table-responsive documents-list-scroll documents-list-wrap @(canAttach ? null : "d-none")">
+            <table class="table table-head-custom table-vertical-center documents-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>File</th>
+                        <th>Size</th>
+                        <th>Uploaded on</th>
+                        <th>Uploaded by</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="documents-list-body">
+                    <tr class="documents-empty-row">
+                        <td colspan="7" class="text-muted text-center">@Constants.Documents.EmptyList</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
 
-            <template class="documents-row-template">
-                <div class="form-group row documents-repeater-row align-items-end">
-                    <div class="col-md-3">
-                        <label>Document type</label>
-                        <select class="form-control documents-type">
-                            <option value="">Select</option>
-                            @foreach (var type in types)
-                            {
-                                <option value="@type.Code">@type.Label</option>
-                            }
-                        </select>
-                        <div class="invalid-feedback documents-type-error"></div>
-                    </div>
-                    <div class="col-md-3">
-                        <label>Display name</label>
-                        <input type="text" class="form-control documents-display-name" maxlength="@documentOptions.MaxDisplayNameLength" />
-                        <div class="invalid-feedback documents-name-error"></div>
-                    </div>
-                    <div class="col-md-4">
-                        <label>File</label>
-                        <input type="file" class="form-control documents-file" accept="@accept" />
-                        <div class="invalid-feedback documents-file-error"></div>
-                    </div>
-                    <div class="col-md-2">
-                        <button type="button" class="btn btn-light-danger btn-sm documents-remove-row">Remove</button>
-                    </div>
+        <template class="documents-row-template">
+            <div class="form-group row documents-repeater-row align-items-start">
+                <div class="col-md-3">
+                    <label>Document type</label>
+                    <select class="form-control documents-type">
+                        <option value="">Select</option>
+                        @foreach (var type in types)
+                        {
+                            <option value="@type.Code">@type.Label</option>
+                        }
+                    </select>
+                    <div class="invalid-feedback documents-type-error"></div>
                 </div>
-            </template>
-        }
+                <div class="col-md-3">
+                    <label>Display name</label>
+                    <input type="text" class="form-control documents-display-name" maxlength="@documentOptions.MaxDisplayNameLength" />
+                    <div class="invalid-feedback documents-name-error"></div>
+                </div>
+                <div class="col-md-4">
+                    <label>File</label>
+                    @Html.CustomFileBrowser("documents-file", accept)
+                    <div class="invalid-feedback documents-file-error"></div>
+                </div>
+                <div class="col-md-2 documents-remove-col">
+                    <label class="d-none d-md-block">&nbsp;</label>
+                    <button type="button" class="btn btn-light-danger btn-sm btn-icon documents-remove-row" aria-label="Remove" title="Remove">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </template>
     </div>
 </div>
 

@@ -557,8 +557,8 @@ namespace InsuranceSys.Domain
             /// <summary>Longest allowed pre-signed URL lifetime in minutes.</summary>
             public const int MaxPresignedUrlMinutes = 15;
 
-            /// <summary>Default maximum upload size in bytes (10 MB).</summary>
-            public const long DefaultMaxUploadBytes = 10485760;
+            /// <summary>Default maximum upload size in bytes (1 MB).</summary>
+            public const long DefaultMaxUploadBytes = 1048576;
 
             /// <summary>R2 S3-compatible host suffix.</summary>
             public const string EndpointHostSuffix = "r2.cloudflarestorage.com";
@@ -573,7 +573,7 @@ namespace InsuranceSys.Domain
             public const string DiagnosticsKeyPrefix = "diagnostics/";
 
             /// <summary>Default allowed upload extensions, without a leading dot.</summary>
-            public static readonly string[] DefaultAllowedExtensions = ["pdf", "jpg", "jpeg", "png"];
+            public static readonly string[] DefaultAllowedExtensions = []; //["pdf", "jpg", "jpeg", "png"];
         }
 
         /// <summary>
@@ -588,7 +588,7 @@ namespace InsuranceSys.Domain
             public const int DefaultMaxFilesPerRequest = 5;
 
             /// <summary>Default maximum customer-level documents.</summary>
-            public const int DefaultMaxFilesPerCustomer = 50;
+            public const int DefaultMaxFilesPerCustomer = 10;
 
             /// <summary>Default maximum documents on one policy.</summary>
             public const int DefaultMaxFilesPerPolicy = 25;
@@ -604,6 +604,12 @@ namespace InsuranceSys.Domain
 
             /// <summary>Hint shown on an unsaved policy card.</summary>
             public const string SavePolicyBeforeAttach = "Save the policy to attach documents.";
+
+            /// <summary>Hint shown while a new customer can select documents that upload after save.</summary>
+            public const string UploadAfterCustomerSave = "Selected documents are uploaded after the customer is saved.";
+
+            /// <summary>Hint shown while a new policy can select documents that upload after save.</summary>
+            public const string UploadAfterPolicySave = "Selected documents are uploaded after the policy is saved.";
 
             /// <summary>Shown when the documents list is empty.</summary>
             public const string EmptyList = "No documents attached.";
@@ -644,23 +650,50 @@ namespace InsuranceSys.Domain
             /// <summary>Default customer document types.</summary>
             public static readonly (string Code, string Label)[] DefaultCustomerDocumentTypes =
             [
-                ("Photo", "Photo"),
-                ("IdProof", "ID proof"),
-                ("AddressProof", "Address proof"),
-                ("PanCard", "PAN card"),
-                ("Other", "Other")
+                //("Photo", "Photo"),
+                //("IdProof", "ID proof"),
+                //("AddressProof", "Address proof"),
+                //("PanCard", "PAN card"),
+                //("Other", "Other")
             ];
 
             /// <summary>Default policy document types.</summary>
             public static readonly (string Code, string Label)[] DefaultPolicyDocumentTypes =
             [
-                ("PolicyCopy", "Policy copy"),
-                ("ProposalForm", "Proposal form"),
-                ("PreviousPolicy", "Previous policy"),
-                ("Invoice", "Invoice"),
-                ("ClaimDocument", "Claim document"),
-                ("Other", "Other")
+                //("PolicyCopy", "Policy copy"),
+                //("ProposalForm", "Proposal form"),
+                //("PreviousPolicy", "Previous policy"),
+                //("Invoice", "Invoice"),
+                //("ClaimDocument", "Claim document"),
+                //("Other", "Other")
             ];
+        }
+
+        /// <summary>
+        /// Labels and messages for the executive dashboard sales charts and lead follow-up grid.
+        /// </summary>
+        public static class Dashboard
+        {
+            /// <summary>Label beside the sales-chart period dropdown.</summary>
+            public const string PeriodLabel = "Period";
+
+            /// <summary>Shown when a period change cannot load the sales charts.</summary>
+            public const string SalesChartsLoadFailed = "Unable to load the sales charts.";
+
+            /// <summary>Shown on a sales chart when the selected period has no premium.</summary>
+            public const string NoSalesForPeriod = "No sales for the selected period.";
+
+            /// <summary>Heading of the lead follow-up card.</summary>
+            public const string LeadFollowUpsTitle = "Today's Lead Follow-ups";
+
+            /// <summary>Subtext of the lead follow-up card.</summary>
+            public const string LeadFollowUpsSubtext = "Leads whose next follow-up is today.";
+
+            /// <summary>Placeholder button label on a lead follow-up row.</summary>
+            public const string LeadFollowUpReminderLabel = "Send Reminder";
+
+            /// <summary>Title on the placeholder lead reminder button.</summary>
+            public const string LeadFollowUpReminderUnavailable = "Reminder sending for leads is not available yet.";
         }
     }
 

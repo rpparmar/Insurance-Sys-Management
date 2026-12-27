@@ -47,6 +47,16 @@ public sealed class DashboardViewModel
     /// </summary>
     public IReadOnlyList<SalesColumnChartViewModel> SalesCharts { get; init; } = [];
 
+    /// <summary>
+    /// Period dropdown options. Codes and labels come from <see cref="DashboardChartPeriod"/>.
+    /// </summary>
+    public IReadOnlyList<DashboardChartPeriodOption> ChartPeriodOptions { get; init; } = DashboardChartPeriod.Options;
+
+    /// <summary>
+    /// Period selected on first render. Always Last 6 months.
+    /// </summary>
+    public string SelectedChartPeriod { get; init; } = DashboardChartPeriod.Last6MonthsCode;
+
     #endregion
 
     #region Public Methods
@@ -82,8 +92,37 @@ public sealed class DashboardViewModel
                     periodLabel,
                     categories,
                     overview == null ? [] : Pivot(overview.CompanySales, window.SalesMonths))
-            ]
+            ],
+            ChartPeriodOptions = DashboardChartPeriod.Options,
+            SelectedChartPeriod = DashboardChartPeriod.Last6MonthsCode
         };
+    }
+
+    /// <summary>
+    /// Builds both sales charts for one period.
+    /// A null sales payload is the SuperAdmin view: the period buckets and empty series.
+    /// </summary>
+    public static IReadOnlyList<SalesColumnChartViewModel> FromSalesCharts(
+        DashboardSalesCharts? sales,
+        DashboardChartPeriod period)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+
+        return
+        [
+            BuildChart(
+                InsuranceTypeElementId,
+                InsuranceTypeTitle,
+                period.PeriodLabel,
+                period.Labels,
+                sales == null ? [] : Pivot(sales.InsuranceTypeSales, period.BucketStarts)),
+            BuildChart(
+                CompanyElementId,
+                CompanyTitle,
+                period.PeriodLabel,
+                period.Labels,
+                sales == null ? [] : Pivot(sales.CompanySales, period.BucketStarts))
+        ];
     }
 
     #endregion
@@ -141,25 +180,25 @@ public sealed class DashboardViewModel
 
     private static IReadOnlyList<SalesChartSeriesViewModel> Pivot(
         IReadOnlyList<DashboardSalesPoint> points,
-        IReadOnlyList<DateOnly> months)
+        IReadOnlyList<DateOnly> buckets)
     {
-        var indexByMonth = new Dictionary<DateOnly, int>(months.Count);
-        for (var index = 0; index < months.Count; index++)
-            indexByMonth[months[index]] = index;
+        var indexByBucket = new Dictionary<DateOnly, int>(buckets.Count);
+        for (var index = 0; index < buckets.Count; index++)
+            indexByBucket[buckets[index]] = index;
 
         var totals = new Dictionary<string, decimal[]>(StringComparer.Ordinal);
         foreach (var point in points)
         {
-            if (string.IsNullOrWhiteSpace(point.Name) || !indexByMonth.TryGetValue(point.MonthStart, out var monthIndex))
+            if (string.IsNullOrWhiteSpace(point.Name) || !indexByBucket.TryGetValue(point.BucketStart, out var bucketIndex))
                 continue;
 
             if (!totals.TryGetValue(point.Name, out var values))
             {
-                values = new decimal[months.Count];
+                values = new decimal[buckets.Count];
                 totals[point.Name] = values;
             }
 
-            values[monthIndex] += point.Premium;
+            values[bucketIndex] += point.Premium;
         }
 
         return totals

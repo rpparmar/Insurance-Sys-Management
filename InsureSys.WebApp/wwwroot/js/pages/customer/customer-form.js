@@ -97,6 +97,16 @@
                 return false; // Prevent submission
             }
 
+            // Selected documents upload only after the customer save succeeds.
+            if (window.DocumentsUi && window.DocumentsUi.hasPending()) {
+                if (e && e.preventDefault) e.preventDefault();
+                if (!window.DocumentsUi.validatePending()) {
+                    return false;
+                }
+                window.DocumentsUi.saveThenUpload($form);
+                return false;
+            }
+
             // All good - allow submission
             return true;
         },

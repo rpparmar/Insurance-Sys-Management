@@ -20,7 +20,7 @@ namespace InsuranceSys.Application.Constants
         /// <summary>Shortest lifetime a pre-signed download URL may have, in minutes.</summary>
         public const int MinPresignedUrlMinutes = DomainConstants.ObjectStorage.MinPresignedUrlMinutes;
 
-        /// <summary>Default maximum upload size: 10 MB.</summary>
+        /// <summary>Default maximum upload size: 1 MB.</summary>
         public const long DefaultMaxUploadBytes = DomainConstants.ObjectStorage.DefaultMaxUploadBytes;
 
         /// <summary>R2 S3-compatible host suffix. The account id is the host prefix.</summary>

@@ -63,4 +63,21 @@ public sealed class SalesColumnChartViewModel
 
         return JsonSerializer.Serialize(payload, ClientJsonOptions);
     }
+
+    /// <summary>
+    /// Serializes the chart contract for a period change, including the card sub-heading.
+    /// </summary>
+    public object ToPeriodJson()
+        => new
+        {
+            elementId = ElementId,
+            periodLabel = PeriodLabel,
+            categories = Categories,
+            series = Series.Select(series => new
+            {
+                name = series.Name,
+                data = series.Values
+            }),
+            valueAxisTitle = ValueAxisTitle
+        };
 }

@@ -113,7 +113,7 @@ public sealed class DocumentsController : Controller
     }
 
     /// <summary>
-    /// Authorizes the caller, then redirects to a short-lived pre-signed URL.
+    /// Authorizes the caller, then returns the file. Download stays on this site so the page loader can clear.
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> Download(string? token, bool inline = false, CancellationToken cancellationToken = default)
@@ -124,9 +124,27 @@ public sealed class DocumentsController : Controller
         if (access.Actor == null || !TryDecryptId(token, out var documentFileId))
             return BadRequest(Constants.Documents.InvalidReference);
 
-        var download = await _documents.CreateDownloadAsync(access.Actor, documentFileId, inline, cancellationToken)
+        if (inline)
+        {
+            var view = await _documents.CreateDownloadAsync(access.Actor, documentFileId, inline: true, cancellationToken)
+                .ConfigureAwait(false);
+            if (!view.Success || string.IsNullOrWhiteSpace(view.Url))
+            {
+                if (string.Equals(view.Message, Constants.Documents.NotFound, StringComparison.Ordinal))
+                    return Forbid();
+
+                return BadRequest(view.Message);
+            }
+
+            if (!IsEngineDownloadUrl(view.Url))
+                return BadRequest(Constants.Documents.StorageUnavailable);
+
+            return Redirect(view.Url);
+        }
+
+        var download = await _documents.OpenDownloadAsync(access.Actor, documentFileId, cancellationToken)
             .ConfigureAwait(false);
-        if (!download.Success || string.IsNullOrWhiteSpace(download.Url))
+        if (!download.Success || download.Content == null)
         {
             if (string.Equals(download.Message, Constants.Documents.NotFound, StringComparison.Ordinal))
                 return Forbid();
@@ -134,10 +152,7 @@ public sealed class DocumentsController : Controller
             return BadRequest(download.Message);
         }
 
-        if (!IsEngineDownloadUrl(download.Url))
-            return BadRequest(Constants.Documents.StorageUnavailable);
-
-        return Redirect(download.Url);
+        return File(download.Content, download.ContentType, download.FileName);
     }
 
     /// <summary>
