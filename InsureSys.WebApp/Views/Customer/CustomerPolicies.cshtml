@@ -132,6 +132,7 @@
             </div>
         </div>
     </form>
+    @Html.AntiForgeryToken()
 </div>
 
 <script type="application/json" id="policy-type-grid-config">@Html.Raw(gridJson)</script>
@@ -144,4 +145,5 @@
     <script src="~/assets/js/bootstrap-datetimepicker.min.js"></script>
     <script src="~/assets/js/pages/features/miscellaneous/sweetalert2.min.js"></script>
     <script src="~/js/pages/customer/customer-policies.min.js" asp-append-version="true"></script>
+    <script src="~/js/pages/customer/documents.min.js" asp-append-version="true"></script>
 }

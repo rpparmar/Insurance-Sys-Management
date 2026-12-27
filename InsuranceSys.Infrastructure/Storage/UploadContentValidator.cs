@@ -49,7 +49,7 @@ namespace InsuranceSys.Infrastructure.Storage
                 if (!IsAllowedExtension(extension))
                     return UploadContentValidationResult.Failed("The file extension is not allowed.");
 
-                if (!LeadingBytesMatch(content, extension))
+                if (!ObjectStorageInfrastructureConstants.LeadingBytesMatch(content, extension))
                     return UploadContentValidationResult.Failed("The file content does not match the extension.");
 
                 return UploadContentValidationResult.Passed();
@@ -76,27 +76,6 @@ namespace InsuranceSys.Infrastructure.Storage
             }
 
             return false;
-        }
-
-        private static bool LeadingBytesMatch(Stream content, string extension)
-        {
-            var signature = extension switch
-            {
-                "pdf" => ObjectStorageInfrastructureConstants.PdfSignature,
-                "jpg" or "jpeg" => ObjectStorageInfrastructureConstants.JpegSignature,
-                "png" => ObjectStorageInfrastructureConstants.PngSignature,
-                _ => null
-            };
-
-            if (signature == null)
-                return false;
-
-            Span<byte> buffer = stackalloc byte[signature.Length];
-            var read = content.Read(buffer);
-            if (read < signature.Length)
-                return false;
-
-            return buffer.SequenceEqual(signature);
         }
 
         private static string NormalizeExtension(string? extension)

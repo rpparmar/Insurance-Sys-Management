@@ -35,7 +35,20 @@ namespace InsuranceSys.Infrastructure.Storage
                 failures.Add("ObjectStorage:MaxUploadBytes must be greater than 0.");
 
             if (options.AllowedExtensions == null || options.AllowedExtensions.Length == 0)
+            {
                 failures.Add("ObjectStorage:AllowedExtensions is missing.");
+            }
+            else
+            {
+                foreach (var extension in options.AllowedExtensions)
+                {
+                    if (!ObjectStorageInfrastructureConstants.HasSignatureRule(extension))
+                    {
+                        var named = string.IsNullOrWhiteSpace(extension) ? "(empty)" : extension.Trim();
+                        failures.Add($"ObjectStorage:AllowedExtensions contains '{named}', which has no signature rule.");
+                    }
+                }
+            }
 
             return failures.Count == 0
                 ? ValidateOptionsResult.Success

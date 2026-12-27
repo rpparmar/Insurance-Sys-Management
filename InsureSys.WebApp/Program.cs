@@ -21,6 +21,7 @@ using Amazon.S3;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Asp.Versioning;
 using Microsoft.EntityFrameworkCore;
@@ -220,6 +221,7 @@ namespace Insurancesys.web
             // Resolve validated options after the SQL sink is active so a missing key fails with a named message.
             // Access keys are never logged.
             _ = app.Services.GetRequiredService<IOptions<ObjectStorageOptions>>().Value;
+            _ = app.Services.GetRequiredService<IOptions<DocumentOptions>>().Value;
             #endregion
 
             #region Seed Master DB
@@ -333,6 +335,26 @@ namespace Insurancesys.web
             builder.Services.AddSingleton<IAmazonS3>(serviceProvider => serviceProvider.GetRequiredService<AmazonS3Client>());
             builder.Services.AddScoped<IFileStorageService, R2FileStorageService>();
             builder.Services.AddScoped<IUploadContentValidator, UploadContentValidator>();
+            builder.Services.AddOptions<DocumentOptions>()
+                .Bind(builder.Configuration.GetSection(Constants.Documents.SectionName))
+                .ValidateOnStart();
+            builder.Services.AddSingleton<IValidateOptions<DocumentOptions>, DocumentOptionsValidator>();
+            builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
+            builder.Services.AddScoped<IDocumentService, DocumentService>();
+
+            var maxUploadBytes = builder.Configuration.GetValue("ObjectStorage:MaxUploadBytes", Constants.ObjectStorage.DefaultMaxUploadBytes);
+            var maxFilesPerRequest = builder.Configuration.GetValue("Documents:MaxFilesPerRequest", Constants.Documents.DefaultMaxFilesPerRequest);
+            var requestBodyLimit = (maxFilesPerRequest * maxUploadBytes) + Constants.Documents.RequestBodyOverheadBytes;
+            builder.Services.Configure<FormOptions>(options =>
+            {
+                options.MultipartBodyLengthLimit = requestBodyLimit;
+                options.ValueLengthLimit = int.MaxValue;
+                options.MultipartHeadersLengthLimit = int.MaxValue;
+            });
+            builder.WebHost.ConfigureKestrel(options =>
+            {
+                options.Limits.MaxRequestBodySize = requestBodyLimit;
+            });
             builder.Services.AddHttpClient();
         }
     }
