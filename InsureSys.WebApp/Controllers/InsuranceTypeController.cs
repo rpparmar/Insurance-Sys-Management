@@ -207,7 +207,7 @@ namespace Insurancesys.web.Controllers
         }
 
         /// <summary>
-        /// Blocks a second active specialized form template (Motor / Health / Life / Personal Accident / Fire / Burglary).
+        /// Blocks a second active specialized form template (Motor / Health / Life / Personal Accident / Fire / Burglary / Workmen's Compensation).
         /// </summary>
         private async Task<bool> TryValidateSpecializedTemplateAsync(InsuranceTypeViewModel model)
         {
