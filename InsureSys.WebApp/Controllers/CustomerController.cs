@@ -759,6 +759,7 @@ namespace Insurancesys.web.Controllers
             AddSavedPolicies(policies, "PersonalAccidentPolicies", model.PersonalAccidentPolicies);
             AddSavedPolicies(policies, "FirePolicies", model.FirePolicies);
             AddSavedPolicies(policies, "BurglaryPolicies", model.BurglaryPolicies);
+            AddSavedPolicies(policies, "WorkmenCompPolicies", model.WorkmenCompPolicies);
             AddSavedPolicies(policies, "StandardPolicies", model.StandardPolicies);
             return policies;
         }

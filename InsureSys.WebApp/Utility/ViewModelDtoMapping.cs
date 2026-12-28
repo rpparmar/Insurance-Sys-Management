@@ -30,6 +30,7 @@ namespace Insurancesys.web.Utility
             CreateMap<PolicyPaymentDetailsViewModel, PolicyPaymentDetailsEntity>();
             CreateMap<FirePolicyRiskDetailsViewModel, FirePolicyRiskDetailsEntity>();
             CreateMap<BurglaryPolicyRiskDetailsViewModel, BurglaryPolicyRiskDetailsEntity>();
+            CreateMap<WorkmenCompPolicyRiskDetailsViewModel, PolicyWorkmenCompDetailsEntity>();
             #endregion
 
             #region DTO to ViewModel
@@ -46,6 +47,7 @@ namespace Insurancesys.web.Utility
             CreateMap<PolicyPaymentDetailsEntity, PolicyPaymentDetailsViewModel>();
             CreateMap<FirePolicyRiskDetailsEntity, FirePolicyRiskDetailsViewModel>();
             CreateMap<BurglaryPolicyRiskDetailsEntity, BurglaryPolicyRiskDetailsViewModel>();
+            CreateMap<PolicyWorkmenCompDetailsEntity, WorkmenCompPolicyRiskDetailsViewModel>();
             #endregion
         }
     }

@@ -291,6 +291,7 @@ namespace Insurancesys.web
             builder.Services.AddScoped<IPolicyFormHandler, PersonalAccidentPolicyFormHandler>();
             builder.Services.AddScoped<IPolicyFormHandler, FirePolicyFormHandler>();
             builder.Services.AddScoped<IPolicyFormHandler, BurglaryPolicyFormHandler>();
+            builder.Services.AddScoped<IPolicyFormHandler, WorkmenCompPolicyFormHandler>();
             builder.Services.AddScoped<IPolicyFormHandler, StandardPolicyFormHandler>();
             builder.Services.AddScoped<IPolicyFormRegistry, PolicyFormRegistry>();
             builder.Services.AddScoped<IDropDownBinderService, DropDownBinderRepository>();

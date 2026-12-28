@@ -65,6 +65,16 @@ namespace InsuranceSys.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("SmsProviderConfigProtected")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SmsProviderKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("generic");
+
                     b.Property<string>("SmsSenderId")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -95,9 +105,83 @@ namespace InsuranceSys.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<bool>("WhatsAppEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("WhatsAppProviderConfigProtected")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WhatsAppProviderKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("WhatsAppSenderId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.HasKey("AgencyCommunicationSettingsId");
 
                     b.ToTable("AgencyCommunicationSettings", (string)null);
+                });
+
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.AgencyMessageTemplateEntity", b =>
+                {
+                    b.Property<int>("AgencyMessageTemplateId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AgencyMessageTemplateId"));
+
+                    b.Property<string>("BodyText")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateTime?>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Occasion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("ProviderTemplateId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ProviderVariableNames")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VariableOrder")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("AgencyMessageTemplateId");
+
+                    b.HasIndex("Channel", "Occasion")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AgencyMessageTemplates_Channel_Occasion_Active")
+                        .HasFilter("[IsActive] = 1");
+
+                    b.ToTable("AgencyMessageTemplates", (string)null);
                 });
 
             modelBuilder.Entity("InsuranceSys.Domain.Entities.AppLogEntity", b =>
@@ -268,6 +352,10 @@ namespace InsuranceSys.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("CompanyID"));
 
+                    b.Property<int?>("AgencyID")
+                        .HasColumnType("int")
+                        .HasColumnName("AgencyID");
+
                     b.Property<string>("CompanyName")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -336,14 +424,24 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.Property<string>("AddressLine2")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("AgencyID")
+                        .HasColumnType("int")
+                        .HasColumnName("AgencyID");
+
                     b.Property<DateTime?>("AnniversaryDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("AssignedTo")
+                        .HasColumnType("int");
 
                     b.Property<string>("City")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Country")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
@@ -396,16 +494,21 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.Property<DateTime>("UpdatedOn")
                         .HasColumnType("datetime2");
 
-                    b.Property<int?>("UserId")
-                        .HasColumnType("int");
+                    b.Property<bool>("WhatsAppReminderEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("ZipCode")
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("CustomerID");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("IX_CustomersInfo_UserId");
+                    b.HasIndex("AssignedTo")
+                        .HasDatabaseName("IX_CustomersInfo_AssignedTo");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("IX_CustomersInfo_CreatedByUserId");
 
                     b.ToTable("CustomersInfo", (string)null);
                 });
@@ -441,6 +544,14 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.Property<int?>("PolicyId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ProviderKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime>("SentOnUtc")
                         .HasColumnType("datetime2");
 
@@ -457,6 +568,93 @@ namespace InsuranceSys.Infrastructure.Migrations
                         .HasFilter("[PolicyId] IS NOT NULL");
 
                     b.ToTable("CustomerNotificationLog", (string)null);
+                });
+
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.DocumentFileEntity", b =>
+                {
+                    b.Property<int>("DocumentFileID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DocumentFileID"));
+
+                    b.Property<int>("AgencyID")
+                        .HasColumnType("int")
+                        .HasColumnName("AgencyID");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("CustomerID")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DeletedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeletedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("DocumentTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("FileExtension")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("ObjectKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int?>("PolicyID")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nchar(64)")
+                        .IsFixedLength();
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("UploadedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UploadedOn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("DocumentFileID");
+
+                    b.HasIndex("CustomerID", "IsDeleted")
+                        .HasDatabaseName("IX_DocumentFiles_CustomerID_IsDeleted");
+
+                    b.HasIndex("PolicyID", "IsDeleted")
+                        .HasDatabaseName("IX_DocumentFiles_PolicyID_IsDeleted");
+
+                    b.ToTable("DocumentFiles", (string)null);
                 });
 
             modelBuilder.Entity("InsuranceSys.Domain.Entities.FirePolicyRiskDetailsEntity", b =>
@@ -603,6 +801,10 @@ namespace InsuranceSys.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("InsuranceTypeId"));
 
+                    b.Property<int?>("AgencyID")
+                        .HasColumnType("int")
+                        .HasColumnName("AgencyID");
+
                     b.Property<DateTime?>("CreatedOn")
                         .HasColumnType("datetime2");
 
@@ -645,10 +847,20 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.Property<string>("Address")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("AgencyID")
+                        .HasColumnType("int")
+                        .HasColumnName("AgencyID");
+
                     b.Property<int?>("AssignedTo")
                         .HasColumnType("int");
 
                     b.Property<int?>("CompanyID")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ConvertedCustomerID")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("CreatedByUserId")
                         .HasColumnType("int");
 
                     b.Property<string>("Email")
@@ -687,13 +899,16 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.Property<int?>("PolicyTypeID")
                         .HasColumnType("int");
 
-                    b.Property<int?>("UserId")
-                        .HasColumnType("int");
-
                     b.HasKey("LeadID");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("IX_LeadManagement_UserId");
+                    b.HasIndex("AssignedTo")
+                        .HasDatabaseName("IX_LeadManagement_AssignedTo");
+
+                    b.HasIndex("ConvertedCustomerID")
+                        .HasDatabaseName("IX_LeadManagement_ConvertedCustomerID");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("IX_LeadManagement_CreatedByUserId");
 
                     b.ToTable("LeadManagement", (string)null);
                 });
@@ -705,6 +920,10 @@ namespace InsuranceSys.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("LeadStatusID"));
+
+                    b.Property<int?>("AgencyID")
+                        .HasColumnType("int")
+                        .HasColumnName("AgencyID");
 
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("datetime2");
@@ -735,6 +954,10 @@ namespace InsuranceSys.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MappingId"));
 
+                    b.Property<int?>("AgencyID")
+                        .HasColumnType("int")
+                        .HasColumnName("AgencyID");
+
                     b.Property<int>("CompanyID")
                         .HasColumnType("int");
 
@@ -763,6 +986,10 @@ namespace InsuranceSys.Infrastructure.Migrations
                         .HasColumnName("PolicyID");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PolicyId"));
+
+                    b.Property<int?>("AgencyID")
+                        .HasColumnType("int")
+                        .HasColumnName("AgencyID");
 
                     b.Property<int?>("Company")
                         .HasColumnType("int");
@@ -810,15 +1037,17 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.Property<int?>("PolicyTermYears")
                         .HasColumnType("int");
 
-                    b.Property<int?>("PremiumPaymentTermYears")
-                        .HasColumnType("int");
-
                     b.Property<bool>("RenewalEmailEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
                     b.Property<bool>("RenewalSmsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("RenewalWhatsAppEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
@@ -841,6 +1070,10 @@ namespace InsuranceSys.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PolicyId"));
+
+                    b.Property<int?>("AgencyID")
+                        .HasColumnType("int")
+                        .HasColumnName("AgencyID");
 
                     b.Property<string>("BankName")
                         .HasColumnType("nvarchar(max)");
@@ -869,6 +1102,10 @@ namespace InsuranceSys.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("VehicleId"));
+
+                    b.Property<int?>("AgencyID")
+                        .HasColumnType("int")
+                        .HasColumnName("AgencyID");
 
                     b.Property<string>("Chassiseno")
                         .HasColumnType("nvarchar(max)");
@@ -906,6 +1143,87 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.HasKey("VehicleId");
 
                     b.ToTable("VehicleDetails", (string)null);
+                });
+
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.PolicyWorkmenCompDetailsEntity", b =>
+                {
+                    b.Property<int>("PolicyWorkmenCompDetailsId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PolicyWorkmenCompDetailsId"));
+
+                    b.Property<string>("BusinessNature")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal?>("ClericalAnnualWages")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("ClericalStaffCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContractorName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("CreatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IncludeCompressedAirTerrorism")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IncludeOccupationalDisease")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IncludesContractWorkers")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<decimal?>("MedicalExtensionLimit")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("PolicyBasis")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<int>("PolicyId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SkilledAnnualWages")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("SkilledWorkerCount")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("UnskilledAnnualWages")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("UnskilledWorkerCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("WorkSiteAddress")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("PolicyWorkmenCompDetailsId");
+
+                    b.HasIndex("PolicyId")
+                        .IsUnique();
+
+                    b.ToTable("PolicyWorkmenCompDetails", (string)null);
                 });
 
             modelBuilder.Entity("InsuranceSys.Domain.Entities.StateEntity", b =>
@@ -962,7 +1280,8 @@ namespace InsuranceSys.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<int?>("AgencyID")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("AgencyID");
 
                     b.Property<int?>("CountryID")
                         .HasColumnType("int");
@@ -1029,7 +1348,30 @@ namespace InsuranceSys.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.DocumentFileEntity", b =>
+                {
+                    b.HasOne("InsuranceSys.Domain.Entities.CustomerEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerID")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("InsuranceSys.Domain.Entities.PolicyDetailsEntity", null)
+                        .WithMany()
+                        .HasForeignKey("PolicyID")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
             modelBuilder.Entity("InsuranceSys.Domain.Entities.FirePolicyRiskDetailsEntity", b =>
+                {
+                    b.HasOne("InsuranceSys.Domain.Entities.PolicyDetailsEntity", null)
+                        .WithMany()
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.PolicyWorkmenCompDetailsEntity", b =>
                 {
                     b.HasOne("InsuranceSys.Domain.Entities.PolicyDetailsEntity", null)
                         .WithMany()

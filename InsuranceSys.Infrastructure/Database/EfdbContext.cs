@@ -26,6 +26,7 @@ namespace InsuranceSys.Infrastructure.Database
         public DbSet<PolicyPaymentDetailsEntity> EFPolicyPayment { get; set; }
         public DbSet<FirePolicyRiskDetailsEntity> EFFirePolicyRiskDetails { get; set; }
         public DbSet<BurglaryPolicyRiskDetailsEntity> EFBurglaryPolicyRiskDetails { get; set; }
+        public DbSet<PolicyWorkmenCompDetailsEntity> EFPolicyWorkmenCompDetails { get; set; }
         public DbSet<CustomerNotificationLogEntity> EFCustomerNotificationLogs { get; set; }
         public DbSet<AppLogEntity> AppLogs { get; set; }
         public DbSet<AgencyCommunicationSettingsEntity> EFAgencyCommunicationSettings { get; set; }
@@ -165,6 +166,28 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.Property(e => e.SafeMakeAndModel).HasMaxLength(100);
                 entity.Property(e => e.IncludeTheftExtension).HasDefaultValue(false);
                 entity.Property(e => e.IncludeRSMD).HasDefaultValue(false);
+            });
+            modelBuilder.Entity<PolicyWorkmenCompDetailsEntity>(entity =>
+            {
+                entity.ToTable("PolicyWorkmenCompDetails");
+                entity.HasKey(e => e.PolicyWorkmenCompDetailsId);
+                entity.Property(e => e.PolicyWorkmenCompDetailsId).UseIdentityColumn();
+                entity.HasIndex(e => e.PolicyId).IsUnique();
+                entity.HasOne<PolicyDetailsEntity>()
+                    .WithMany()
+                    .HasForeignKey(e => e.PolicyId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                entity.Property(e => e.BusinessNature).HasMaxLength(150).IsRequired();
+                entity.Property(e => e.WorkSiteAddress).HasMaxLength(500).IsRequired();
+                entity.Property(e => e.PolicyBasis).HasMaxLength(30).IsUnicode(false).IsRequired();
+                entity.Property(e => e.SkilledAnnualWages).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.UnskilledAnnualWages).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.ClericalAnnualWages).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.ContractorName).HasMaxLength(200);
+                entity.Property(e => e.MedicalExtensionLimit).HasColumnType("decimal(18,2)");
+                entity.Property(e => e.IncludesContractWorkers).HasDefaultValue(false);
+                entity.Property(e => e.IncludeOccupationalDisease).HasDefaultValue(false);
+                entity.Property(e => e.IncludeCompressedAirTerrorism).HasDefaultValue(false);
             });
 
             modelBuilder.Entity<DocumentFileEntity>(entity =>

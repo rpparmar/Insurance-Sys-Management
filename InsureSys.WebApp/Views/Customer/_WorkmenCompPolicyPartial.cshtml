@@ -1,0 +1,34 @@
+@model Insurancesys.web.Models.WorkmenCompPolicyViewModel
+
+@*
+    Workmen's Compensation Policy Partial - Container
+    Uses: Common Policy Details + Payment Details
+*@
+
+@{
+    var index = ViewBag.Index ?? 0;
+    var policyNumber = ViewBag.PolicyNumber ?? (index + 1);
+    var policyType = ViewBag.PolicyType as string ?? "WorkmenComp";
+    var slug = ViewBag.PolicySlug as string ?? "workmencomp";
+
+    ViewBag.Index = index;
+    ViewBag.PolicyType = policyType;
+}
+
+<div class="policy-instance" data-policy-type="@slug" data-policy-index="@index">
+    <div class="policy-instance-header">
+        <span class="policy-instance-title">Workmen's Compensation Policy #@policyNumber</span>
+        <button type="button" class="btn-remove" data-policy-type="@slug">
+            <span>🗑️</span>
+            Remove
+        </button>
+    </div>
+
+    @* Common Policy Details - Shared component *@
+    @await Html.PartialAsync("_CommonPolicyDetails", Model.BasicDetails)
+
+    @await Html.PartialAsync("_WorkmenCompDetails", Model.RiskDetails ?? new WorkmenCompPolicyRiskDetailsViewModel())
+
+    @* Payment Details - Shared component *@
+    @await Html.PartialAsync("_PolicyPaymentDetails", Model.PolicyPaymentDetails)
+</div>

@@ -1,0 +1,118 @@
+@using Insurancesys.web.Helper
+@using Insurancesys.web.Models.Common
+@model Insurancesys.web.Models.WorkmenCompPolicyRiskDetailsViewModel
+@*
+    Workmen's Compensation details. One row per policy, bound as WorkmenCompPolicies[index].RiskDetails.
+*@
+@{
+    var index = ViewBag.Index ?? 0;
+    var policyType = ViewBag.PolicyType;
+    var prefix = $"{policyType}Policies[{index}].RiskDetails";
+    ViewData.TemplateInfo.HtmlFieldPrefix = prefix;
+    var rowId = $"workmencomp-{index}";
+    var policyBasisList = WorkmenCompPolicyDropdowns.GetPolicyBasisSelectList(Model?.PolicyBasis);
+}
+
+@Html.HiddenFor(m => m.PolicyWorkmenCompDetailsId)
+
+<div class="separator-content-wrapper">
+    <span class="separator-content">Workmen's Compensation Details</span>
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Business Nature",
+        forExpression: "BusinessNature",
+        isRequired: true,
+        placeholder: "Business Nature",
+        maxlength: 150)
+    @Html.TwoColsHorizontalTextArea(
+        label: "Work Site Address",
+        forExpression: "WorkSiteAddress",
+        rows: 2,
+        maxLength: 500,
+        placeholder: "Work Site Address",
+        isRequired: true)
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalDropdown(
+        label: "Policy Basis",
+        forExpression: "PolicyBasis",
+        policyBasisList,
+        isRequired: true,
+        placeholder: "Policy Basis")
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Skilled Worker Count",
+        forExpression: "SkilledWorkerCount",
+        isRequired: true,
+        placeholder: "Skilled Worker Count",
+        maxlength: 10)
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormDecimal(
+        label: "Skilled Annual Wages",
+        forExpression: "SkilledAnnualWages",
+        isRequired: true,
+        placeholder: "Skilled Annual Wages")
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Unskilled Worker Count",
+        forExpression: "UnskilledWorkerCount",
+        isRequired: true,
+        placeholder: "Unskilled Worker Count",
+        maxlength: 10)
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormDecimal(
+        label: "Unskilled Annual Wages",
+        forExpression: "UnskilledAnnualWages",
+        isRequired: true,
+        placeholder: "Unskilled Annual Wages")
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Clerical Staff Count",
+        forExpression: "ClericalStaffCount",
+        isRequired: false,
+        placeholder: "Clerical Staff Count",
+        maxlength: 10,
+        isRegExpression: true)
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormDecimal(
+        label: "Clerical Annual Wages",
+        forExpression: "ClericalAnnualWages",
+        isRequired: false,
+        placeholder: "Clerical Annual Wages")
+    @Html.TwoColsHorizontalFormCheckBox(
+        label: "Includes Contract Workers",
+        forExpression: "IncludesContractWorkers",
+        id: $"{rowId}-IncludesContractWorkers")
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormTextBox(
+        label: "Contractor Name",
+        forExpression: "ContractorName",
+        isRequired: false,
+        placeholder: "Contractor Name",
+        maxlength: 200,
+        isRegExpression: true)
+    @Html.TwoColsHorizontalFormDecimal(
+        label: "Medical Extension Limit",
+        forExpression: "MedicalExtensionLimit",
+        isRequired: false,
+        placeholder: "Medical Extension Limit")
+</div>
+
+<div class="form-group row mt-3">
+    @Html.TwoColsHorizontalFormCheckBox(
+        label: "Include Occupational Disease",
+        forExpression: "IncludeOccupationalDisease",
+        id: $"{rowId}-IncludeOccupationalDisease")
+    @Html.TwoColsHorizontalFormCheckBox(
+        label: "Include Compressed Air Terrorism",
+        forExpression: "IncludeCompressedAirTerrorism",
+        id: $"{rowId}-IncludeCompressedAirTerrorism")
+</div>

@@ -94,6 +94,11 @@ namespace Insurancesys.web.Models
         public List<BurglaryPolicyViewModel> BurglaryPolicies { get; set; } = new List<BurglaryPolicyViewModel>();
 
         /// <summary>
+        /// Workmen's Compensation insurance policies bound to the Workmen's Compensation form template.
+        /// </summary>
+        public List<WorkmenCompPolicyViewModel> WorkmenCompPolicies { get; set; } = new();
+
+        /// <summary>
         /// Additional types (travel, home, marine, and the other Standard aliases) using the standard common + payment partial.
         /// </summary>
         public List<StandardPolicyViewModel> StandardPolicies { get; set; } = new List<StandardPolicyViewModel>();
@@ -123,6 +128,7 @@ namespace Insurancesys.web.Models
             (PersonalAccidentPolicies != null && PersonalAccidentPolicies.Count > 0) ||
             (FirePolicies != null && FirePolicies.Count > 0) ||
             (BurglaryPolicies != null && BurglaryPolicies.Count > 0) ||
+            (WorkmenCompPolicies != null && WorkmenCompPolicies.Count > 0) ||
             (StandardPolicies != null && StandardPolicies.Count > 0);
 
         #endregion

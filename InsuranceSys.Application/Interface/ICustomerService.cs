@@ -76,5 +76,14 @@ namespace InsuranceSys.Application.Interface
 
         /// <summary>Loads the Burglary risk row for a policy, or null when none has been saved.</summary>
         Task<BurglaryPolicyRiskDetailsEntity?> GetBurglaryPolicyRiskDetailsByPolicyAsync(int policyId);
+
+        /// <summary>Inserts the Workmen's Compensation row for a policy and returns its identity.</summary>
+        Task<int> AddPolicyWorkmenCompDetails(PolicyWorkmenCompDetailsEntity details);
+
+        /// <summary>Updates the Workmen's Compensation row for a policy. The row is found by PolicyId.</summary>
+        Task UpdatePolicyWorkmenCompDetailsAsync(PolicyWorkmenCompDetailsEntity details);
+
+        /// <summary>Loads the Workmen's Compensation row for a policy, or null when none has been saved.</summary>
+        Task<PolicyWorkmenCompDetailsEntity?> GetPolicyWorkmenCompDetailsByPolicyAsync(int policyId);
     }
 }

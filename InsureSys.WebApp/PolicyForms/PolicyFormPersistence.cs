@@ -5,7 +5,7 @@ using InsuranceSys.Domain.Entities;
 
 namespace Insurancesys.web.PolicyForms
 {
-    /// <summary>Shared persist helpers for policy basic, payment, vehicle, and Fire or Burglary risk rows.</summary>
+    /// <summary>Shared persist helpers for policy basic, payment, vehicle, Fire or Burglary risk rows, and Workmen's Compensation rows.</summary>
     public sealed class PolicyFormPersistence(ICustomerService customerService, IMapper mapper)
     {
         private readonly ICustomerService _customerService = customerService;
@@ -158,6 +158,36 @@ namespace Insurancesys.web.PolicyForms
         {
             var risk = await _customerService.GetBurglaryPolicyRiskDetailsByPolicyAsync(policyId);
             return risk != null ? _mapper.Map<BurglaryPolicyRiskDetailsViewModel>(risk) : null;
+        }
+
+        /// <summary>Inserts or updates the Workmen's Compensation row when a view model is posted.</summary>
+        public async Task SaveWorkmenCompAsync(int policyId, WorkmenCompPolicyRiskDetailsViewModel? details)
+        {
+            if (details == null || policyId <= 0)
+                return;
+
+            if (!details.IncludesContractWorkers)
+                details.ContractorName = null;
+            else if (!string.IsNullOrWhiteSpace(details.ContractorName))
+                details.ContractorName = details.ContractorName.Trim();
+
+            var entity = _mapper.Map<PolicyWorkmenCompDetailsEntity>(details);
+            if (entity == null)
+                return;
+
+            entity.PolicyId = policyId;
+            var existing = await _customerService.GetPolicyWorkmenCompDetailsByPolicyAsync(policyId);
+            if (existing != null)
+                await _customerService.UpdatePolicyWorkmenCompDetailsAsync(entity);
+            else
+                await _customerService.AddPolicyWorkmenCompDetails(entity);
+        }
+
+        /// <summary>Maps the stored Workmen's Compensation row for a policy, or null when none exists.</summary>
+        public async Task<WorkmenCompPolicyRiskDetailsViewModel?> LoadWorkmenCompAsync(int policyId)
+        {
+            var details = await _customerService.GetPolicyWorkmenCompDetailsByPolicyAsync(policyId);
+            return details != null ? _mapper.Map<WorkmenCompPolicyRiskDetailsViewModel>(details) : null;
         }
     }
 }

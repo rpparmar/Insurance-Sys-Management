@@ -531,6 +531,63 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
+        /// <summary>Inserts the Workmen's Compensation row for a policy and returns its identity.</summary>
+        public async Task<int> AddPolicyWorkmenCompDetails(PolicyWorkmenCompDetailsEntity details)
+        {
+            return await ExecuteWriteAsync(async context =>
+            {
+                details.CreatedOn = DateTime.UtcNow;
+                details.UpdatedOn = DateTime.UtcNow;
+                await context.EFPolicyWorkmenCompDetails.AddAsync(details);
+                await context.SaveChangesAsync();
+
+                int generatedId = details.PolicyWorkmenCompDetailsId;
+                context.Entry(details).State = EntityState.Detached;
+                return generatedId;
+            });
+        }
+
+        /// <summary>Loads the Workmen's Compensation row for a policy, or null when none has been saved.</summary>
+        public async Task<PolicyWorkmenCompDetailsEntity?> GetPolicyWorkmenCompDetailsByPolicyAsync(int policyId)
+        {
+            return await ExecuteReadAsync(async context =>
+            {
+                return await context.EFPolicyWorkmenCompDetails.AsNoTracking()
+                    .Where(r => r.PolicyId == policyId)
+                    .FirstOrDefaultAsync();
+            });
+        }
+
+        /// <summary>Updates the Workmen's Compensation row found by PolicyId and keeps the original CreatedOn.</summary>
+        public async Task UpdatePolicyWorkmenCompDetailsAsync(PolicyWorkmenCompDetailsEntity details)
+        {
+            await ExecuteAsync(async context =>
+            {
+                var existing = await context.EFPolicyWorkmenCompDetails
+                    .FirstOrDefaultAsync(r => r.PolicyId == details.PolicyId);
+                if (existing == null)
+                    return;
+
+                existing.BusinessNature = details.BusinessNature;
+                existing.WorkSiteAddress = details.WorkSiteAddress;
+                existing.PolicyBasis = details.PolicyBasis;
+                existing.SkilledWorkerCount = details.SkilledWorkerCount;
+                existing.SkilledAnnualWages = details.SkilledAnnualWages;
+                existing.UnskilledWorkerCount = details.UnskilledWorkerCount;
+                existing.UnskilledAnnualWages = details.UnskilledAnnualWages;
+                existing.ClericalStaffCount = details.ClericalStaffCount;
+                existing.ClericalAnnualWages = details.ClericalAnnualWages;
+                existing.IncludesContractWorkers = details.IncludesContractWorkers;
+                existing.ContractorName = details.ContractorName;
+                existing.MedicalExtensionLimit = details.MedicalExtensionLimit;
+                existing.IncludeOccupationalDisease = details.IncludeOccupationalDisease;
+                existing.IncludeCompressedAirTerrorism = details.IncludeCompressedAirTerrorism;
+                existing.UpdatedOn = DateTime.UtcNow;
+
+                await context.SaveChangesAsync();
+            });
+        }
+
         public async Task UpdatePolicyPaymentDetailsAsync(PolicyPaymentDetailsEntity policyPayment)
         {
             await ExecuteAsync(async context =>

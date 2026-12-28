@@ -13,6 +13,7 @@ namespace InsuranceSys.Domain.PolicyForms
         public const string PersonalAccidentKey = nameof(InsuranceTypeCode.PersonalAccident);
         public const string FireKey = nameof(InsuranceTypeCode.Fire);
         public const string BurglaryKey = nameof(InsuranceTypeCode.Burglary);
+        public const string WorkmenCompensationKey = nameof(InsuranceTypeCode.WorkmenCompensation);
         public const string StandardKey = nameof(InsuranceTypeCode.Standard);
         public const string DefaultIconClass = "fas fa-file-alt";
 
@@ -88,6 +89,18 @@ namespace InsuranceSys.Domain.PolicyForms
             IsSpecialized = true
         };
 
+        public static readonly PolicyFormTemplateDefinition WorkmenCompensation = new()
+        {
+            Key = WorkmenCompensationKey,
+            AdminDisplayName = "Workmen's Compensation Insurance Template",
+            FormCollectionPrefix = "WorkmenCompPolicies",
+            BindingPolicyType = "WorkmenComp",
+            PartialViewName = "_WorkmenCompPolicyPartial",
+            DefaultIconClass = "fas fa-hard-hat",
+            StableSlug = "workmencomp",
+            IsSpecialized = true
+        };
+
         public static readonly PolicyFormTemplateDefinition Standard = new()
         {
             Key = StandardKey,
@@ -116,6 +129,7 @@ namespace InsuranceSys.Domain.PolicyForms
             PersonalAccident,
             Fire,
             Burglary,
+            WorkmenCompensation,
             Standard
         ];
 
@@ -131,6 +145,7 @@ namespace InsuranceSys.Domain.PolicyForms
             ("fas fa-home", "Home / Property"),
             ("fas fa-fire", "Fire"),
             ("fas fa-user-lock", "Burglary"),
+            ("fas fa-hard-hat", "Workmen's Compensation"),
             ("fas fa-ship", "Marine"),
             ("fas fa-building", "Commercial"),
             ("fas fa-balance-scale", "Liability"),
