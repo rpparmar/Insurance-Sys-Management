@@ -82,6 +82,7 @@
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\setting\_setting.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\statemaster\_state.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\subusersmaster\_subusers.min.js" Exclude="@(Content)" />
+      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\agencyrole\_agencyrole.min.js" Exclude="@(Content)" />
     </ItemGroup>
   </Target>
 </Project>

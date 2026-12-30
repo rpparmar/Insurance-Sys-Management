@@ -1,0 +1,120 @@
+Role listing — Phase 01
+How to try the new Roles page
+
+This phase only shows a list of agency roles. It does not let you add, edit, delete, or assign roles yet.
+
+Before you start
+- Use a non-production copy of the application.
+- Sign in with a real Agency Admin, Agent, and Super Admin account when a step asks for that person.
+- On an existing agency database, run InsuranceSys.Infrastructure/App_Data/SPs/024_AgencyRoles.sql by hand. The application does not run that script at startup.
+- Do not add sample roles to a live customer database.
+
+1. Agency Admin can open Roles
+- Sign in as Agency Admin.
+- Look at the left menu. You should see Access Management.
+- Open Access Management, then Roles.
+- The Roles page should load.
+- If this agency has no roles yet, the table should be empty and still usable. Search, page size, and paging should still appear.
+
+2. Agent cannot open Roles
+- Sign in as Agent.
+- Access Management should not appear in the left menu.
+- Type the Roles page address in the browser: /AgencyRole/ListOfRoles
+- Access should be denied.
+- The listing data address /AgencyRole/GetAll should also be blocked.
+
+3. Super Admin cannot open Roles
+- Sign in as Super Admin.
+- Access Management should not appear.
+- Opening /AgencyRole/ListOfRoles directly should be rejected.
+- Super Admin should not be sent into an agency database for this page.
+
+4. Listing behaviour
+Ask a developer to insert a few test roles in a non-production agency database. Include:
+- one active role
+- one inactive role
+- one role marked deleted
+- one role with a long description
+- Then check:
+- Active and inactive roles both appear.
+- The deleted role does not appear.
+- Search finds a role by name and by description.
+- Clicking Role Name, Description, or Status reorders the list.
+- Serial numbers stay correct when you move to the next page.
+- The loading spinner appears while the list is loading.
+- A search that matches nothing shows an empty list.
+- A long description wraps and does not break the page layout.
+
+5. Each agency sees only its own roles
+- Put different test roles in two agency databases.
+- Sign in as Agency A's Agency Admin. Only Agency A's roles should appear.
+- Sign in as Agency B's Agency Admin. Only Agency B's roles should appear.
+
+6. Existing screens still work
+- Login still works as before.
+- Employees still have the same access they had before.
+- Company, country, state, insurance type, lead status, customer, and lead lists still open and page as they did.
+
+What this phase does not include
+- Add Role, Edit, Delete, Activate, Deactivate
+- Permission setup
+- Assigning a role to an employee
+
+Implementation notes for the developer
+Files created
+- InsuranceSys.Domain/Entities/AgencyRoleEntity.cs
+- InsuranceSys.Application/Interface/IAgencyRoleService.cs
+- InsuranceSys.Infrastructure/Repositories/AgencyRoleRepository.cs
+- InsuranceSys.Infrastructure/App_Data/SPs/024_AgencyRoles.sql
+- InsuranceSys.Infrastructure/App_Data/SPs/AgencyRole_GetAll.sql
+- InsureSys.WebApp/Controllers/AgencyRoleController.cs
+- InsureSys.WebApp/Views/AgencyRole/ListOfRoles.cshtml
+- InsureSys.WebApp/wwwroot/js/pages/agencyrole/_agencyrole.js
+- InsureSys.WebApp/wwwroot/js/pages/agencyrole/_agencyrole.min.js
+- Developer Guide/Role Listing Phase 01.txt
+- InsuranceSys.Infrastructure/Migrations/20261230064745_AddAgencyRoles.cs
+- InsuranceSys.Infrastructure/Migrations/20261230064745_AddAgencyRoles.Designer.cs
+
+Files modified
+- InsuranceSys.Infrastructure/Database/EfdbContext.cs
+- InsuranceSys.Infrastructure/App_Data/Schema/001_TenentDB_Schema.sql
+- InsuranceSys.Infrastructure/Migrations/EfdbContextModelSnapshot.cs
+- InsureSys.WebApp/Program.cs
+- InsureSys.WebApp/Views/Shared/_Layout.cshtml
+- InsureSys.WebApp/bundleconfig.json
+- InsureSys.WebApp/Insurancesys.web.csproj
+- Architecture.md
+
+New database objects
+- Table dbo.AgencyRoles
+- Unique filtered index UX_AgencyRoles_RoleName_NotDeleted
+- Check constraint CK_AgencyRoles_RoleName_NotBlank
+- Procedure dbo.AgencyRole_GetAll
+
+SQL script for an existing tenant
+1. Run 024_AgencyRoles.sql
+2. If the procedure later changes, run AgencyRole_GetAll.sql
+
+New tenant
+- Use 001_TenentDB_Schema.sql. It now includes AgencyRoles and AgencyRole_GetAll.
+
+Routes
+- GET /AgencyRole/ListOfRoles
+- POST /AgencyRole/GetAll
+
+Shared pieces reused
+- DataTableHelper, IAdoNetDBContext, SharedEFdbContextRepositoryBase, LoadGridData, listing overlay, Company Master listing layout
+
+Authorization
+- AgencyAdmin only, cookie authentication, controller-level. Agent and SuperAdmin are denied. Direct URLs are protected.
+
+Checks not performed in this change
+- The web application was not run.
+- Database scripts were not executed against a live database.
+- Browser checks in the scenarios above are left to the developer.
+
+Decisions where the prompt was silent
+- Access Management sits in the left menu after Masters, because Sub Users currently lives in the user panel and that menu was left unchanged.
+- Active status uses the green Metronic badge. Inactive uses the existing danger badge.
+- The listing uses the customer-list loading overlay in addition to the DataTables spinner.
+- GetAll follows Company Master and does not add a separate anti-forgery check, because the shared grid binder does not send that token.
