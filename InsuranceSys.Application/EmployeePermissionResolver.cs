@@ -6,7 +6,7 @@ namespace InsuranceSys.Application
 {
     /// <summary>
     /// Calculates employee permissions from Master identity, the current tenant role assignment, and employee overrides.
-    /// Calculated results are not persisted. Cross-request permission snapshots are not served in this phase.
+    /// Calculated results are not persisted.
     /// </summary>
     public sealed class EmployeePermissionResolver : IEmployeePermissionResolver
     {
@@ -15,8 +15,6 @@ namespace InsuranceSys.Application
         private readonly IAgencyRolePermissionService _agencyRolePermissionService;
         private readonly IEmployeePermissionOverrideStore _overrideStore;
         private readonly Dictionary<(int AgencyId, int UserId), EmployeePermissionResolutionResult> _requestCache = [];
-        private readonly Dictionary<(int AgencyId, int UserId), Task<EmployeePermissionResolutionResult>> _inflight = [];
-        private readonly object _sync = new();
 
         /// <summary>
         /// Creates the resolver with Master employee lookup, tenant assignment reads, role grant reads, and override reads.
@@ -46,64 +44,24 @@ namespace InsuranceSys.Application
                 return EmployeePermissionResolutionResult.NotFound();
 
             var cacheKey = (agencyId, employeeUserId);
-            Task<EmployeePermissionResolutionResult> loadTask;
-            lock (_sync)
-            {
-                if (_requestCache.TryGetValue(cacheKey, out var cached))
-                    return cached;
+            if (_requestCache.TryGetValue(cacheKey, out var cached))
+                return cached;
 
-                if (!_inflight.TryGetValue(cacheKey, out loadTask!))
-                {
-                    loadTask = ResolveAndMemoizeAsync(cacheKey, agencyId, employeeUserId, cancellationToken);
-                    _inflight[cacheKey] = loadTask;
-                }
-            }
+            var result = await ResolveCoreAsync(agencyId, employeeUserId, cancellationToken).ConfigureAwait(false);
+            if (result.EmployeeFound)
+                _requestCache[cacheKey] = result;
 
-            return await loadTask.ConfigureAwait(false);
+            return result;
         }
 
         /// <inheritdoc />
         public void Invalidate(int agencyId, int employeeUserId)
         {
-            lock (_sync)
-            {
-                _requestCache.Remove((agencyId, employeeUserId));
-            }
+            _requestCache.Remove((agencyId, employeeUserId));
         }
         #endregion
 
         #region Private Helpers
-        /// <summary>
-        /// Loads permissions once per request key and stores only a successful employee result.
-        /// </summary>
-        private async Task<EmployeePermissionResolutionResult> ResolveAndMemoizeAsync(
-            (int AgencyId, int UserId) cacheKey,
-            int agencyId,
-            int employeeUserId,
-            CancellationToken cancellationToken)
-        {
-            try
-            {
-                var result = await ResolveCoreAsync(agencyId, employeeUserId, cancellationToken).ConfigureAwait(false);
-                if (result.EmployeeFound)
-                {
-                    lock (_sync)
-                    {
-                        _requestCache[cacheKey] = result;
-                    }
-                }
-
-                return result;
-            }
-            finally
-            {
-                lock (_sync)
-                {
-                    _inflight.Remove(cacheKey);
-                }
-            }
-        }
-
         /// <summary>
         /// Loads Master membership, then the tenant assignment, grants, and overrides, then calculates effective permissions.
         /// </summary>

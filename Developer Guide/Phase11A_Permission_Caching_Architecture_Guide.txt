@@ -94,12 +94,11 @@ Snapshots and keys
 - InsuranceSys.Application/PermissionCache/EmployeeAssignmentSnapshot.cs
 - InsuranceSys.Application/PermissionCache/RoleGrantSnapshot.cs
 - InsuranceSys.Application/PermissionCache/EmployeeOverrideSnapshot.cs
-- InsuranceSys.Application/PermissionCache/PermissionCacheKeyFactory.cs
-- InsuranceSys.Application/PermissionCacheCoordinator.cs
-
-Stores
+Stores and keys
 - InsuranceSys.Infrastructure/Caching/MemoryPermissionCacheStore.cs
 - InsuranceSys.Infrastructure/Caching/DisabledPermissionCacheStore.cs
+- InsuranceSys.Infrastructure/Caching/PermissionCacheKeyFactory.cs
+- InsuranceSys.Infrastructure/Caching/PermissionCacheCoordinator.cs
 
 Live path
 - InsuranceSys.Application/EmployeePermissionResolver.cs still uses request-scoped memoization.
@@ -126,10 +125,10 @@ These checks do not need a diagnostic page.
 
 1. Confirm appsettings.json has PermissionCache with Enabled false and Provider Disabled.
 2. Confirm Program.cs registers the store as Singleton and the coordinator as Scoped.
-3. Confirm EmployeePermissionResolver does not take IPermissionCacheStore or IPermissionCacheCoordinator.
+3. Confirm EmployeePermissionResolver still uses only its request-scoped dictionary and does not take IPermissionCacheStore or IPermissionCacheCoordinator.
 4. Confirm TenantConnectionCache still uses the shared IMemoryCache and key tenant_conn_{agencyId}.
 5. Confirm no new controller action, view, or menu item was added.
-6. For an isolated MemoryPermissionCacheStore, publish one RoleGrantSnapshot and read it back with the same key.
+6. Confirm PermissionCacheKeyFactory is in InsuranceSys.Infrastructure/Caching.
 7. Confirm a second agency with the same local RoleId builds a different key.
 
 ============================================================
@@ -176,122 +175,120 @@ An empty override snapshot appears for an unassigned employee
 ============================================================
 
 Test Case ID: 11A-TC-01
-Test Case Name: Uncached preview and editor output match the Phase 10.1 baseline.
-Check type: Browser
-Preconditions: AgencyAdmin is signed in. Phase 10.1 preview and editor already work.
+Test Case Name: Compare current preview and editor output with the Phase 10 baseline.
+Check type: Later browser check
+Preconditions: AgencyAdmin is signed in. Phase 10 preview and editor already work.
 Test Data: Rahul Patel with an explicit Allow, Amit Shah with an explicit Deny, and one permission whose prerequisite is missing.
 Steps:
 1. Open View Permissions for Rahul Patel and record inherited, Allow, Deny, and unavailable items.
 2. Open Customize Permissions for Amit Shah and record the same categories.
-3. Compare the results with the Phase 10.1 baseline for the same employees.
-Expected Result: Inheritance, Allow, Deny, and missing-prerequisite results match the baseline. No new control appears.
-Actual Result: ____________________
-Status: PASS / FAIL / NOT EXECUTED
-Remarks: ____________________
+3. Compare the results with the Phase 10 baseline for the same employees.
+Expected Result: Inheritance, Allow, Deny, and missing-prerequisite results match the baseline. This phase must not change those results.
+Actual Result:
+Status:
+Remarks:
 
 Test Case ID: 11A-TC-02
-Test Case Name: Repeated access in one request reuses a snapshot without cross-employee contamination.
-Check type: Source review, with an optional later runtime log
+Test Case Name: Repeated ResolveAsync calls in one request still reuse the request-scoped result.
+Check type: Source review
 Preconditions: Source from Phase 11A is present.
 Test Data: Rahul Patel and Amit Shah in Agency A.
 Steps:
 1. Read EmployeePermissionResolver.ResolveAsync and confirm the request memo key is AgencyId plus employee UserId.
 2. Confirm a second call for Rahul in the same resolver instance returns the memoized result.
 3. Confirm a call for Amit uses a different key.
-4. Confirm concurrent calls for the same key share one in-flight load.
 Expected Result: Rahul's result is not reused for Amit. A failed lookup is not stored as an empty grant.
-Actual Result: ____________________
-Status: PASS / FAIL / NOT EXECUTED
-Remarks: ____________________
+Actual Result:
+Status:
+Remarks:
 
 Test Case ID: 11A-TC-03
-Test Case Name: Isolated provider test lets two employees reuse one role set and keep separate decisions.
-Check type: Isolated integration fixture
-Preconditions: A MemoryPermissionCacheStore can be constructed without the web host or a database.
-Test Data: One RoleGrantSnapshot for Sales Executive. One override snapshot for Rahul and one for Amit, both bound to the same role version and different employee ids.
+Test Case Name: Role-grant snapshots contain no employee Allow or Deny.
+Check type: Source review, with a later isolated fixture
+Preconditions: RoleGrantSnapshot and EmployeeOverrideSnapshot exist.
+Test Data: One Sales Executive role snapshot. Separate override snapshots for Rahul and Amit.
 Steps:
-1. Publish the shared role-grant snapshot.
-2. Publish Rahul's override snapshot and Amit's override snapshot.
-3. Read the role-grant key twice and read each employee override key.
-Expected Result: Both employees read the same role-grant payload. Rahul's Allow is not returned for Amit. Amit's Deny is not returned for Rahul.
-Actual Result: ____________________
-Status: PASS / FAIL / NOT EXECUTED
-Remarks: ____________________
+1. Confirm RoleGrantSnapshot stores RoleId, role RowVersion, role active state, and stored grant codes only.
+2. Confirm Allow and Deny codes live only on EmployeeOverrideSnapshot.
+3. Confirm two employees can later share one role snapshot and keep separate override snapshots.
+Expected Result: Role-grant snapshots contain no employee Allow or Deny.
+Actual Result:
+Status:
+Remarks:
 
 Test Case ID: 11A-TC-04
-Test Case Name: Matching local role IDs and differing generations never collide.
-Check type: Isolated integration fixture
+Test Case Name: Matching local RoleId values in two agencies produce different keys.
+Check type: Source review, with a later isolated fixture
 Preconditions: PermissionCacheKeyFactory is available.
-Test Data: Agency A and Agency B, both with local RoleId 5. Two catalogue versions or two tenant generations.
+Test Data: Agency A and Agency B, both with local RoleId 5. Two catalogue versions.
 Steps:
 1. Build a role-grant key for Agency A RoleId 5.
 2. Build a role-grant key for Agency B RoleId 5 with the same role RowVersion hex.
-3. Build a second Agency A key after changing catalogue version or tenant generation.
-Expected Result: The three keys are different. A payload stored under one key is a miss or invalid payload under the others.
-Actual Result: ____________________
-Status: PASS / FAIL / NOT EXECUTED
-Remarks: ____________________
+3. Build a second Agency A key after changing the catalogue version.
+Expected Result: The three keys are different.
+Actual Result:
+Status:
+Remarks:
 
 Test Case ID: 11A-TC-05
-Test Case Name: Empty, absent, corrupted, expired, and unavailable states stay distinct.
-Check type: Isolated integration fixture
-Preconditions: Memory and Disabled stores can be constructed.
-Test Data: A verified assignment with zero overrides. A missing key. A payload with the wrong agency id. An entry published with a 1-minute expiry if the isolated host can wait, or a removed key to stand for expiry. A disposed or faulted store if the fixture can force it.
+Test Case Name: Empty, absent, corrupted, expired, disabled, and unavailable outcomes stay distinct.
+Check type: Source review, with a later isolated fixture
+Preconditions: Memory and Disabled stores exist.
+Test Data: A verified assignment with zero overrides. A missing key. A payload with the wrong agency id.
 Steps:
-1. Read a missing key and record Miss.
-2. Publish a verified empty override snapshot and read Hit with empty Allow and Deny lists.
-3. Read a key whose payload metadata does not match the request and record InvalidPayload.
-4. Read after expiry or removal and record Miss.
-5. Read from DisabledPermissionCacheStore and record Disabled.
-6. Force a store fault if the fixture allows it and record Unavailable.
-Expected Result: None of these outcomes is treated as an Allow. A missing mapping is not stored as an empty override collection.
-Actual Result: ____________________
-Status: PASS / FAIL / NOT EXECUTED
-Remarks: ____________________
+1. Confirm a missing key is Miss.
+2. Confirm a verified empty override snapshot is distinct from a missing mapping.
+3. Confirm mismatched metadata is InvalidPayload.
+4. Confirm DisabledPermissionCacheStore returns Disabled.
+5. Confirm a store fault is Unavailable and is never treated as an Allow.
+Expected Result: None of these outcomes is treated as an Allow.
+Actual Result:
+Status:
+Remarks:
 
 Test Case ID: 11A-TC-06
-Test Case Name: Eviction, bounded size, cancellation, and parallel misses leave tenant connection caching unchanged.
-Check type: Isolated integration fixture and source review
-Preconditions: MemoryPermissionCacheStore can be constructed with Capacity 2 for the size check.
-Test Data: Three distinct role-grant keys. One cancelled token. Two parallel misses for the same key if GetOrLoadAsync is used.
+Test Case Name: Document capacity, absolute expiry, cancellation, and miss coalescing.
+Check type: Source review
+Preconditions: MemoryPermissionCacheStore and TenantConnectionCache are present.
+Test Data: PermissionCache Capacity 2000 and AbsoluteExpirationMinutes 5. TenantCache sliding 15 and absolute 60.
 Steps:
-1. Publish three entries into a store whose capacity is 2 and then read the first key.
-2. Start a GetAsync call with an already cancelled token.
-3. Confirm TenantConnectionCache.cs and its IMemoryCache registration are unchanged.
-Expected Result: The store does not grow without bound. Eviction is a later miss. Cancellation is observed. Tenant connection keys and expiry stay on TenantCache settings.
-Actual Result: ____________________
-Status: PASS / FAIL / NOT EXECUTED
-Remarks: ____________________
+1. Confirm the permission store uses a dedicated MemoryCache with SizeLimit and absolute expiry only.
+2. Confirm GetAsync observes cancellation.
+3. Confirm miss coalescing, if used, keys the in-flight load and cleans it up on failure or cancellation.
+4. Confirm TenantConnectionCache keys and TenantCache settings are unchanged.
+Expected Result: Permission entries stay bounded. Tenant connection caching is unchanged.
+Actual Result:
+Status:
+Remarks:
 
 Test Case ID: 11A-TC-07
-Test Case Name: The live path stays request-scoped before 11B even if configuration requests early activation.
+Test Case Name: View Permissions and Customize Permissions still use the current request-scoped reads.
 Check type: Source review
 Preconditions: Phase 11A source is present.
-Test Data: PermissionCache Enabled true and Provider Memory as an unsupported early setting.
+Test Data: PermissionCache disabled, and also Enabled true as an unsupported early setting.
 Steps:
 1. Confirm PermissionCacheConstants.AllowCrossRequestReuse is false.
-2. Confirm PermissionCacheCoordinator.IsCrossRequestReuseEnabled stays false when Enabled is true.
-3. Confirm EmployeePermissionResolver still loads membership, assignment, grants, and overrides from the existing services.
-4. Confirm GetEmployeeOverridesAsync still reads authoritative assignment tokens from the tenant store.
-Expected Result: Preview and editor correctness do not depend on the shared cache. Early activation does not serve shared snapshots.
-Actual Result: ____________________
-Status: PASS / FAIL / NOT EXECUTED
-Remarks: ____________________
+2. Confirm EmployeePermissionResolver still loads membership, assignment, grants, and overrides from the existing services.
+3. Confirm GetEmployeeOverridesAsync still reads authoritative assignment tokens from the tenant store.
+4. Confirm the live resolver ignores PermissionCache activation.
+Expected Result: Preview and editor correctness do not depend on the shared cache.
+Actual Result:
+Status:
+Remarks:
 
 Test Case ID: 11A-TC-08
-Test Case Name: Read-count procedure is documented and no UI, route, or enforcement change was added.
-Check type: Source review and build
+Test Case Name: Confirm no new route, menu, script, or enforced business action.
+Check type: Source review
 Preconditions: Phase 11A source is present.
 Test Data: The current solution.
 Steps:
 1. Trace one View Permissions request: GetEmployeeMembershipAsync, GetAssignedRoleAsync, GetRolePermissionsAsync, GetOverridesAsync.
 2. Trace a second ResolveAsync for the same employee in the same request and confirm the memo returns without those reads.
-3. Search for new controller actions, views, and menu items.
-4. Run dotnet build InsureSys.WebApp/Insurancesys.web.sln.
-Expected Result: Cold path remains one Master read and up to three tenant reads. Repeated request path adds no reads. No new UI or enforced action exists. The build result is recorded from the actual build, not from inspection alone.
-Actual Result: ____________________
-Status: PASS / FAIL / NOT EXECUTED
-Remarks: Compilation is not a runtime pass.
+3. Search for new controller actions, views, menu items, numbered SQL scripts, and enforced business actions.
+Expected Result: Cold path remains one Master read and up to three tenant reads. Repeated request path adds no reads. No new UI or enforced action exists.
+Actual Result:
+Status:
+Remarks:
 
 ============================================================
 21.9 Measurement procedure

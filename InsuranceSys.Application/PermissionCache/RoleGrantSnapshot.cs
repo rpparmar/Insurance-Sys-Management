@@ -1,7 +1,7 @@
 namespace InsuranceSys.Application.PermissionCache;
 
 /// <summary>
-/// Shared recognized role grants. Individual employee decisions are not stored here.
+/// Shared role grants for one role version. Individual employee decisions are not stored here.
 /// </summary>
 public sealed class RoleGrantSnapshot
 {
@@ -14,6 +14,9 @@ public sealed class RoleGrantSnapshot
     /// <summary>Hex-encoded role RowVersion.</summary>
     public required string RoleRowVersionHex { get; init; }
 
-    /// <summary>Recognized catalogue codes granted to the role.</summary>
-    public required IReadOnlyList<string> RecognizedGrantCodes { get; init; }
+    /// <summary>Whether the role is currently active.</summary>
+    public bool IsActive { get; init; }
+
+    /// <summary>Stored grant codes, including obsolete codes that remain in the database.</summary>
+    public required IReadOnlyList<string> StoredGrantCodes { get; init; }
 }
