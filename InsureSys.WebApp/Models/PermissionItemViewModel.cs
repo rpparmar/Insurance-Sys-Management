@@ -33,4 +33,16 @@ public sealed class PermissionItemViewModel
 
     /// <summary>True when this granted permission is missing one or more prerequisites.</summary>
     public bool HasMissingDependencies { get; init; }
+
+    /// <summary>True when the assigned role grants this permission. Used by the employee preview.</summary>
+    public bool IsGrantedByRole { get; init; }
+
+    /// <summary>True when the employee currently inherits this permission.</summary>
+    public bool IsEffective { get; init; }
+
+    /// <summary>Granted, not granted, or configured but unavailable. Used by the employee preview.</summary>
+    public string PreviewStatus { get; init; } = string.Empty;
+
+    /// <summary>Human-readable source or unavailability explanation for the employee preview.</summary>
+    public string PreviewExplanation { get; init; } = string.Empty;
 }

@@ -4,6 +4,7 @@ using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain;
 using InsuranceSys.Domain.Enums;
+using InsuranceSys.Domain.Permissions;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -22,18 +23,21 @@ namespace Insurancesys.web.Controllers
 
         private readonly ISubUsersService _subUsersService;
         private readonly IAgencyUserRoleAssignmentService _assignmentService;
+        private readonly IEmployeePermissionResolver _permissionResolver;
         private readonly ILogger<SubUsersController> _logger;
 
         /// <summary>
-        /// Creates the controller with Master employee services and tenant assignment orchestration.
+        /// Creates the controller with Master employee services, tenant assignment orchestration, and permission resolution.
         /// </summary>
         public SubUsersController(
             ISubUsersService subUsersService,
             IAgencyUserRoleAssignmentService assignmentService,
+            IEmployeePermissionResolver permissionResolver,
             ILogger<SubUsersController> logger)
         {
             _subUsersService = subUsersService;
             _assignmentService = assignmentService;
+            _permissionResolver = permissionResolver;
             _logger = logger;
         }
 
@@ -264,6 +268,48 @@ namespace Insurancesys.web.Controllers
             }
 
             return Json(new { success = ok, warning });
+        }
+
+        /// <summary>
+        /// Opens the read-only employee permission preview for one Agent sub user of the signed-in agency.
+        /// </summary>
+        [HttpGet("SubUsers/ViewPermissions/{id:int}")]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public async Task<IActionResult> ViewPermissions(int id, CancellationToken cancellationToken)
+        {
+            if (!TryGetCaller(out var agencyId, out _))
+            {
+                SetTempDataForNoRecord();
+                return RedirectToAction(nameof(SubUsersList));
+            }
+
+            if (id <= 0)
+            {
+                SetTempDataForNoRecord();
+                return RedirectToAction(nameof(SubUsersList));
+            }
+
+            try
+            {
+                var resolution = await _permissionResolver.ResolveAsync(agencyId, id, cancellationToken);
+                if (!resolution.EmployeeFound || resolution.Permissions == null)
+                {
+                    SetTempDataForNoRecord();
+                    return RedirectToAction(nameof(SubUsersList));
+                }
+
+                return View("ViewPermissions", BuildPreviewViewModel(resolution.Permissions));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Employee permission preview failed for agency {AgencyId} employee {UserId}.", agencyId, id);
+                return View("ViewPermissions", new EmployeePermissionPreviewViewModel
+                {
+                    EmployeeUserId = id,
+                    RetrievalFailed = true,
+                    RetrievalFailureMessage = Constants.EmployeePermissions.RetrievalFailure
+                });
+            }
         }
 
         /// <summary>
@@ -514,6 +560,115 @@ namespace Insurancesys.web.Controllers
                 model.AssignmentLookupFailed = true;
                 model.AvailableRoles = [];
             }
+        }
+
+        /// <summary>
+        /// Builds the preview ViewModel from the resolver result and catalogue display metadata.
+        /// </summary>
+        private static EmployeePermissionPreviewViewModel BuildPreviewViewModel(EmployeeEffectivePermissions permissions)
+        {
+            var detailsByCode = permissions.PermissionDetails.ToDictionary(
+                detail => detail.PermissionCode,
+                StringComparer.OrdinalIgnoreCase);
+
+            var modules = PermissionCatalog.Modules
+                .Select(module => new PermissionModuleViewModel
+                {
+                    ModuleKey = module.ModuleKey,
+                    DisplayName = module.DisplayName,
+                    Description = module.Description,
+                    IconClass = module.IconClass,
+                    GroupKey = module.GroupKey,
+                    GroupDisplayName = module.GroupDisplayName,
+                    StandardPermissions = module.Permissions
+                        .Where(permission => permission.Category == PermissionCategory.Standard)
+                        .Select(permission => MapPreviewPermission(permission, detailsByCode))
+                        .ToArray(),
+                    AdvancedPermissions = module.Permissions
+                        .Where(permission => permission.Category == PermissionCategory.Advanced)
+                        .Select(permission => MapPreviewPermission(permission, detailsByCode))
+                        .ToArray()
+                })
+                .ToArray();
+
+            var accessibleModuleCount = modules.Count(module =>
+                module.StandardPermissions.Any(permission => permission.IsEffective)
+                || module.AdvancedPermissions.Any(permission => permission.IsEffective));
+
+            var permissionSource = permissions.EffectivePermissions.Count > 0
+                || permissions.ConfiguredRolePermissions.Count > 0
+                ? Constants.EmployeePermissions.InheritedFromRole
+                : Constants.EmployeePermissions.NoPermissionSource;
+
+            if (permissions.ResolutionStatus == EmployeePermissionResolutionStatus.Unassigned)
+                permissionSource = Constants.EmployeePermissions.NoPermissionSource;
+
+            return new EmployeePermissionPreviewViewModel
+            {
+                EmployeeUserId = permissions.UserId,
+                EmployeeDisplayName = permissions.EmployeeDisplayName,
+                Username = permissions.Username,
+                EmployeeIsActive = permissions.EmployeeIsActive,
+                AssignedRoleId = permissions.AssignedRoleId,
+                AssignedRoleName = permissions.AssignedRoleName,
+                AssignedRoleIsActive = permissions.AssignedRoleIsActive,
+                HasManageableRole = permissions.HasManageableRole,
+                ResolutionStatus = permissions.ResolutionStatus,
+                PermissionSource = permissionSource,
+                TotalPermissions = PermissionCatalog.AllPermissions.Count,
+                ConfiguredPermissionCount = permissions.ConfiguredRolePermissions.Count,
+                EffectivePermissionCount = permissions.EffectivePermissions.Count,
+                UnavailablePermissionCount = PermissionCatalog.AllPermissions.Count - permissions.EffectivePermissions.Count,
+                AccessibleModuleCount = accessibleModuleCount,
+                TotalModuleCount = PermissionCatalog.Modules.Count,
+                ConfigurationWarnings = permissions.ResolutionWarnings,
+                PermissionMatrix = new RolePermissionViewModel
+                {
+                    RoleId = permissions.AssignedRoleId ?? 0,
+                    RoleName = permissions.AssignedRoleName,
+                    IsActive = permissions.AssignedRoleIsActive,
+                    TotalModules = PermissionCatalog.Modules.Count,
+                    TotalPermissions = PermissionCatalog.AllPermissions.Count,
+                    SelectedCount = permissions.EffectivePermissions.Count,
+                    StandardActions = PermissionCatalog.StandardActions,
+                    Modules = modules,
+                    HasDependencyInconsistencies = permissions.PermissionDetails.Any(detail => detail.MissingPrerequisites.Count > 0),
+                    DependencyMetadataJson = "{}",
+                    IsReadOnly = true
+                }
+            };
+        }
+
+        /// <summary>
+        /// Copies catalogue display metadata and calculated preview state onto one matrix item.
+        /// </summary>
+        private static PermissionItemViewModel MapPreviewPermission(
+            PermissionDefinition permission,
+            IReadOnlyDictionary<string, EmployeePermissionDetail> detailsByCode)
+        {
+            detailsByCode.TryGetValue(permission.Code, out var detail);
+            var availability = detail?.Availability ?? EmployeePermissionAvailability.NotGranted;
+            return new PermissionItemViewModel
+            {
+                Code = permission.Code,
+                DisplayName = permission.DisplayName,
+                Description = permission.Description,
+                Action = permission.Action,
+                Category = permission.Category,
+                DisplayOrder = permission.DisplayOrder,
+                IsSelected = detail?.IsEffective ?? false,
+                DependencyDescription = PermissionDependencyResolver.DescribePrerequisites(permission.Code),
+                HasMissingDependencies = detail?.MissingPrerequisites.Count > 0,
+                IsGrantedByRole = detail?.IsGrantedByRole ?? false,
+                IsEffective = detail?.IsEffective ?? false,
+                PreviewStatus = availability switch
+                {
+                    EmployeePermissionAvailability.Granted => "granted",
+                    EmployeePermissionAvailability.Unavailable => "unavailable",
+                    _ => "not-granted"
+                },
+                PreviewExplanation = detail?.Explanation ?? string.Empty
+            };
         }
 
         /// <summary>
