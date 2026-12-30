@@ -12,7 +12,7 @@ using System.Data;
 namespace InsuranceSys.Infrastructure.Repositories
 {
     /// <summary>
-    /// Tenant repository for agency-defined roles. Listing stays on AgencyRole_GetAll; writes use EF Core.
+    /// Tenant repository for agency-defined roles. Listing stays on AgencyRole_GetAll; writes, status changes, and soft delete use EF Core.
     /// </summary>
     public class AgencyRoleRepository : SharedEFdbContextRepositoryBase, IAgencyRoleService
     {
@@ -182,6 +182,88 @@ namespace InsuranceSys.Infrastructure.Repositories
                 }
             }).ConfigureAwait(false);
         }
+
+        /// <summary>
+        /// Sets IsActive only. Role name, description, delete flag, and creation audit stay unchanged.
+        /// </summary>
+        public async Task<AgencyRoleSaveResult> SetRoleActiveAsync(int roleId, bool isActive, byte[] rowVersion, int actorUserId)
+        {
+            if (roleId <= 0 || actorUserId <= 0 || !IsValidRowVersion(rowVersion))
+                return new AgencyRoleSaveResult(AgencyRoleSaveStatus.InvalidRequest);
+
+            return await ExecuteWriteAsync(async context =>
+            {
+                var entity = await context.EFAgencyRoles
+                    .FirstOrDefaultAsync(role => role.RoleId == roleId)
+                    .ConfigureAwait(false);
+
+                var blocked = EvaluateLifecycleTarget(entity, rowVersion);
+                if (blocked != null)
+                    return blocked;
+
+                if (entity is null)
+                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.NotFound);
+
+                if (entity.IsActive == isActive)
+                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.AlreadyInRequestedState, entity.RoleId);
+
+                context.Entry(entity).Property(role => role.RowVersion).OriginalValue = rowVersion;
+                entity.IsActive = isActive;
+                entity.ModifiedByUserId = actorUserId;
+                entity.ModifiedOn = DateTime.UtcNow;
+
+                try
+                {
+                    await context.SaveChangesAsync().ConfigureAwait(false);
+                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.Success, entity.RoleId);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    _logger.LogWarning("Agency role {RoleId} status change was rejected because the row version did not match.", roleId);
+                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.ConcurrencyConflict);
+                }
+            }).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Soft-deletes a role by setting IsDeleted and clearing IsActive. The row is not removed.
+        /// </summary>
+        public async Task<AgencyRoleSaveResult> SoftDeleteRoleAsync(int roleId, byte[] rowVersion, int actorUserId)
+        {
+            if (roleId <= 0 || actorUserId <= 0 || !IsValidRowVersion(rowVersion))
+                return new AgencyRoleSaveResult(AgencyRoleSaveStatus.InvalidRequest);
+
+            return await ExecuteWriteAsync(async context =>
+            {
+                var entity = await context.EFAgencyRoles
+                    .FirstOrDefaultAsync(role => role.RoleId == roleId)
+                    .ConfigureAwait(false);
+
+                var blocked = EvaluateLifecycleTarget(entity, rowVersion);
+                if (blocked != null)
+                    return blocked;
+
+                if (entity is null)
+                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.NotFound);
+
+                context.Entry(entity).Property(role => role.RowVersion).OriginalValue = rowVersion;
+                entity.IsDeleted = true;
+                entity.IsActive = false;
+                entity.ModifiedByUserId = actorUserId;
+                entity.ModifiedOn = DateTime.UtcNow;
+
+                try
+                {
+                    await context.SaveChangesAsync().ConfigureAwait(false);
+                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.Success, entity.RoleId);
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    _logger.LogWarning("Agency role {RoleId} delete was rejected because the row version did not match.", roleId);
+                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.ConcurrencyConflict);
+                }
+            }).ConfigureAwait(false);
+        }
         #endregion
 
         #region Private Helpers
@@ -196,6 +278,28 @@ namespace InsuranceSys.Infrastructure.Repositories
                 return null;
 
             return description.Trim();
+        }
+
+        /// <summary>True when the submitted token is a SQL Server rowversion value.</summary>
+        private static bool IsValidRowVersion(byte[]? rowVersion)
+            => rowVersion is { Length: InsuranceSys.Domain.Constants.AgencyRoles.RowVersionLength };
+
+        /// <summary>
+        /// Rejects a missing, deleted, or stale role before a listing lifecycle write.
+        /// A matching current token is required even when the role is already in the requested state.
+        /// </summary>
+        private static AgencyRoleSaveResult? EvaluateLifecycleTarget(AgencyRoleEntity? entity, byte[] rowVersion)
+        {
+            if (entity == null)
+                return new AgencyRoleSaveResult(AgencyRoleSaveStatus.NotFound);
+
+            if (entity.IsDeleted)
+                return new AgencyRoleSaveResult(AgencyRoleSaveStatus.AlreadyDeleted, entity.RoleId);
+
+            if (!entity.RowVersion.AsSpan().SequenceEqual(rowVersion))
+                return new AgencyRoleSaveResult(AgencyRoleSaveStatus.ConcurrencyConflict, entity.RoleId);
+
+            return null;
         }
 
         /// <summary>True when SQL Server rejected the write because of the filtered role-name unique index.</summary>

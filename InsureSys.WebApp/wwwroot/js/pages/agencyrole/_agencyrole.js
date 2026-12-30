@@ -6,6 +6,22 @@ function encodeAgencyRoleText(value) {
 		.replace(/>/g, "&gt;");
 }
 
+function isAgencyRoleActive(value) {
+	return value === true || value === 1 || value === "1" || value === "True" || value === "true";
+}
+
+function isAgencyRoleInactive(value) {
+	return value === false || value === 0 || value === "0" || value === "False" || value === "false";
+}
+
+function readAgencyRoleVersion(value) {
+	if (value == null || value === "" || value === "NA")
+		return "";
+	return String(value);
+}
+
+var agencyRoleLifecycleBusy = false;
+
 const columnsConfig = [
 	{
 		data: null,
@@ -55,16 +71,36 @@ const columnsConfig = [
 		data: null,
 		bSortable: false,
 		bSearchable: false,
-		width: "80px",
+		width: "170px",
 		defaultContent: "",
-		className: "text-center",
+		className: "text-center agency-role-actions",
 		render: function (data, type, full) {
 			var roleId = Number.parseInt(full.RoleId, 10);
 			if (!roleId)
 				return "";
-			return '<a href="/Roles/Edit/' + roleId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary" title="Edit">' +
+
+			var rowVersion = encodeAgencyRoleText(readAgencyRoleVersion(full.RowVersion));
+			var html = '<a href="/Roles/Edit/' + roleId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-2" title="Edit">' +
 				'<i class="flaticon-edit"></i>' +
 				"</a>";
+
+			if (isAgencyRoleActive(full.IsActive)) {
+				html += '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-warning btn-hover-light-warning mr-2 js-agency-role-status" title="Deactivate" ' +
+					'data-id="' + roleId + '" data-active="1" data-next-active="0" data-row-version="' + rowVersion + '">' +
+					'<i class="fas fa-ban"></i>' +
+					"</a>";
+			} else if (isAgencyRoleInactive(full.IsActive)) {
+				html += '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-success btn-hover-light-success mr-2 js-agency-role-status" title="Activate" ' +
+					'data-id="' + roleId + '" data-active="0" data-next-active="1" data-row-version="' + rowVersion + '">' +
+					'<i class="fas fa-check"></i>' +
+					"</a>";
+			}
+
+			html += '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger js-agency-role-delete" title="Delete" ' +
+				'data-id="' + roleId + '" data-row-version="' + rowVersion + '">' +
+				'<i class="flaticon-delete"></i>' +
+				"</a>";
+			return html;
 		}
 	}
 ];
@@ -75,6 +111,7 @@ $(function () {
 		$("#txtSearch").on("keyup", function () {
 			initDataTable();
 		});
+		bindAgencyRoleLifecycleActions();
 	}
 
 	if (Number.parseInt(globalvar.rowsaffected, 10) > 0)
@@ -91,4 +128,154 @@ function initDataTable() {
 		extraParams: [{ name: "searchText", value: $("#txtSearch").val() }],
 		order: [[1, "asc"]]
 	});
+}
+
+function bindAgencyRoleLifecycleActions() {
+	$(document)
+		.off("click.agencyRoleLifecycle")
+		.on("click.agencyRoleLifecycle", ".js-agency-role-status", function (event) {
+			event.preventDefault();
+			confirmAgencyRoleStatusChange($(this));
+		})
+		.on("click.agencyRoleLifecycle", ".js-agency-role-delete", function (event) {
+			event.preventDefault();
+			confirmAgencyRoleDelete($(this));
+		});
+}
+
+function confirmAgencyRoleStatusChange($button) {
+	if (agencyRoleLifecycleBusy)
+		return;
+
+	var roleId = Number.parseInt($button.attr("data-id"), 10);
+	var nextActive = $button.attr("data-next-active") === "1";
+	var rowVersion = $button.attr("data-row-version") || "";
+	var roleName = readAgencyRoleName($button);
+	if (!roleId || !rowVersion)
+		return;
+
+	var title = nextActive ? "Activate Role?" : "Deactivate Role?";
+	var message = nextActive
+		? 'Are you sure you want to activate the role "' + roleName + '"?'
+		: 'Are you sure you want to deactivate the role "' + roleName + '"? Its existing configuration will be preserved.';
+	var confirmText = nextActive ? "Yes, Activate" : "Yes, Deactivate";
+
+	Swal.fire({
+		title: title,
+		text: message,
+		icon: "warning",
+		showCancelButton: true,
+		confirmButtonText: confirmText,
+		cancelButtonText: "Cancel"
+	}).then(function (result) {
+		if (!result.value)
+			return;
+		postAgencyRoleLifecycle("/AgencyRole/SetActive", {
+			RoleId: roleId,
+			IsActive: nextActive,
+			RowVersion: rowVersion
+		}, false);
+	});
+}
+
+function confirmAgencyRoleDelete($button) {
+	if (agencyRoleLifecycleBusy)
+		return;
+
+	var roleId = Number.parseInt($button.attr("data-id"), 10);
+	var rowVersion = $button.attr("data-row-version") || "";
+	var roleName = readAgencyRoleName($button);
+	if (!roleId || !rowVersion)
+		return;
+
+	Swal.fire({
+		title: "Delete Role?",
+		text: 'Are you sure you want to delete the role "' + roleName + '"? This role will be removed from the available roles.',
+		icon: "warning",
+		showCancelButton: true,
+		confirmButtonText: "Yes, Delete",
+		cancelButtonText: "Cancel"
+	}).then(function (result) {
+		if (!result.value)
+			return;
+		postAgencyRoleLifecycle("/AgencyRole/Delete", {
+			RoleId: roleId,
+			RowVersion: rowVersion
+		}, true);
+	});
+}
+
+function postAgencyRoleLifecycle(url, payload, afterDelete) {
+	if (agencyRoleLifecycleBusy)
+		return;
+
+	agencyRoleLifecycleBusy = true;
+	setAgencyRoleActionsDisabled(true);
+
+	var token = $('input[name="__RequestVerificationToken"]').val();
+	$.ajax({
+		type: "POST",
+		url: url,
+		data: payload,
+		headers: { RequestVerificationToken: token },
+		success: function (response) {
+			var message = response && response.message ? response.message : "Unable to update the role status.";
+			if (response && response.success) {
+				toastr.success(message);
+				refreshAgencyRoleGrid(afterDelete);
+				return;
+			}
+
+			toastr.error(message);
+			if (!response || response.refresh !== false)
+				refreshAgencyRoleGrid(false);
+		},
+		error: function () {
+			toastr.error(afterDelete ? "Unable to delete the role." : "Unable to update the role status.");
+		},
+		complete: function () {
+			agencyRoleLifecycleBusy = false;
+			setAgencyRoleActionsDisabled(false);
+		}
+	});
+}
+
+function readAgencyRoleName($button) {
+	var $table = $("#dt_agencyRoles");
+	if (!$.fn.DataTable.isDataTable($table))
+		return "";
+
+	var row = $table.DataTable().row($button.closest("tr")).data();
+	if (!row || row.RoleName == null || row.RoleName === "NA")
+		return "";
+	return String(row.RoleName);
+}
+
+function setAgencyRoleActionsDisabled(isDisabled) {
+	$("#dt_agencyRoles .js-agency-role-status, #dt_agencyRoles .js-agency-role-delete")
+		.toggleClass("disabled", !!isDisabled)
+		.attr("aria-disabled", isDisabled ? "true" : "false");
+}
+
+function refreshAgencyRoleGrid(afterDelete) {
+	var $table = $("#dt_agencyRoles");
+	if (!$.fn.DataTable.isDataTable($table)) {
+		initDataTable();
+		return;
+	}
+
+	var table = $table.DataTable();
+	if (afterDelete) {
+		var info = table.page.info();
+		var rowsOnPage = info.end - info.start;
+		if (rowsOnPage <= 1 && info.page > 0) {
+			table.page(info.page - 1).draw(false);
+			return;
+		}
+	}
+
+	if (table.ajax && typeof table.ajax.reload === "function")
+		table.ajax.reload(null, false);
+	else
+		table.draw(false);
 }

@@ -709,6 +709,39 @@ namespace InsuranceSys.Domain
 
             /// <summary>Shown when the signed-in agency or user cannot be read.</summary>
             public const string CallerMissing = "The signed-in agency or user could not be read. Sign in again.";
+
+            /// <summary>Shown after a role is activated from the listing.</summary>
+            public const string Activated = "Role activated successfully.";
+
+            /// <summary>Shown after a role is deactivated from the listing.</summary>
+            public const string Deactivated = "Role deactivated successfully.";
+
+            /// <summary>Shown after a role is soft-deleted from the listing.</summary>
+            public const string Deleted = "Role deleted successfully.";
+
+            /// <summary>Shown when the role id does not match a role in this tenant.</summary>
+            public const string NotFound = "Role not found.";
+
+            /// <summary>Shown when activation is requested for a role that is already active.</summary>
+            public const string AlreadyActive = "This role is already active.";
+
+            /// <summary>Shown when deactivation is requested for a role that is already inactive.</summary>
+            public const string AlreadyInactive = "This role is already inactive.";
+
+            /// <summary>Shown when a lifecycle operation targets a role that is already soft-deleted.</summary>
+            public const string AlreadyDeleted = "This role has already been deleted.";
+
+            /// <summary>Shown when a status change cannot be completed.</summary>
+            public const string StatusUpdateFailed = "Unable to update the role status.";
+
+            /// <summary>Shown when a soft delete cannot be completed.</summary>
+            public const string DeleteFailed = "Unable to delete the role.";
+
+            /// <summary>Shown when a listing status change or delete uses a stale RowVersion.</summary>
+            public const string ListingConcurrencyConflict = "This role has been modified by another user. Please review the latest details and try again.";
+
+            /// <summary>Shown when a listing lifecycle request is missing a required identifier or concurrency token.</summary>
+            public const string InvalidLifecycleRequest = "The role could not be updated. Please review the latest details and try again.";
         }
 
         /// <summary>
