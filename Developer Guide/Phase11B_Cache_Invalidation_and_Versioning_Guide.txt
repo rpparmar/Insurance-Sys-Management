@@ -72,6 +72,7 @@ PermissionCache
 - Provider: Disabled
 - Capacity: 2000
 - AbsoluteExpirationMinutes: 5
+- TenantGeneration: 1
 
 Safe local Memory activation
 1. Leave the committed appsettings.json values unchanged.
@@ -186,7 +187,7 @@ Steps:
 4. Confirm a missing prerequisite still leaves the dependent permission unavailable.
 Expected Result: Disabled, cold, warm, and expired results match. Overrides and prerequisites stay intact.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 Test Case ID: 11B-TC-02
@@ -201,7 +202,7 @@ Steps:
 4. Restore Customers.Edit and open both pages again.
 Expected Result: Both employees lose Customers.Edit on the next request. Restoring the grant returns it. Amit's Deny remains independent.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 Test Case ID: 11B-TC-03
@@ -216,7 +217,7 @@ Steps:
 4. Reset Rahul to Inherit.
 Expected Result: Rahul's assignment token and OverrideRevision change. Amit and the role token stay unchanged. Reset restores inherited access.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 Test Case ID: 11B-TC-04
@@ -231,7 +232,7 @@ Steps:
 4. Unassign Rahul, then assign Sales Executive again.
 Expected Result: Old decisions do not reappear after cleanup or recreation. A retained decision appears only when it was reviewed and remains valid.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 Test Case ID: 11B-TC-05
@@ -246,7 +247,7 @@ Steps:
 4. Review agency deactivation and membership removal in source, including cleanup retry.
 Expected Result: Inactive role or employee produces zero effective grants. Reactivation restores the current calculation. A deleted or removed membership cannot reuse an old snapshot.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 Test Case ID: 11B-TC-06
@@ -261,7 +262,7 @@ Steps:
 4. Run Retry Assignment Cleanup.
 Expected Result: The deleted employee is not found. Cleanup retry is idempotent. Old assignment rows do not restore access.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 Test Case ID: 11B-TC-07
@@ -276,7 +277,7 @@ Steps:
 4. Confirm a concurrency conflict writes no audit row.
 Expected Result: Unchanged, stale, cancelled, and rolled-back operations leave cache identity and audit unchanged.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 Test Case ID: 11B-TC-08
@@ -291,7 +292,7 @@ Steps:
 4. Confirm the next request keys off the new versions even if eviction failed.
 Expected Result: The next request resolves the new state. Old data is never stored under a newer key.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 Test Case ID: 11B-TC-09
@@ -305,7 +306,7 @@ Steps:
 3. Confirm a warm cached Allow is not used after storage failure.
 Expected Result: Only the first case may resolve successfully from storage. The second case denies protected work.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 Test Case ID: 11B-TC-10
@@ -320,7 +321,7 @@ Steps:
 4. Confirm a remapped database produces a different routing fingerprint.
 Expected Result: The keys differ. Old generations cannot satisfy a new lookup.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 Test Case ID: 11B-TC-11
@@ -335,21 +336,22 @@ Steps:
 4. Confirm MemoryPermissionCacheStore still uses SizeLimit and absolute expiry.
 Expected Result: Warm reuse skips grant and override reads only. Role edits do not fan out per employee.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 Test Case ID: 11B-TC-12
-Test Case Name: Independent cache instances against the same store.
+Test Case Name: Confirm no new route, menu, script, or enforced business action.
 Check type: Source review
-Preconditions: MemoryPermissionCacheStore is process-local.
-Test Data: Two application processes, if a later environment provides them.
+Preconditions: Phase 11B source is present.
+Test Data: The current solution.
 Steps:
-1. Confirm Memory mode stores snapshots in the local process only.
-2. Confirm versioned keys, not process notifications, are the cross-request safeguard.
-3. Record whether a multi-server test was executed or only simulated.
-Expected Result: The guide distinguishes a source review from an executed multi-server test. Memory mode is not claimed as a distributed cache.
+1. Search for new controller actions, views, menu items, numbered SQL scripts, and enforced business actions.
+2. Confirm appsettings.json still defaults PermissionCache to Enabled false and Provider Disabled.
+3. Confirm TenantCache sliding and absolute expiry are unchanged.
+4. Confirm UpdateAgencyDetailsAsync invalidates the tenant connection cache when AgencyDetails.IsActive changes.
+Expected Result: No new UI or enforced action exists. Cache defaults stay Disabled. TenantCache settings are unchanged.
 Actual Result:
-Status:
+Status: NOT EXECUTED
 Remarks:
 
 ============================================================
@@ -359,7 +361,7 @@ Remarks:
 Do not invent benchmark numbers.
 
 Query counts
-- Disabled cold preview: 1 Master membership read, 1 tenant-binding read, 2 assignment reads, 1 role-grant read, 1 override read.
+- Disabled cold preview: 1 Master membership read, 1 tenant-binding read, 1 assignment read, 1 role-grant read, 1 override read.
 - Memory warm preview: 1 Master membership read, 1 tenant-binding read, 2 assignment reads, then cache hits for grants and overrides.
 - Repeated preview for the same employee in the same request: 0 extra permission reads.
 - Customize Permissions still loads editor tokens through GetEmployeeOverridesAsync.

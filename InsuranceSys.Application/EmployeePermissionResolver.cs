@@ -103,6 +103,20 @@ namespace InsuranceSys.Application
 
             _tenantBinding.SetRoutingIdentity(routingIdentity);
 
+            if (!_permissionCache.IsCrossRequestReuseEnabled)
+            {
+                var assignment = await _agencyUserRoleService
+                    .GetAssignedRoleAsync(employeeUserId)
+                    .ConfigureAwait(false);
+                var loaded = await LoadGrantsAndOverridesAsync(
+                    agencyId,
+                    employeeUserId,
+                    assignment,
+                    cancellationToken).ConfigureAwait(false);
+                return EmployeePermissionResolutionResult.Found(
+                    EmployeePermissionCalculator.Calculate(employee, assignment, loaded.StoredGrants, loaded.StoredOverrides));
+            }
+
             for (var attempt = 1; attempt <= PermissionCacheConstants.MaxHydrationAttempts; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();

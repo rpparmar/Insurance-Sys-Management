@@ -287,6 +287,12 @@ namespace InsuranceSys.Infrastructure.Repositories
             }
 
             await _masterDb.SaveChangesAsync();
+            if (agencyActiveChanged)
+            {
+                await _tenantConnectionResolver.InvalidateAsync(dto.AgencyId);
+                await _permissionCacheInvalidator.AfterAgencyRoutingCommittedAsync(dto.AgencyId);
+            }
+
             return 1;
         }
 
