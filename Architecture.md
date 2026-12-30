@@ -66,6 +66,7 @@ Insurance-Sys-Management/
     │   └── Models/                # Auth/ (LoginRequest, LoginResponse), ProductResponses
     ├── Services/                  # JwtService (JWT token generation)
     ├── Authorization/             # Phase 11C permission policies, handler, and failure responses
+    ├── TagHelpers/                # Phase 11D opt-in Razor permission tag helpers
     ├── Controllers/               # 14 MVC controllers (cookie-authenticated)
     ├── Models/                    # ViewModels, Enums/, Common/, Login/
     ├── PolicyForms/               # IPolicyFormHandler, IPolicyFormRegistry, Handlers/
@@ -607,7 +608,7 @@ Platform roles (`SuperAdmin`, `AgencyAdmin`, `Agent`) stay on the `Roles` enum a
 
 Phase 01 introduced listing infrastructure. `AgencyRoleController` is authorized for `AgencyAdmin` only. GET `Roles` (`AgencyRole/ListOfRoles`) renders `Views/AgencyRole/ListOfRoles.cshtml`. POST `AgencyRole/GetData` uses `DataTableHelper.BuildGridResponseAsync` and `IAgencyRoleService` / `AgencyRoleRepository`, which call `AgencyRole_GetAll` through `IAdoNetDBContext`. The listing shows serial number, role name, description, and active or inactive status. Soft-deleted rows are excluded. Inactive rows stay visible. Search covers role name and description. Sort is limited to `RoleName`, `Description`, and `IsActive`, with `RoleId` as the secondary order. Phase 02 adds the Add Role button and an Edit action; listing pagination, search, sort, serial numbers, status badges, and tenant isolation stay the same. Phase 03 extends `AgencyRole_GetAll` so each listing row also returns `RowVersion`. The controller converts that SQL Server rowversion to a Base64 string in the JSON grid payload and does not show it as a column. The page script is `wwwroot/js/pages/agencyrole/_agencyrole.js`, loaded as the sibling `.min.js`. The tenant sidebar shows Access Management → Roles only for AgencyAdmin. `_SuperAdminLayout.cshtml` is unchanged. Sub Users stays in the user panel.
 
-`RegisterDependency()` registers `IAgencyRoleService` as Scoped to `AgencyRoleRepository` and `IAgencyRolePermissionService` as Scoped to `AgencyRolePermissionRepository`. `EfdbContext` maps `EFAgencyRoles`, `EFAgencyRolePermissions`, and `EFAgencyPermissionAuditLogs`. Phase 08 adds employee role assignment. Phase 09 calculates inherited employee permissions. Phase 11C adds the server authorization framework. Business screens stay on their current role attributes until a later phase opts a module in.
+`RegisterDependency()` registers `IAgencyRoleService` as Scoped to `AgencyRoleRepository` and `IAgencyRolePermissionService` as Scoped to `AgencyRolePermissionRepository`. `EfdbContext` maps `EFAgencyRoles`, `EFAgencyRolePermissions`, and `EFAgencyPermissionAuditLogs`. Phase 08 adds employee role assignment. Phase 09 calculates inherited employee permissions. Phase 11C adds the server authorization framework. Phase 11D adds opt-in Razor permission tag helpers. Business screens stay on their current role attributes until a later phase opts a module in.
 
 Existing tenant: run `InsuranceSys.Infrastructure/App_Data/SPs/024_AgencyRoles.sql` by hand. Startup does not run it. `001_TenentDB_Schema.sql` creates the table and procedure for a new tenant. The EF migration is not a substitute on a database restored from the `.bak`. Do not edit the `.bak`. Phase 02 needs no new SQL script. Phase 03 needs `025_AgencyRole_GetAll_RowVersion.sql` on an existing tenant so the listing procedure returns `RowVersion`.
 
@@ -851,6 +852,30 @@ Startup registers one policy named `Permission:` plus the catalogue code for eve
 Failure responses apply only to opted-in permission endpoints. Ordinary MVC navigation still challenges to `/` or redirects to `/Account/AccessDenied`. AJAX, DataTables, and bearer callers receive 401 when unauthenticated and 403 when denied, with a safe JSON body. A verified lookup outage returns 503. The protected action does not run. Validation and anti-forgery failures stay separate. Cookie events keep the previous redirects for every endpoint that has not opted in. JWT challenges stay unchanged.
 
 No business controller uses `RequirePermission` in this phase. No SQL script, EF migration, or `.bak` change is required. Existing tenants still need scripts through `028`. The Phase 11C testing guide is `Developer Guide/Phase11C_Server_Authorization_Guide.txt`. Outstanding checks are the numbered 11C cases. Compilation is not a runtime pass. Phase 11D and Phase 11E consume this framework. Company Master remains the later pilot.
+
+### Razor permission tag helpers (Phase 11D)
+
+Phase 11D adds reusable, opt-in Razor tag helpers. It does not apply those helpers to Company Master, the tenant sidebar, SuperAdmin navigation, login routing, or any other production view. Existing menus, pages, grids, direct URLs, and forms keep their current role attributes. JavaScript-generated row actions stay in Phase 11E. Company Master remains the Phase 11F pilot.
+
+`Views/_ViewImports.cshtml` registers `*, Insurancesys.web` so the helpers resolve in the existing Razor hierarchy. `PermissionTagHelper` activates only when an element has `ins-permission` or `ins-permission-any`. Unannotated markup is unchanged. The helper is constructed with the scoped `ICurrentUserPermissionService` and never receives a repository, cache provider, or target-employee resolver. Views must not inject those types either.
+
+`ins-permission` takes one catalogue code, typically a `Permissions` constant. The helper validates the code against `PermissionCatalog` before any AgencyAdmin allowance. It then uses `CheckAsync`. `ins-permission-any` takes a typed sequence of catalogue codes and uses `HasAnyForPresentationAsync`. That group result can hide a parent. It cannot authorize a child action. Required-all is not part of this public surface; a control that needs every listed permission should use the server policy path. Both attributes on the same element are a conflict and suppress the element.
+
+An explicitly supplied empty, unknown, blank, or conflicting specification suppresses the element and its contents. Any blank or unknown entry in an `ins-permission-any` list fails the whole list. A lookup failure, invalid session, SuperAdmin tenant-less identity, unassigned Agent, or inactive membership also suppresses protected output. Allowed output keeps `asp-controller`, `asp-action`, route values, anti-forgery fields, validation markup, labels, classes, and focus order. The helper does not wrap the element. Bound control attributes are removed from the rendered HTML.
+
+Denial removes the element from the response. It does not hide content with CSS, HTML comments, or a disabled control. Razor still evaluates attribute expressions and, in the usual tag-helper pipeline, child content before the parent helper runs. Sensitive lookups and side effects must not sit in those expressions. A full partial should be guarded before it is invoked:
+
+```cshtml
+@inject ICurrentUserPermissionService CurrentUserPermissions
+@if ((await CurrentUserPermissions.CheckAsync(Permissions.Companies.View)).IsAllowed)
+{
+    @await Html.PartialAsync("_SubmitButtons", submitButtons)
+}
+```
+
+Repeated controls reuse the same request snapshot as the 11C policies. There is no per-element database call and no global view cache. `/Account/AccessDenied` still uses `_Layout`. That layout currently has no permission tag helpers, so a denial page cannot recurse through a failed permission lookup. Phase 11F must keep denial rendering on a layout that does not invoke these helpers.
+
+The UI remains a convenience. A hidden control does not protect its URL, payload, or database result. Phase 11F will apply `ins-permission` to Company Master menus, Add and Edit controls, and the matching `RequirePermission` policies. No SQL script, EF migration, or `.bak` change is required. Existing tenants still need scripts through `028`. The Phase 11D testing guide is `Developer Guide/Phase11D_Razor_Permission_Tag_Helpers_Guide.txt`. Outstanding checks are the numbered 11D cases. Compilation is not a runtime pass.
 
 ### SQL Script Organization
 

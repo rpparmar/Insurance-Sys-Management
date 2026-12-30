@@ -1,0 +1,367 @@
+T-129 Razor permission tag helpers
+Phase 11D — Razor Permission Tag Helpers
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the Razor permission tag helpers as they are implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+23.1 Feature overview
+============================================================
+
+What this phase adds
+- Opt-in Razor tag helpers named ins-permission and ins-permission-any.
+- Request-scoped current-user checks through ICurrentUserPermissionService.
+- A documented Razor conditional for guarding a partial before it is invoked.
+
+What stays unchanged on screen
+- Company Master, customers, leads, policies, dashboard, roles, and employee screens keep their current markup.
+- The tenant sidebar, mobile navigation, and SuperAdmin layout are unchanged.
+- Login routing and admin navigation are unchanged.
+- No new menu item, diagnostic page, sample production page, or public example endpoint is added.
+- No business permission becomes active in this phase.
+
+What a later phase will do
+- Phase 11E adds JavaScript and DataTables permission controls.
+- Phase 11F applies these helpers and the matching server policies to Company Master.
+
+============================================================
+23.2 Prerequisites
+============================================================
+
+- Phases 01 through 11C are already deployed.
+- Required AgencyAdmin account.
+- Required Agent accounts.
+- Two test agencies.
+- Existing tenant deployment order still ends with 028_AgencyUserPermissionOverrides.sql.
+- Phase 11D needs no new SQL script, EF migration, or .bak change.
+- Leave PermissionCache Enabled false and Provider Disabled unless you are repeating a cache case.
+- Do not start this work against production data.
+- Do not start the web application from this guide unless you are executing a later browser case.
+
+Suggested synthetic accounts:
+- Agency A AgencyAdmin
+- Agency B AgencyAdmin
+- Agency A / Rahul Patel — Sales Executive
+- Agency A / Amit Shah — Sales Executive, same role as Rahul, different override
+- Agency A / Priya Joshi — Back Office, second role
+- Agency A / Neha Sharma — Unassigned
+- Agency B / a role whose local RoleId matches Agency A Sales Executive
+
+Worked comparison:
+- Sales Executive grants Companies.View, Companies.Create, and Companies.Edit.
+- Rahul Patel receives an explicit Allow for Companies.Delete after Companies.View is available.
+- Amit Shah receives an explicit Deny for Companies.Edit.
+- Both employees keep the same role. Their effective permissions differ.
+
+============================================================
+23.3 Developer setup
+============================================================
+
+Build from the repository root:
+
+dotnet build InsureSys.WebApp/Insurancesys.web.sln
+
+Registration
+- Views/_ViewImports.cshtml contains @addTagHelper *, Insurancesys.web
+- PermissionTagHelper lives in InsureSys.WebApp/TagHelpers/PermissionTagHelper.cs
+- The helper uses the scoped ICurrentUserPermissionService registered in Phase 11C
+
+Attribute names
+- ins-permission requires one catalogue code
+- ins-permission-any shows a presentational group when any supplied catalogue code is allowed
+
+Invalid-input rule
+- Validate every supplied code against PermissionCatalog before any AgencyAdmin allowance.
+- An empty, blank, unknown, or conflicting specification suppresses the element.
+- Both attributes on the same element are a conflict.
+- Any blank or unknown entry in an ins-permission-any list fails the whole list.
+- A failed lookup or invalid session suppresses protected output.
+
+One real code constant
+- Permissions.Companies.View equals Companies.View
+- Permissions.Companies.Create equals Companies.Create
+- Permissions.Companies.Edit equals Companies.Edit
+- Permissions.Companies.Delete equals Companies.Delete
+
+Sidebar item gated by View, documentation only
+- Pair with [RequirePermission(Permissions.Companies.View)] on CompanyList.
+- Keep the existing class-level role attribute until Phase 11F replaces that boundary.
+
+<li class="menu-item">
+    <a asp-controller="Company" asp-action="CompanyList" class="menu-link" ins-permission="@Permissions.Companies.View">
+        <span class="menu-text">Manage Company</span>
+    </a>
+</li>
+
+Add link gated by Create, documentation only
+- Pair with [RequirePermission(Permissions.Companies.Create)] on AddEditCompany GET and SaveCompany when the record is new.
+
+<a asp-controller="Company" asp-action="AddEditCompany" class="btn btn-primary font-weight-bolder" ins-permission="@Permissions.Companies.Create">
+    Add Company
+</a>
+
+Edit form submit control, documentation only
+- Pair with PermissionOperationAuthorizer and Permissions.Companies.Edit when the stored record exists.
+- Hiding the submit button does not protect SaveCompany.
+
+<button type="submit" form="frmCompanyMaster" class="btn btn-primary font-weight-bolder" ins-permission="@Permissions.Companies.Edit">
+    Update &amp; Exit
+</button>
+
+Grouped master menu with independently checked children, documentation only
+- The parent uses ins-permission-any with the child View codes.
+- Each child still uses its own ins-permission.
+- A permitted sibling cannot reveal an unauthorized child.
+- Pair each child link with the matching View policy.
+
+<li class="menu-item menu-item-submenu" ins-permission-any="@(new[] { Permissions.Companies.View, Permissions.Countries.View, Permissions.States.View })">
+    <a href="javascript:;" class="menu-link menu-toggle">
+        <span class="menu-text">Masters</span>
+    </a>
+    <div class="menu-submenu">
+        <ul class="menu-subnav">
+            <li class="menu-item" ins-permission="@Permissions.Companies.View">
+                <a asp-controller="Company" asp-action="CompanyList" class="menu-link">Manage Company</a>
+            </li>
+            <li class="menu-item" ins-permission="@Permissions.Countries.View">
+                <a asp-controller="Country" asp-action="CountryList" class="menu-link">Manage Country</a>
+            </li>
+        </ul>
+    </div>
+</li>
+
+Server-side guard for a partial, documentation only
+- Guard the call before invoking the partial.
+- Pair the parent page with the matching RequirePermission policy.
+
+@inject InsuranceSys.Application.Interface.ICurrentUserPermissionService CurrentUserPermissions
+@if ((await CurrentUserPermissions.CheckAsync(Permissions.Companies.Edit)).IsAllowed)
+{
+    @await Html.PartialAsync("_SubmitButtons", submitButtons)
+}
+
+Do not apply these examples to live views in Phase 11D.
+Do not create a sample production page.
+Do not put a repository, cache provider, or target employee resolver in a view.
+Do not place a sensitive lookup or a write in a tag-helper attribute expression.
+
+Safe fixture setup
+- Use the synthetic accounts above.
+- Do not copy production users, grants, or connection values into this guide.
+- There is no permanent test endpoint and no hidden privilege switch.
+- A private rendering fixture may add the documented attributes to an isolated view. Remove that fixture afterwards.
+
+Cleanup
+- Remove any local ins-permission attributes that a developer added for a private experiment.
+- Restore role grants and overrides on the synthetic accounts.
+- Recycle the process after a local Memory cache experiment.
+
+Rollback
+- Revert the Phase 11D branch.
+- No tenant script needs to be undone.
+
+============================================================
+23.4 What stays off
+============================================================
+
+- CompanyController still allows SuperAdmin and AgencyAdmin and does not check Companies.View.
+- Agent still cannot open Company Master.
+- Existing production views do not contain ins-permission or ins-permission-any.
+- Login, logout, password change, onboarding, demo routes, and anonymous endpoints are not employee-permission endpoints.
+- Role and employee administration stay AgencyAdmin-only.
+- /Account/AccessDenied still uses _Layout. That layout has no permission tag helpers in this phase.
+- JavaScript-generated Company Master row actions stay unchanged until Phase 11E.
+
+============================================================
+23.5 Numbered cases
+============================================================
+
+Test Case ID: 11D-TC-01
+Test Case Name: Verify Razor registration and unchanged unannotated markup.
+Check type: Build and source review
+Preconditions: Phase 11D source is present.
+Test Data: Views/_ViewImports.cshtml, CompanyList.cshtml, _Layout.cshtml.
+Steps:
+1. Build the solution.
+2. Confirm _ViewImports.cshtml registers *, Insurancesys.web.
+3. Confirm PermissionTagHelper targets ins-permission and ins-permission-any.
+4. Confirm existing production views do not contain those attributes.
+5. Confirm unannotated markup is not wrapped or rewritten by the helper.
+Expected Result: The helpers resolve for intended views. Unannotated production markup stays identical.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11D-TC-02
+Test Case Name: Compare an allowed link with a denied link.
+Check type: Isolated rendering fixture or later browser check
+Preconditions: A private fixture view contains one allowed link and one denied link.
+Test Data: Permissions.Companies.View. Agency A AgencyAdmin and Neha Sharma.
+Steps:
+1. Render the fixture as AgencyAdmin.
+2. Render the fixture as Neha Sharma.
+3. Inspect href, asp-controller output, class, and keyboard focus on the allowed link.
+4. Search the denied response HTML for the link text and href.
+Expected Result: The allowed link keeps routing, styling, and keyboard behaviour. The denied link and its child content are absent from the HTML.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11D-TC-03
+Test Case Name: Check Create, Edit, and Delete independently for two employees who share a role.
+Check type: Isolated fixture or later browser check
+Preconditions: Rahul and Amit share Sales Executive. Overrides from section 23.2 are stored.
+Test Data: Companies.Create, Companies.Edit, Companies.Delete.
+Steps:
+1. Render Create, Edit, and Delete controls for Rahul.
+2. Render the same controls for Amit.
+3. Confirm Amit's Edit deny does not change Rahul's Edit allow.
+Expected Result: Each control follows that employee's own effective permission. A shared role does not force the same Create, Edit, or Delete result.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11D-TC-04
+Test Case Name: Keep a parent with one permitted child and hide an empty group.
+Check type: Isolated rendering fixture
+Preconditions: A private fixture uses the grouped master menu example.
+Test Data: Companies.View allowed, Countries.View denied. Then both denied.
+Steps:
+1. Render the group when one child View permission is allowed.
+2. Render the group when no child View permission is allowed.
+3. Search the first response for the denied child.
+Expected Result: The parent remains when one permitted child remains. An empty group disappears. The unauthorized child does not leak through a permitted sibling.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11D-TC-05
+Test Case Name: Fail closed for blank, unknown, contradictory, inactive, unassigned, and unavailable input.
+Check type: Source review, with a later isolated fixture
+Preconditions: Phase 11D source is present. Neha Sharma is unassigned.
+Test Data: Empty ins-permission, Companies.Unknown, both attributes together, a list that contains one unknown code, Neha Sharma, and a forced lookup failure.
+Steps:
+1. Render each invalid specification.
+2. Render a valid Companies.View control as Neha Sharma.
+3. Force membership or tenant routing to fail and render the same control.
+Expected Result: Invalid input, unassigned identity, inactive membership, and unavailable lookup all suppress the protected element. None of those cases expose the content.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11D-TC-06
+Test Case Name: Verify AgencyAdmin, SuperAdmin, and admin preview isolation.
+Check type: Source review, with a later isolated fixture
+Preconditions: Agency A AgencyAdmin, SuperAdmin, and an AgencyAdmin preview of Rahul exist.
+Test Data: Permissions.Companies.View. A preview target id that is not the signed-in administrator.
+Steps:
+1. Render a Companies.View control as AgencyAdmin of Agency A.
+2. Render the same control as SuperAdmin and confirm no tenant permission lookup is opened.
+3. Open View Permissions for Rahul as AgencyAdmin and confirm the administrator's own layout does not render as Rahul.
+Expected Result: A valid AgencyAdmin can see a registered business control. SuperAdmin has no tenant access. Admin preview cannot become the current-user subject.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11D-TC-07
+Test Case Name: Exercise an allowed form, anti-forgery token, validation, and a denied partial.
+Check type: Isolated rendering fixture
+Preconditions: A private fixture contains an allowed form and a guarded partial.
+Test Data: Permissions.Companies.Edit. One allowed caller and one denied caller.
+Steps:
+1. Render the allowed form and confirm the anti-forgery field and validation markup remain.
+2. Render the denied partial through the documented Razor conditional.
+3. Search both responses for ins-permission, ins-permission-any, and helper metadata.
+Expected Result: The allowed form keeps its token and validation output. The denied partial is not invoked. Control attributes and helper metadata are absent from the HTML.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11D-TC-08
+Test Case Name: Reuse one current-user snapshot across many controls with cache off and on.
+Check type: Source review, with a later isolated fixture
+Preconditions: Phase 11C snapshot reuse is present.
+Test Data: A fixture with repeated Companies.View controls. PermissionCache disabled, then Memory enabled.
+Steps:
+1. Render many annotated controls in one request.
+2. Confirm the helper calls ICurrentUserPermissionService and does not open a repository.
+3. Repeat with cache disabled and with Memory enabled.
+4. Do not record a runtime lookup count unless it was measured.
+Expected Result: Repeated controls reuse the request snapshot. Cache mode does not change the allow or deny result.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11D-TC-09
+Test Case Name: Confirm production screens have no new access rule and denial rendering stays safe.
+Check type: Source review, with a later browser check
+Preconditions: Phase 11D source is present.
+Test Data: Company Master, _Layout.cshtml, _SuperAdminLayout.cshtml, Login, and /Account/AccessDenied.
+Steps:
+1. Search production views for ins-permission and ins-permission-any.
+2. Confirm CompanyController still authorizes SuperAdmin and AgencyAdmin only.
+3. Open /Account/AccessDenied in source and confirm it does not use a permission tag helper.
+4. Confirm _Layout.cshtml currently has no permission tag helper.
+Expected Result: No existing production menu, page, grid, direct URL, or form has a new access rule. Denial rendering cannot recurse through a permission lookup in this phase.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+============================================================
+23.6 Behaviours verified only by inspection until the pilot
+============================================================
+
+- Live Company Master menu, Add, Edit, and Delete visibility
+- Browser rendering of allowed and denied links
+- Runtime override differences between Rahul Patel and Amit Shah
+- JavaScript and DataTables button hiding
+- Access Denied rendering after a later opted-in denial
+
+Compilation is not a passed runtime test.
+
+============================================================
+23.7 Handoff to 11E and 11F
+============================================================
+
+Final attribute names
+- ins-permission
+- ins-permission-any
+
+Registration scope
+- Views/_ViewImports.cshtml registers the Insurancesys.web assembly for every Razor view.
+- The helpers stay inactive until a view opts in with one of the attributes.
+
+Invalid-input rule
+- Empty, blank, unknown, or conflicting specifications suppress the element.
+- Any invalid entry fails an ins-permission-any list.
+
+Batch behaviour
+- Each helper call uses the scoped current-user service.
+- Repeated calls reuse one request snapshot.
+- ins-permission-any is presentation-only.
+
+Accessible markup
+- Allowed elements keep href, labels, classes, anti-forgery fields, and focus order.
+- Denied elements are omitted rather than disabled.
+
+Unsupported Razor contexts
+- A hidden element cannot protect a URL, payload, or query result.
+- JavaScript-generated row actions are out of scope until Phase 11E.
+- Attribute expressions still run before suppression.
+- Child content may still evaluate before the parent helper suppresses output.
+- A full partial needs the documented Razor conditional.
+
+Where 11F will apply these controls
+- Tenant sidebar Manage Company link, gated by Companies.View
+- Company Master Add link, gated by Companies.Create
+- Company Master Edit submit controls, gated by Companies.Edit
+- Company Master Delete controls, gated by Companies.Delete
+- Masters group visibility, using ins-permission-any with the child View codes
+- Matching RequirePermission policies on the Company Master endpoints
+
+Rendering checks deferred to the first real page
+- Metronic menu nesting after a parent group is omitted
+- Mobile navigation
+- DataTables action columns
+- Browser keyboard order on the live Company Master pages
