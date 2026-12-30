@@ -1,0 +1,280 @@
+using InsuranceSys.Application.DTO;
+using InsuranceSys.Application.Interface;
+using InsuranceSys.Domain.Enums;
+using DomainConstants = InsuranceSys.Domain.Constants;
+
+namespace InsuranceSys.Application
+{
+    /// <summary>
+    /// Coordinates Master employee checks with tenant role assignment writes.
+    /// </summary>
+    public sealed class AgencyUserRoleAssignmentService : IAgencyUserRoleAssignmentService
+    {
+        private readonly ISubUsersService _subUsersService;
+        private readonly IAgencyUserRoleService _agencyUserRoleService;
+
+        /// <summary>
+        /// Creates the orchestrator with the Master employee service and the tenant assignment service.
+        /// </summary>
+        public AgencyUserRoleAssignmentService(
+            ISubUsersService subUsersService,
+            IAgencyUserRoleService agencyUserRoleService)
+        {
+            _subUsersService = subUsersService;
+            _agencyUserRoleService = agencyUserRoleService;
+        }
+
+        #region Public Methods
+        /// <summary>
+        /// Loads dropdown roles and the current assignment for one employee.
+        /// </summary>
+        public async Task<(IReadOnlyList<AgencyRoleLookupDto> AvailableRoles, AgencyUserRoleDto? CurrentAssignment)> GetFormAssignmentAsync(int? userId)
+        {
+            var availableRoles = await _agencyUserRoleService.GetAvailableRolesAsync().ConfigureAwait(false);
+            if (userId is not > 0)
+                return (availableRoles, null);
+
+            var current = await _agencyUserRoleService.GetAssignedRoleAsync(userId.Value).ConfigureAwait(false);
+            return (availableRoles, current);
+        }
+
+        /// <summary>
+        /// Validates Master membership, then writes the tenant assignment.
+        /// </summary>
+        public async Task<AgencyUserRoleAssignmentResult> AssignForEmployeeAsync(
+            int agencyId,
+            int actorUserId,
+            AgencyUserRoleAssignmentDto dto)
+        {
+            var eligibility = await ValidateEmployeeAsync(agencyId, actorUserId, dto.UserId).ConfigureAwait(false);
+            if (eligibility != null)
+                return eligibility;
+
+            dto.ActorUserId = actorUserId;
+            return await _agencyUserRoleService.AssignRoleAsync(dto).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Validates Master membership, then removes the tenant assignment.
+        /// </summary>
+        public async Task<AgencyUserRoleAssignmentResult> RemoveForEmployeeAsync(
+            int agencyId,
+            int actorUserId,
+            int userId,
+            byte[]? originalRowVersion,
+            bool originallyAssigned)
+        {
+            var eligibility = await ValidateEmployeeAsync(agencyId, actorUserId, userId).ConfigureAwait(false);
+            if (eligibility != null)
+                return eligibility;
+
+            return await _agencyUserRoleService
+                .RemoveRoleAsync(userId, actorUserId, originalRowVersion, originallyAssigned)
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Removes the mapping only after Master confirms the employee is deleted in this agency.
+        /// </summary>
+        public async Task<AgencyUserRoleAssignmentResult> CleanupDeletedEmployeeAsync(int agencyId, int actorUserId, int userId)
+        {
+            if (agencyId <= 0 || actorUserId <= 0 || userId <= 0)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.InvalidRequest, userId);
+
+            var employee = await _subUsersService.GetEmployeeMembershipAsync(userId, agencyId).ConfigureAwait(false);
+            if (employee == null)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.InvalidMembership, userId);
+
+            if (!employee.IsDeleted || !employee.IsSubUser || employee.Role != (int)Roles.Agent)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.InvalidEmployee, userId);
+
+            var current = await _agencyUserRoleService.GetAssignedRoleAsync(userId).ConfigureAwait(false);
+            if (current == null)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.Unchanged, userId);
+
+            return await _agencyUserRoleService
+                .RemoveRoleAsync(
+                    userId,
+                    actorUserId,
+                    current.RowVersion,
+                    originallyAssigned: true,
+                    DomainConstants.AgencyUserRoles.EmployeeDeletedReason)
+                .ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Clears mappings that no longer belong to a live employee of this agency.
+        /// </summary>
+        public async Task<int> ReconcileStaleMappingsAsync(int agencyId, int actorUserId, int? roleId = null)
+        {
+            if (agencyId <= 0 || actorUserId <= 0)
+                return 0;
+
+            IReadOnlyList<int> userIds;
+            if (roleId is > 0)
+            {
+                userIds = await _agencyUserRoleService.GetAssignedUserIdsAsync(roleId.Value).ConfigureAwait(false);
+            }
+            else
+            {
+                return 0;
+            }
+
+            if (userIds.Count == 0)
+                return 0;
+
+            var memberships = await _subUsersService.GetEmployeeMembershipsAsync(userIds, agencyId).ConfigureAwait(false);
+            var membershipById = memberships.ToDictionary(item => item.UserId);
+            var removed = 0;
+
+            foreach (var userId in userIds)
+            {
+                membershipById.TryGetValue(userId, out var membership);
+                var stale = membership == null
+                    || membership.IsDeleted
+                    || !membership.IsSubUser
+                    || membership.Role != (int)Roles.Agent
+                    || membership.AgencyId != agencyId;
+
+                if (!stale)
+                    continue;
+
+                var cleanup = await CleanupDeletedEmployeeIfPossibleAsync(agencyId, actorUserId, userId, membership).ConfigureAwait(false);
+                if (cleanup)
+                    removed++;
+            }
+
+            return removed;
+        }
+
+        /// <summary>
+        /// Adds assigned role names to one grid page. A failed lookup is marked Unavailable.
+        /// </summary>
+        public async Task EnrichSubUserGridAsync(IList<Dictionary<string, object>> rows)
+        {
+            if (rows == null || rows.Count == 0)
+                return;
+
+            var userIds = rows
+                .Select(ReadUserId)
+                .Where(id => id > 0)
+                .Distinct()
+                .ToArray();
+
+            if (userIds.Length == 0)
+                return;
+
+            IReadOnlyList<AgencyUserRoleDto> assignments;
+            try
+            {
+                assignments = await _agencyUserRoleService.GetAssignedRolesByUserIdsAsync(userIds).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                foreach (var row in rows)
+                    MarkLookupFailed(row);
+                throw;
+            }
+
+            var byUserId = assignments.ToDictionary(item => item.UserId);
+            foreach (var row in rows)
+            {
+                var userId = ReadUserId(row);
+                row["AssignmentLookupFailed"] = false;
+                if (userId > 0 && byUserId.TryGetValue(userId, out var assignment))
+                {
+                    row["AssignedRoleId"] = assignment.RoleId;
+                    row["AssignedRoleName"] = assignment.RoleName;
+                    row["AssignedRoleIsActive"] = assignment.RoleIsActive && !assignment.RoleIsDeleted;
+                    row["AssignedRoleDisplay"] = assignment.RoleIsActive && !assignment.RoleIsDeleted
+                        ? assignment.RoleName
+                        : assignment.RoleName + DomainConstants.SubUserMapping.InactiveLabelSuffix;
+                }
+                else
+                {
+                    row["AssignedRoleId"] = 0;
+                    row["AssignedRoleName"] = DomainConstants.AgencyUserRoles.UnassignedLabel;
+                    row["AssignedRoleIsActive"] = true;
+                    row["AssignedRoleDisplay"] = DomainConstants.AgencyUserRoles.UnassignedLabel;
+                }
+            }
+        }
+        #endregion
+
+        #region Private Helpers
+        /// <summary>
+        /// Rejects admin targets, the caller's own account, deleted employees, and cross-agency ids.
+        /// </summary>
+        private async Task<AgencyUserRoleAssignmentResult?> ValidateEmployeeAsync(int agencyId, int actorUserId, int userId)
+        {
+            if (agencyId <= 0 || actorUserId <= 0 || userId <= 0)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.InvalidRequest, userId);
+
+            if (userId == actorUserId)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.InvalidEmployee, userId);
+
+            var employee = await _subUsersService.GetEmployeeMembershipAsync(userId, agencyId).ConfigureAwait(false);
+            if (employee == null || employee.AgencyId != agencyId)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.InvalidMembership, userId);
+
+            if (employee.IsDeleted
+                || !employee.IsSubUser
+                || employee.Role != (int)Roles.Agent)
+            {
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.InvalidEmployee, userId);
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Removes a stale mapping after confirming the Master row is gone, deleted, or outside this agency.
+        /// </summary>
+        private async Task<bool> CleanupDeletedEmployeeIfPossibleAsync(
+            int agencyId,
+            int actorUserId,
+            int userId,
+            AssignableEmployeeDto? membership)
+        {
+            if (membership is { IsDeleted: true, IsSubUser: true } && membership.Role == (int)Roles.Agent)
+            {
+                var cleanup = await CleanupDeletedEmployeeAsync(agencyId, actorUserId, userId).ConfigureAwait(false);
+                return cleanup.Succeeded;
+            }
+
+            var current = await _agencyUserRoleService.GetAssignedRoleAsync(userId).ConfigureAwait(false);
+            if (current == null)
+                return true;
+
+            var removed = await _agencyUserRoleService
+                .RemoveRoleAsync(
+                    userId,
+                    actorUserId,
+                    current.RowVersion,
+                    originallyAssigned: true,
+                    DomainConstants.AgencyUserRoles.StaleMappingReason)
+                .ConfigureAwait(false);
+            return removed.Succeeded;
+        }
+
+        /// <summary>Reads UserId from a DataTables row.</summary>
+        private static int ReadUserId(Dictionary<string, object> row)
+        {
+            if (!row.TryGetValue("UserId", out var value) || value == null)
+                return 0;
+
+            return int.TryParse(Convert.ToString(value), out var userId) ? userId : 0;
+        }
+
+        /// <summary>Marks a grid row so the listing does not treat a lookup failure as Unassigned.</summary>
+        private static void MarkLookupFailed(Dictionary<string, object> row)
+        {
+            row["AssignmentLookupFailed"] = true;
+            row["AssignedRoleId"] = 0;
+            row["AssignedRoleName"] = DomainConstants.AgencyUserRoles.UnavailableLabel;
+            row["AssignedRoleIsActive"] = false;
+            row["AssignedRoleDisplay"] = DomainConstants.AgencyUserRoles.UnavailableLabel;
+        }
+        #endregion
+    }
+}
