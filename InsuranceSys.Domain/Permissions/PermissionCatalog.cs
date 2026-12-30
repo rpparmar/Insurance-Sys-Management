@@ -77,6 +77,7 @@ public static class PermissionCatalog
             module => module.ModuleKey,
             StringComparer.OrdinalIgnoreCase);
         Version = ComputeVersion(AllPermissions);
+        ValidateDependencies(AllPermissions);
     }
 
     #endregion
@@ -155,11 +156,11 @@ public static class PermissionCatalog
                 BusinessOperationsGroupName,
                 [
                     Standard(Permissions.Dashboard.View, "View Dashboard", "Open the dashboard page.", "Dashboard", PermissionAction.View, 10),
-                    Advanced(Permissions.Dashboard.ViewStatistics, "View Statistics", "See dashboard statistic tiles.", "Dashboard", 20),
-                    Advanced(Permissions.Dashboard.ViewSalesCharts, "View Sales Charts", "See dashboard sales charts.", "Dashboard", 30),
-                    Advanced(Permissions.Dashboard.ViewRenewals, "View Renewals", "See upcoming renewals and due premium.", "Dashboard", 40),
-                    Advanced(Permissions.Dashboard.ViewFollowUps, "View Follow-ups", "See today's lead follow-ups.", "Dashboard", 50),
-                    Advanced(Permissions.Dashboard.ViewOccasions, "View Occasions", "See birthday and anniversary occasions.", "Dashboard", 60)
+                    Advanced(Permissions.Dashboard.ViewStatistics, "View Statistics", "See dashboard statistic tiles.", "Dashboard", 20, Permissions.Dashboard.View),
+                    Advanced(Permissions.Dashboard.ViewSalesCharts, "View Sales Charts", "See dashboard sales charts.", "Dashboard", 30, Permissions.Dashboard.View),
+                    Advanced(Permissions.Dashboard.ViewRenewals, "View Renewals", "See upcoming renewals and due premium.", "Dashboard", 40, Permissions.Dashboard.View),
+                    Advanced(Permissions.Dashboard.ViewFollowUps, "View Follow-ups", "See today's lead follow-ups.", "Dashboard", 50, Permissions.Dashboard.View),
+                    Advanced(Permissions.Dashboard.ViewOccasions, "View Occasions", "See birthday and anniversary occasions.", "Dashboard", 60, Permissions.Dashboard.View)
                 ]),
             Module(
                 "Customers",
@@ -171,15 +172,15 @@ public static class PermissionCatalog
                 BusinessOperationsGroupName,
                 [
                     Standard(Permissions.Customers.View, "View Customers", "Open the customer listing.", "Customers", PermissionAction.View, 10),
-                    Standard(Permissions.Customers.Create, "Add Customer", "Create a customer.", "Customers", PermissionAction.Create, 20),
-                    Standard(Permissions.Customers.Edit, "Edit Customer", "Edit a customer.", "Customers", PermissionAction.Edit, 30),
-                    Standard(Permissions.Customers.Delete, "Delete Customer", "Delete a customer.", "Customers", PermissionAction.Delete, 40),
-                    Standard(Permissions.Customers.Import, "Import Customers", "Import customers from a workbook.", "Customers", PermissionAction.Import, 50),
-                    Advanced(Permissions.Customers.Assign, "Assign Customers", "Assign a customer to a sub user.", "Customers", 60),
-                    Advanced(Permissions.Customers.ViewContactDetails, "View Contact Details", "See customer phone, email, and address.", "Customers", 70),
-                    Advanced(Permissions.Customers.EditContactDetails, "Edit Contact Details", "Change customer phone, email, and address.", "Customers", 80),
-                    Advanced(Permissions.Customers.DownloadImportTemplate, "Download Import Template", "Download the customer import template.", "Customers", 90),
-                    Advanced(Permissions.Customers.UpdateStatus, "Activate or Deactivate Customers", "Activate or deactivate a customer from the listing.", "Customers", 100)
+                    Standard(Permissions.Customers.Create, "Add Customer", "Create a customer.", "Customers", PermissionAction.Create, 20, Permissions.Customers.View),
+                    Standard(Permissions.Customers.Edit, "Edit Customer", "Edit a customer.", "Customers", PermissionAction.Edit, 30, Permissions.Customers.View),
+                    Standard(Permissions.Customers.Delete, "Delete Customer", "Delete a customer.", "Customers", PermissionAction.Delete, 40, Permissions.Customers.View),
+                    Standard(Permissions.Customers.Import, "Import Customers", "Import customers from a workbook.", "Customers", PermissionAction.Import, 50, Permissions.Customers.View),
+                    Advanced(Permissions.Customers.Assign, "Assign Customers", "Assign a customer to a sub user.", "Customers", 60, Permissions.Customers.View),
+                    Advanced(Permissions.Customers.ViewContactDetails, "View Contact Details", "See customer phone, email, and address.", "Customers", 70, Permissions.Customers.View),
+                    Advanced(Permissions.Customers.EditContactDetails, "Edit Contact Details", "Change customer phone, email, and address.", "Customers", 80, Permissions.Customers.Edit, Permissions.Customers.ViewContactDetails),
+                    Advanced(Permissions.Customers.DownloadImportTemplate, "Download Import Template", "Download the customer import template.", "Customers", 90, Permissions.Customers.Import),
+                    Advanced(Permissions.Customers.UpdateStatus, "Activate or Deactivate Customers", "Activate or deactivate a customer from the listing.", "Customers", 100, Permissions.Customers.View)
                 ]),
             Module(
                 "Leads",
@@ -191,11 +192,11 @@ public static class PermissionCatalog
                 BusinessOperationsGroupName,
                 [
                     Standard(Permissions.Leads.View, "View Leads", "Open the lead listing.", "Leads", PermissionAction.View, 10),
-                    Standard(Permissions.Leads.Create, "Add Lead", "Create a lead.", "Leads", PermissionAction.Create, 20),
-                    Standard(Permissions.Leads.Edit, "Edit Lead", "Edit a lead.", "Leads", PermissionAction.Edit, 30),
-                    Standard(Permissions.Leads.Delete, "Delete Lead", "Delete a lead.", "Leads", PermissionAction.Delete, 40),
-                    Advanced(Permissions.Leads.Assign, "Assign Leads", "Assign a lead to a sub user.", "Leads", 50),
-                    Advanced(Permissions.Leads.Convert, "Convert Leads", "Convert a lead to a customer.", "Leads", 60)
+                    Standard(Permissions.Leads.Create, "Add Lead", "Create a lead.", "Leads", PermissionAction.Create, 20, Permissions.Leads.View),
+                    Standard(Permissions.Leads.Edit, "Edit Lead", "Edit a lead.", "Leads", PermissionAction.Edit, 30, Permissions.Leads.View),
+                    Standard(Permissions.Leads.Delete, "Delete Lead", "Delete a lead.", "Leads", PermissionAction.Delete, 40, Permissions.Leads.View),
+                    Advanced(Permissions.Leads.Assign, "Assign Leads", "Assign a lead to a sub user.", "Leads", 50, Permissions.Leads.View),
+                    Advanced(Permissions.Leads.Convert, "Convert Leads", "Convert a lead to a customer.", "Leads", 60, Permissions.Leads.View)
                 ]),
             Module(
                 "Policies",
@@ -206,15 +207,15 @@ public static class PermissionCatalog
                 BusinessOperationsGroupKey,
                 BusinessOperationsGroupName,
                 [
-                    Standard(Permissions.Policies.View, "View Policies", "Open customer policies.", "Policies", PermissionAction.View, 10),
-                    Standard(Permissions.Policies.Create, "Add Policy", "Add a policy.", "Policies", PermissionAction.Create, 20),
-                    Standard(Permissions.Policies.Edit, "Edit Policy", "Edit a policy.", "Policies", PermissionAction.Edit, 30),
-                    Standard(Permissions.Policies.Delete, "Delete Policy", "Delete a policy.", "Policies", PermissionAction.Delete, 40),
-                    Advanced(Permissions.Policies.ViewPremium, "View Premium", "See policy premium amounts.", "Policies", 50),
-                    Advanced(Permissions.Policies.EditPremium, "Edit Premium", "Change policy premium amounts.", "Policies", 60),
-                    Advanced(Permissions.Policies.ViewPayment, "View Payment Details", "See policy payment details.", "Policies", 70),
-                    Advanced(Permissions.Policies.EditPayment, "Edit Payment Details", "Change policy payment details.", "Policies", 80),
-                    Advanced(Permissions.Policies.ManageRenewalPreferences, "Manage Renewal Preferences", "Change policy and customer reminder preferences.", "Policies", 90)
+                    Standard(Permissions.Policies.View, "View Policies", "Open customer policies.", "Policies", PermissionAction.View, 10, Permissions.Customers.View),
+                    Standard(Permissions.Policies.Create, "Add Policy", "Add a policy.", "Policies", PermissionAction.Create, 20, Permissions.Policies.View),
+                    Standard(Permissions.Policies.Edit, "Edit Policy", "Edit a policy.", "Policies", PermissionAction.Edit, 30, Permissions.Policies.View),
+                    Standard(Permissions.Policies.Delete, "Delete Policy", "Delete a policy.", "Policies", PermissionAction.Delete, 40, Permissions.Policies.View),
+                    Advanced(Permissions.Policies.ViewPremium, "View Premium", "See policy premium amounts.", "Policies", 50, Permissions.Policies.View),
+                    Advanced(Permissions.Policies.EditPremium, "Edit Premium", "Change policy premium amounts.", "Policies", 60, Permissions.Policies.ViewPremium, Permissions.Policies.Edit),
+                    Advanced(Permissions.Policies.ViewPayment, "View Payment Details", "See policy payment details.", "Policies", 70, Permissions.Policies.View),
+                    Advanced(Permissions.Policies.EditPayment, "Edit Payment Details", "Change policy payment details.", "Policies", 80, Permissions.Policies.ViewPayment, Permissions.Policies.Edit),
+                    Advanced(Permissions.Policies.ManageRenewalPreferences, "Manage Renewal Preferences", "Change policy and customer reminder preferences.", "Policies", 90, Permissions.Policies.Edit)
                 ]),
             Module(
                 "Documents",
@@ -225,10 +226,10 @@ public static class PermissionCatalog
                 DocumentsAndCommunicationGroupKey,
                 DocumentsAndCommunicationGroupName,
                 [
-                    Standard(Permissions.Documents.View, "View Documents", "List documents.", "Documents", PermissionAction.View, 10),
-                    Standard(Permissions.Documents.Upload, "Upload Documents", "Upload documents.", "Documents", PermissionAction.Create, 20),
-                    Standard(Permissions.Documents.Delete, "Delete Documents", "Remove a document.", "Documents", PermissionAction.Delete, 30),
-                    Advanced(Permissions.Documents.Download, "Download Documents", "Download or open a stored document.", "Documents", 40)
+                    Standard(Permissions.Documents.View, "View Documents", "List documents.", "Documents", PermissionAction.View, 10, Permissions.Customers.View),
+                    Standard(Permissions.Documents.Upload, "Upload Documents", "Upload documents.", "Documents", PermissionAction.Create, 20, Permissions.Documents.View),
+                    Standard(Permissions.Documents.Delete, "Delete Documents", "Remove a document.", "Documents", PermissionAction.Delete, 30, Permissions.Documents.View),
+                    Advanced(Permissions.Documents.Download, "Download Documents", "Download or open a stored document.", "Documents", 40, Permissions.Documents.View)
                 ]),
             Module(
                 "Communications",
@@ -239,9 +240,9 @@ public static class PermissionCatalog
                 DocumentsAndCommunicationGroupKey,
                 DocumentsAndCommunicationGroupName,
                 [
-                    Advanced(Permissions.Reminders.SendEmail, "Send Email Reminder", "Send a reminder by email.", "Communications", 10),
-                    Advanced(Permissions.Reminders.SendSMS, "Send SMS Reminder", "Send a reminder by SMS.", "Communications", 20),
-                    Advanced(Permissions.Reminders.SendWhatsApp, "Send WhatsApp Reminder", "Send a reminder by WhatsApp.", "Communications", 30)
+                    Advanced(Permissions.Reminders.SendEmail, "Send Email Reminder", "Send a reminder by email.", "Communications", 10, Permissions.Customers.View, Permissions.Dashboard.View),
+                    Advanced(Permissions.Reminders.SendSMS, "Send SMS Reminder", "Send a reminder by SMS.", "Communications", 20, Permissions.Customers.View, Permissions.Dashboard.View),
+                    Advanced(Permissions.Reminders.SendWhatsApp, "Send WhatsApp Reminder", "Send a reminder by WhatsApp.", "Communications", 30, Permissions.Customers.View, Permissions.Dashboard.View)
                 ]),
             MasterModule("Companies", "Company Master", "Company master records.", "fas fa-building", 70,
                 Permissions.Companies.View, Permissions.Companies.Create, Permissions.Companies.Edit, Permissions.Companies.Delete, "company"),
@@ -278,9 +279,9 @@ public static class PermissionCatalog
             MastersGroupName,
             [
                 Standard(viewCode, $"View {displayName}", $"Open the {noun} listing.", moduleKey, PermissionAction.View, 10),
-                Standard(createCode, $"Add {noun}", $"Create a {noun}.", moduleKey, PermissionAction.Create, 20),
-                Standard(editCode, $"Edit {noun}", $"Edit a {noun}, including its active flag.", moduleKey, PermissionAction.Edit, 30),
-                Standard(deleteCode, $"Delete {noun}", $"Delete a {noun}.", moduleKey, PermissionAction.Delete, 40)
+                Standard(createCode, $"Add {noun}", $"Create a {noun}.", moduleKey, PermissionAction.Create, 20, viewCode),
+                Standard(editCode, $"Edit {noun}", $"Edit a {noun}, including its active flag.", moduleKey, PermissionAction.Edit, 30, viewCode),
+                Standard(deleteCode, $"Delete {noun}", $"Delete a {noun}.", moduleKey, PermissionAction.Delete, 40, viewCode)
             ]);
     }
 
@@ -313,7 +314,8 @@ public static class PermissionCatalog
         string description,
         string moduleKey,
         PermissionAction action,
-        int displayOrder)
+        int displayOrder,
+        params string[] requiredPermissions)
     {
         return new PermissionDefinition
         {
@@ -323,7 +325,8 @@ public static class PermissionCatalog
             ModuleKey = moduleKey,
             Action = action,
             Category = PermissionCategory.Standard,
-            DisplayOrder = displayOrder
+            DisplayOrder = displayOrder,
+            RequiredPermissions = requiredPermissions
         };
     }
 
@@ -332,7 +335,8 @@ public static class PermissionCatalog
         string displayName,
         string description,
         string moduleKey,
-        int displayOrder)
+        int displayOrder,
+        params string[] requiredPermissions)
     {
         return new PermissionDefinition
         {
@@ -342,14 +346,18 @@ public static class PermissionCatalog
             ModuleKey = moduleKey,
             Action = PermissionAction.Advanced,
             Category = PermissionCategory.Advanced,
-            DisplayOrder = displayOrder
+            DisplayOrder = displayOrder,
+            RequiredPermissions = requiredPermissions
         };
     }
 
-    /// <summary>Hashes the ordered canonical codes so a later catalogue change is detectable.</summary>
+    /// <summary>Hashes ordered codes and prerequisite lists so a later catalogue or dependency change is detectable.</summary>
     private static string ComputeVersion(IReadOnlyList<PermissionDefinition> permissions)
     {
-        var payload = string.Join('\n', permissions.Select(permission => permission.Code));
+        var payload = string.Join(
+            '\n',
+            permissions.Select(permission =>
+                permission.Code + ":" + string.Join(',', permission.RequiredPermissions)));
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(payload));
         return Convert.ToHexString(hash);
     }
@@ -418,6 +426,90 @@ public static class PermissionCatalog
                     string.Format(Constants.PermissionCatalog.AdvancedPermissionUsesStandardAction, permission.Code));
             }
         }
+    }
+
+    /// <summary>
+    /// Rejects empty, duplicate, self-referencing, unregistered, or circular prerequisite definitions.
+    /// </summary>
+    private static void ValidateDependencies(IReadOnlyList<PermissionDefinition> permissions)
+    {
+        var registered = permissions.ToDictionary(
+            permission => permission.Code,
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var permission in permissions)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var required in permission.RequiredPermissions)
+            {
+                if (string.IsNullOrWhiteSpace(required))
+                {
+                    throw new InvalidOperationException(
+                        string.Format(Constants.PermissionCatalog.EmptyRequiredPermission, permission.Code));
+                }
+
+                var trimmed = required.Trim();
+                if (trimmed.Length > Constants.PermissionCatalog.PermissionCodeMaxLength)
+                {
+                    throw new InvalidOperationException(
+                        string.Format(Constants.PermissionCatalog.PermissionCodeTooLong, trimmed, Constants.PermissionCatalog.PermissionCodeMaxLength));
+                }
+                if (string.Equals(trimmed, permission.Code, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        string.Format(Constants.PermissionCatalog.SelfReferencingDependency, permission.Code));
+                }
+
+                if (!seen.Add(trimmed))
+                {
+                    throw new InvalidOperationException(
+                        string.Format(Constants.PermissionCatalog.DuplicateRequiredPermission, permission.Code, trimmed));
+                }
+
+                if (!registered.ContainsKey(trimmed))
+                {
+                    throw new InvalidOperationException(
+                        string.Format(Constants.PermissionCatalog.UnregisteredRequiredPermission, permission.Code, trimmed));
+                }
+            }
+        }
+
+        var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var path = new List<string>();
+
+        foreach (var permission in permissions)
+            DetectCycle(permission.Code, registered, visiting, visited, path);
+    }
+
+    private static void DetectCycle(
+        string code,
+        IReadOnlyDictionary<string, PermissionDefinition> registered,
+        HashSet<string> visiting,
+        HashSet<string> visited,
+        List<string> path)
+    {
+        if (visited.Contains(code))
+            return;
+
+        if (!visiting.Add(code))
+        {
+            var cycleStart = path.FindIndex(item => string.Equals(item, code, StringComparison.OrdinalIgnoreCase));
+            var cycle = cycleStart >= 0 ? path.Skip(cycleStart).Append(code) : path.Append(code);
+            throw new InvalidOperationException(
+                string.Format(Constants.PermissionCatalog.CircularDependency, string.Join(" -> ", cycle)));
+        }
+
+        path.Add(code);
+        if (registered.TryGetValue(code, out var permission))
+        {
+            foreach (var required in permission.RequiredPermissions)
+                DetectCycle(required.Trim(), registered, visiting, visited, path);
+        }
+
+        path.RemoveAt(path.Count - 1);
+        visiting.Remove(code);
+        visited.Add(code);
     }
 
     #endregion

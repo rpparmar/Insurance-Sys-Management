@@ -1,0 +1,1244 @@
+T-120 Agency role permission dependencies and selection
+Phase 06 — Permission Dependencies and Intelligent Selection Behaviour
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the screens as they are implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+15.1 Feature overview
+============================================================
+
+What permission prerequisites are
+- A prerequisite is a permission that must also be selected before another permission can be saved.
+- Prerequisites are defined in PermissionCatalog. They are not stored in the database.
+
+What dependent permissions are
+- A dependent permission is a permission that requires another permission.
+- Example: Edit Customer depends on View Customers.
+
+How automatic selection works
+- Checking a permission also checks every missing direct and indirect prerequisite.
+- Unrelated selections stay as they were.
+
+How automatic deselection works
+- Clearing a prerequisite also clears every selected permission that depends on it, directly or indirectly.
+- Clearing a dependent permission leaves its prerequisites selected.
+
+Multi-level dependencies
+- Edit Premium requires View Premium and Edit Policy.
+- View Premium and Edit Policy both require View Policies.
+- View Policies requires View Customers.
+- Selecting Edit Premium selects that whole chain.
+
+Cross-module dependencies
+- View Policies requires View Customers.
+- View Documents requires View Customers.
+- Dashboard widgets require View Dashboard. Reminder channels require View Customers and View Dashboard.
+- Lead conversion does not grant Add Customer or View Customers.
+
+Global selection
+- Select All checks every catalogue permission, including collapsed advanced permissions.
+- Clearing Select All clears the current selection on the page only. Nothing is saved until Save Permissions.
+
+Module-level selection
+- Each module name has a checkbox.
+- The checkbox selects or clears that module's standard and advanced permissions.
+- The module count shows selected permissions over the module total, for example Customers (4/10).
+
+Column-level selection
+- View, Add, Edit, Delete, and Import headers have a checkbox.
+- The checkbox uses catalogue action metadata. It does not parse the permission code.
+- Advanced permissions are not part of a standard column.
+
+Indeterminate checkboxes
+- A parent checkbox is indeterminate when only some of its permissions are selected.
+- Clicking an indeterminate checkbox selects the remaining permissions in that scope.
+
+Search behaviour
+- Search matches module name, permission name, description, and code.
+- Search does not uncheck permissions.
+- Save still includes permissions hidden by the current search.
+
+Existing inconsistent permission configurations
+- Phase 05 allowed independent selection.
+- Opening a role does not rewrite those saved grants.
+- The page warns when a saved permission is missing a prerequisite.
+- Resolve Missing Dependencies changes the temporary selection only.
+
+Integration with Phase 05 persistence
+- Save still writes only grant and revoke differences.
+- The server rejects a selection that is missing a prerequisite.
+- The server does not add missing prerequisites.
+
+Why employee access enforcement remains unchanged
+- Saving permissions still assigns those permissions to the role only.
+- Employees are not assigned to agency roles in this phase.
+- Application screens do not yet enforce these business permissions.
+
+============================================================
+15.2 Dependency reference
+============================================================
+
+Direct prerequisites are the codes stored on the permission.
+Indirect prerequisites are the rest of the chain.
+Deselecting a permission clears the listed dependents when those dependents are selected.
+
+Dashboard.View | View Dashboard | Dashboard
+- Direct: none
+- Indirect: none
+- Cleared if this is deselected: Dashboard.ViewStatistics, Dashboard.ViewSalesCharts, Dashboard.ViewRenewals, Dashboard.ViewFollowUps, Dashboard.ViewOccasions, Reminders.SendEmail, Reminders.SendSMS, Reminders.SendWhatsApp
+- Why: widgets and reminder sending are used from the dashboard.
+
+Dashboard.ViewStatistics | View Statistics | Dashboard
+- Direct: Dashboard.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: statistic tiles are on the dashboard page.
+
+Dashboard.ViewSalesCharts | View Sales Charts | Dashboard
+- Direct: Dashboard.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: sales charts are on the dashboard page.
+
+Dashboard.ViewRenewals | View Renewals | Dashboard
+- Direct: Dashboard.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: the renewals grid is on the dashboard page. Customer view is not granted automatically.
+
+Dashboard.ViewFollowUps | View Follow-ups | Dashboard
+- Direct: Dashboard.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: the follow-up grid is on the dashboard page. Lead view is not granted automatically.
+
+Dashboard.ViewOccasions | View Occasions | Dashboard
+- Direct: Dashboard.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: the occasion grid is on the dashboard page. Customer view is not granted automatically.
+
+Customers.View | View Customers | Customers
+- Direct: none
+- Indirect: none
+- Cleared if this is deselected: Customers.Create, Customers.Edit, Customers.Delete, Customers.Import, Customers.Assign, Customers.ViewContactDetails, Customers.EditContactDetails, Customers.DownloadImportTemplate, Customers.UpdateStatus, Policies.View and every Policies dependent, Documents.View and every Documents dependent, Reminders.SendEmail, Reminders.SendSMS, Reminders.SendWhatsApp
+- Why: customer operations start from the customer listing or a customer record.
+
+Customers.Create | Add Customer | Customers
+- Direct: Customers.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: Add New Customer is opened from the customer listing.
+
+Customers.Edit | Edit Customer | Customers
+- Direct: Customers.View
+- Indirect: none
+- Cleared if this is deselected: Customers.EditContactDetails
+- Why: edit opens an existing customer from the listing.
+
+Customers.Delete | Delete Customer | Customers
+- Direct: Customers.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: delete is a listing action.
+
+Customers.Import | Import Customers | Customers
+- Direct: Customers.View
+- Indirect: none
+- Cleared if this is deselected: Customers.DownloadImportTemplate
+- Why: imported customers belong to the customer module.
+
+Customers.Assign | Assign Customers | Customers
+- Direct: Customers.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: assignment is done on a customer record.
+
+Customers.ViewContactDetails | View Contact Details | Customers
+- Direct: Customers.View
+- Indirect: none
+- Cleared if this is deselected: Customers.EditContactDetails
+- Why: contact fields belong to a customer record.
+
+Customers.EditContactDetails | Edit Contact Details | Customers
+- Direct: Customers.Edit, Customers.ViewContactDetails
+- Indirect: Customers.View
+- Cleared if this is deselected: none
+- Why: changing contact fields requires edit access and the ability to see those fields.
+
+Customers.DownloadImportTemplate | Download Import Template | Customers
+- Direct: Customers.Import
+- Indirect: Customers.View
+- Cleared if this is deselected: none
+- Why: the template is used by the import workflow.
+
+Customers.UpdateStatus | Activate or Deactivate Customers | Customers
+- Direct: Customers.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: status change is a listing action.
+
+Leads.View | View Leads | Leads
+- Direct: none
+- Indirect: none
+- Cleared if this is deselected: Leads.Create, Leads.Edit, Leads.Delete, Leads.Assign, Leads.Convert
+- Why: lead operations start from the lead listing.
+
+Leads.Create | Add Lead | Leads
+- Direct: Leads.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: add lead returns to the lead workflow.
+
+Leads.Edit | Edit Lead | Leads
+- Direct: Leads.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: edit opens a lead from the listing.
+
+Leads.Delete | Delete Lead | Leads
+- Direct: Leads.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: delete is a listing action.
+
+Leads.Assign | Assign Leads | Leads
+- Direct: Leads.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: assignment is done on a lead record.
+
+Leads.Convert | Convert Leads | Leads
+- Direct: Leads.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: conversion starts from the lead list. Customers.Create and Customers.View are not required, so conversion does not grant general customer creation or customer listing.
+
+Policies.View | View Policies | Policies
+- Direct: Customers.View
+- Indirect: none
+- Cleared if this is deselected: Policies.Create, Policies.Edit, Policies.Delete, Policies.ViewPremium, Policies.EditPremium, Policies.ViewPayment, Policies.EditPayment, Policies.ManageRenewalPreferences
+- Why: policies open from the customer listing at /Customer/Policies.
+
+Policies.Create | Add Policy | Policies
+- Direct: Policies.View
+- Indirect: Customers.View
+- Cleared if this is deselected: none
+- Why: a policy is added on the customer policies page.
+
+Policies.Edit | Edit Policy | Policies
+- Direct: Policies.View
+- Indirect: Customers.View
+- Cleared if this is deselected: Policies.EditPremium, Policies.EditPayment, Policies.ManageRenewalPreferences
+- Why: policy edit is on the customer policies page.
+
+Policies.Delete | Delete Policy | Policies
+- Direct: Policies.View
+- Indirect: Customers.View
+- Cleared if this is deselected: none
+- Why: policy delete is on the customer policies page.
+
+Policies.ViewPremium | View Premium | Policies
+- Direct: Policies.View
+- Indirect: Customers.View
+- Cleared if this is deselected: Policies.EditPremium
+- Why: premium amounts are shown on the policy form.
+
+Policies.EditPremium | Edit Premium | Policies
+- Direct: Policies.ViewPremium, Policies.Edit
+- Indirect: Policies.View, Customers.View
+- Cleared if this is deselected: none
+- Why: changing premium requires seeing premium and editing the policy.
+
+Policies.ViewPayment | View Payment Details | Policies
+- Direct: Policies.View
+- Indirect: Customers.View
+- Cleared if this is deselected: Policies.EditPayment
+- Why: payment details are shown on the policy form.
+
+Policies.EditPayment | Edit Payment Details | Policies
+- Direct: Policies.ViewPayment, Policies.Edit
+- Indirect: Policies.View, Customers.View
+- Cleared if this is deselected: none
+- Why: changing payment requires seeing payment and editing the policy.
+
+Policies.ManageRenewalPreferences | Manage Renewal Preferences | Policies
+- Direct: Policies.Edit
+- Indirect: Policies.View, Customers.View
+- Cleared if this is deselected: none
+- Why: reminder preferences are saved with the policy.
+
+Documents.View | View Documents | Documents
+- Direct: Customers.View
+- Indirect: none
+- Cleared if this is deselected: Documents.Upload, Documents.Delete, Documents.Download
+- Why: documents are listed on the customer or policy page. Policies.View is not required for customer-level documents.
+
+Documents.Upload | Upload Documents | Documents
+- Direct: Documents.View
+- Indirect: Customers.View
+- Cleared if this is deselected: none
+- Why: upload is used from the document list.
+
+Documents.Delete | Delete Documents | Documents
+- Direct: Documents.View
+- Indirect: Customers.View
+- Cleared if this is deselected: none
+- Why: delete is used from the document list.
+
+Documents.Download | Download Documents | Documents
+- Direct: Documents.View
+- Indirect: Customers.View
+- Cleared if this is deselected: none
+- Why: download is used from the document list.
+
+Reminders.SendEmail | Send Email Reminder | Communications
+- Direct: Customers.View, Dashboard.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: send reminder is a dashboard action against a customer. SMS and WhatsApp stay independent. Leads.View is not required.
+
+Reminders.SendSMS | Send SMS Reminder | Communications
+- Direct: Customers.View, Dashboard.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: same as email. The channel stays independently configurable.
+
+Reminders.SendWhatsApp | Send WhatsApp Reminder | Communications
+- Direct: Customers.View, Dashboard.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: same as email. The channel stays independently configurable.
+
+Companies.View | View Company Master | Companies
+- Direct: none
+- Indirect: none
+- Cleared if this is deselected: Companies.Create, Companies.Edit, Companies.Delete
+- Why: company add, edit, and delete start from the company listing. Activate and deactivate are part of edit.
+
+Companies.Create | Add company | Companies
+- Direct: Companies.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: create returns to the company listing workflow.
+
+Companies.Edit | Edit company | Companies
+- Direct: Companies.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: edit opens a company from the listing and includes the active flag.
+
+Companies.Delete | Delete company | Companies
+- Direct: Companies.View
+- Indirect: none
+- Cleared if this is deselected: none
+- Why: delete is a listing action.
+
+InsuranceTypes.View, InsuranceTypes.Create, InsuranceTypes.Edit, InsuranceTypes.Delete
+Countries.View, Countries.Create, Countries.Edit, Countries.Delete
+States.View, States.Create, States.Edit, States.Delete
+LeadStatuses.View, LeadStatuses.Create, LeadStatuses.Edit, LeadStatuses.Delete
+- Direct: Create, Edit, and Delete require that master's View permission. View has no prerequisite.
+- Indirect: none
+- Cleared if View is deselected: that master's Create, Edit, and Delete
+- Why: each master uses a listing page, then add, edit, or delete. Activate and deactivate are part of edit.
+
+Not implemented from the proposed list
+- Customers.Export and Leads.Export are not in the catalogue, so those rules were not added.
+- Separate master Activate and Deactivate permissions do not exist. Those actions stay on Edit.
+
+============================================================
+Common setup
+============================================================
+
+- Sign in as AgencyAdmin for the agency under test.
+- Open Roles, then Manage Permissions for a non-deleted role.
+- Use a tenant test database that already has 024, 025, and 026 applied.
+- Hard-refresh so role-permissions.min.js is current.
+- Unless a case says otherwise, start from a role with no saved permissions.
+
+============================================================
+15.3 Functional dependency test cases
+============================================================
+
+TC-01 — Select Customers.Edit without selecting Customers.View
+Preconditions: Manage Permissions is open. Customers.View and Customers.Edit are unchecked.
+Test Data: Customers.Edit
+Steps:
+1. Check Edit Customer.
+Expected Result: View Customers and Edit Customer are both checked. A short message says View Customers was selected automatically.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-02 — Select Customers.Delete without selecting Customers.View
+Preconditions: Customers.View and Customers.Delete are unchecked.
+Test Data: Customers.Delete
+Steps:
+1. Check Delete Customer.
+Expected Result: View Customers is checked automatically.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-03 — Select Customers.Assign and verify prerequisites
+Preconditions: Customers.View and Customers.Assign are unchecked.
+Test Data: Customers.Assign
+Steps:
+1. Expand Customers Advanced.
+2. Check Assign Customers.
+Expected Result: View Customers is checked automatically.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-04 — Deselect Customers.View and verify dependent removal
+Preconditions: Customers.View, Customers.Edit, and Customers.Delete are checked.
+Test Data: Customers.View
+Steps:
+1. Uncheck View Customers.
+Expected Result: View Customers, Edit Customer, and Delete Customer are unchecked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-05 — Deselect Customers.Edit and verify Customers.View remains selected
+Preconditions: Customers.View and Customers.Edit are checked.
+Test Data: Customers.Edit
+Steps:
+1. Uncheck Edit Customer.
+Expected Result: Edit Customer is unchecked. View Customers stays checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-06 — Verify unrelated permission selections remain unchanged
+Preconditions: Leads.View is checked. Customers.View and Customers.Edit are unchecked.
+Test Data: Customers.Edit
+Steps:
+1. Check Edit Customer.
+Expected Result: Customers.View is checked. Leads.View stays checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-07 — Select Policies.EditPremium and verify all applicable prerequisites
+Preconditions: No policy or customer permissions are selected.
+Test Data: Policies.EditPremium
+Steps:
+1. Expand Policies Advanced.
+2. Check Edit Premium.
+Expected Result: View Premium, Edit Policy, View Policies, and View Customers are checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-08 — Select Policies.EditPayment and verify all applicable prerequisites
+Preconditions: No policy or customer permissions are selected.
+Test Data: Policies.EditPayment
+Steps:
+1. Expand Policies Advanced.
+2. Check Edit Payment Details.
+Expected Result: View Payment Details, Edit Policy, View Policies, and View Customers are checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-09 — Deselect Policies.ViewPremium and verify affected permissions
+Preconditions: Policies.View, Policies.Edit, Policies.ViewPremium, and Policies.EditPremium are checked.
+Test Data: Policies.ViewPremium
+Steps:
+1. Uncheck View Premium.
+Expected Result: View Premium and Edit Premium are unchecked. View Policies and Edit Policy stay checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-10 — Deselect Policies.View and verify multi-level dependent removal
+Preconditions: View Customers and every Policies permission are checked.
+Test Data: Policies.View
+Steps:
+1. Uncheck View Policies.
+Expected Result: Every Policies permission is unchecked. View Customers stays checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-11 — Verify cross-module permission dependencies
+Preconditions: No customer or policy permissions are selected.
+Test Data: Policies.View
+Steps:
+1. Check View Policies.
+Expected Result: View Customers is checked automatically.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-12 — Verify advanced permission automatic selection
+Preconditions: Customers.View, Customers.Edit, and Customers.ViewContactDetails are unchecked.
+Test Data: Customers.EditContactDetails
+Steps:
+1. Expand Customers Advanced.
+2. Check Edit Contact Details.
+Expected Result: Edit Customer, View Contact Details, and View Customers are checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-13 — Verify advanced permission automatic deselection
+Preconditions: Customers.View, Customers.Import, and Customers.DownloadImportTemplate are checked.
+Test Data: Customers.Import
+Steps:
+1. Uncheck Import Customers.
+Expected Result: Import Customers and Download Import Template are unchecked. View Customers stays checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-14 — Verify repeated selection does not introduce duplicate permission entries
+Preconditions: Customers.View is unchecked.
+Test Data: Customers.Edit, then Customers.Delete
+Steps:
+1. Check Edit Customer.
+2. Check Delete Customer.
+3. Save and reopen the role.
+Expected Result: View Customers is stored once. The selected count does not jump because of duplicates.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-15 — Verify dependency tooltips display accurate information
+Preconditions: Manage Permissions is open.
+Test Data: Customers.Edit and Policies.EditPremium
+Steps:
+1. Hover Edit Customer.
+2. Hover Edit Premium.
+Expected Result: Edit Customer says it requires View Customers. Edit Premium says it requires View Premium and Edit Policy.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+15.4 Global selection test cases
+============================================================
+
+TC-16 — Select all available permissions
+Preconditions: No permissions are selected.
+Test Data: Select All
+Steps:
+1. Check Select All.
+Expected Result: Every catalogue permission is checked, including advanced permissions. The selected count equals the available count.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-17 — Verify collapsed advanced permissions are included
+Preconditions: All advanced sections are collapsed. No permissions are selected.
+Test Data: Select All
+Steps:
+1. Leave advanced sections collapsed.
+2. Check Select All.
+3. Expand one advanced section.
+Expected Result: Advanced checkboxes in that section are checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-18 — Clear all permissions
+Preconditions: Select All is checked.
+Test Data: Select All
+Steps:
+1. Uncheck Select All.
+Expected Result: Every permission is unchecked. Nothing is saved yet.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-19 — Verify global checkbox indeterminate state
+Preconditions: Only Customers.View is checked.
+Test Data: Select All checkbox
+Steps:
+1. Check View Customers.
+Expected Result: Select All is indeterminate.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-20 — Select All from a partially selected state
+Preconditions: Select All is indeterminate.
+Test Data: Select All
+Steps:
+1. Click the indeterminate Select All checkbox.
+Expected Result: Every catalogue permission is checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-21 — Verify unsupported cells are excluded from selection counts
+Preconditions: Manage Permissions is open.
+Test Data: Dashboard Add cell
+Steps:
+1. Confirm Dashboard has no Add checkbox.
+2. Check Select All.
+Expected Result: The selected count equals the catalogue permission count, not the number of matrix cells.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-22 — Verify empty selection confirmation during Save
+Preconditions: The role has at least one saved permission.
+Test Data: Empty selection
+Steps:
+1. Uncheck Select All.
+2. Click Save Permissions.
+Expected Result: The Remove All Permissions confirmation appears. Cancel leaves the saved grants unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+15.5 Module-level selection test cases
+============================================================
+
+TC-23 — Select all Customer permissions
+Preconditions: No customer permissions are selected.
+Test Data: Customers module checkbox
+Steps:
+1. Check the Customers module checkbox.
+Expected Result: Every Customers standard and advanced permission is checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-24 — Select all Policy permissions
+Preconditions: No policy or customer permissions are selected.
+Test Data: Policies module checkbox
+Steps:
+1. Check the Policies module checkbox.
+Expected Result: Every Policies permission is checked, and View Customers is checked automatically.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-25 — Deselect all Customer permissions
+Preconditions: Customers module is fully selected. Policies.View is also selected.
+Test Data: Customers module checkbox
+Steps:
+1. Uncheck the Customers module checkbox.
+2. Confirm the cross-module warning if it appears.
+Expected Result: Customer permissions are cleared. View Policies and other policy permissions are also cleared because they depend on View Customers.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-26 — Verify module-level partial selection
+Preconditions: Only Customers.View is checked.
+Test Data: Customers module checkbox
+Steps:
+1. Check View Customers.
+Expected Result: The Customers module checkbox is indeterminate.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-27 — Verify module-level selected counts
+Preconditions: Customers.View and Customers.Edit are checked.
+Test Data: Customers count
+Steps:
+1. Check View Customers and Edit Customer.
+Expected Result: The Customers count shows 2 over the Customers total calculated from the catalogue.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-28 — Verify module selection includes advanced permissions
+Preconditions: Customers advanced section is collapsed.
+Test Data: Customers module checkbox
+Steps:
+1. Check the Customers module checkbox.
+2. Expand Advanced.
+Expected Result: Assign Customers and the other advanced customer permissions are checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-29 — Verify cross-module removal confirmation
+Preconditions: Customers.View and Policies.View are checked.
+Test Data: Customers module checkbox
+Steps:
+1. Uncheck the Customers module checkbox.
+Expected Result: A confirmation names the dependent permissions or modules that would also be cleared.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-30 — Cancel a cross-module removal operation
+Preconditions: The TC-29 confirmation is visible.
+Test Data: Cancel
+Steps:
+1. Cancel the confirmation.
+Expected Result: Customers.View and Policies.View stay checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+15.6 Column-level selection test cases
+============================================================
+
+TC-31 — Select all View permissions
+Preconditions: No permissions are selected.
+Test Data: View column checkbox
+Steps:
+1. Check the View column checkbox.
+Expected Result: Every standard View permission is checked. View Policies and View Documents also select View Customers if it was not already selected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-32 — Select all Edit permissions
+Preconditions: No permissions are selected.
+Test Data: Edit column checkbox
+Steps:
+1. Check the Edit column checkbox.
+Expected Result: Every standard Edit permission is checked, together with the View prerequisites those Edit permissions need.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-33 — Verify Edit column selection automatically includes prerequisites
+Preconditions: No permissions are selected.
+Test Data: Edit column checkbox
+Steps:
+1. Check the Edit column checkbox.
+Expected Result: View Customers, View Leads, View Policies, and each master View permission are checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-34 — Select and clear Delete permissions
+Preconditions: No permissions are selected.
+Test Data: Delete column checkbox
+Steps:
+1. Check the Delete column checkbox.
+2. Uncheck the Delete column checkbox.
+Expected Result: Delete permissions are selected with their View prerequisites, then cleared. View permissions stay selected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-35 — Verify unsupported column cells are excluded
+Preconditions: Manage Permissions is open.
+Test Data: Import column
+Steps:
+1. Check the Import column checkbox.
+Expected Result: Only Customers.Import is a standard Import permission. Modules with a dash in Import are not counted as selected Import cells.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-36 — Verify column checkbox indeterminate state
+Preconditions: Only Customers.Edit is checked, which also selects Customers.View.
+Test Data: Edit column checkbox
+Steps:
+1. Check Edit Customer.
+Expected Result: The Edit column checkbox is indeterminate.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-37 — Clear View permissions and verify dependent removal
+Preconditions: View column and Edit column are selected.
+Test Data: View column checkbox
+Steps:
+1. Uncheck the View column checkbox.
+2. Confirm if asked.
+Expected Result: View permissions are cleared, and dependent Edit permissions are cleared.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+15.7 Search and navigation test cases
+============================================================
+
+TC-38 — Search using a module name
+Preconditions: Manage Permissions is open.
+Test Data: Customers
+Steps:
+1. Type Customers in the search box.
+Expected Result: The Customers module stays visible with its standard and advanced permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-39 — Search using a permission display name
+Preconditions: Manage Permissions is open.
+Test Data: Edit Premium
+Steps:
+1. Type Edit Premium.
+Expected Result: Policies stays visible and Edit Premium is highlighted.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-40 — Search using a permission code
+Preconditions: Manage Permissions is open.
+Test Data: Leads.Convert
+Steps:
+1. Type Leads.Convert.
+Expected Result: Leads stays visible and Convert Leads is highlighted.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-41 — Search using a permission description
+Preconditions: Manage Permissions is open.
+Test Data: workbook
+Steps:
+1. Type workbook.
+Expected Result: Import Customers is shown because its description mentions a workbook.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-42 — Verify case-insensitive searching
+Preconditions: Manage Permissions is open.
+Test Data: customers
+Steps:
+1. Type customers in lowercase.
+Expected Result: The Customers module is shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-43 — Verify the no-matching-permissions message
+Preconditions: Manage Permissions is open.
+Test Data: zzz-no-match
+Steps:
+1. Type a value that matches no module or permission.
+Expected Result: The page shows "No matching permissions found."
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-44 — Perform Select All while a search filter is active
+Preconditions: Search is Customers. No permissions are selected.
+Test Data: Select All Matching Permissions
+Steps:
+1. Search for Customers.
+2. Check Select All Matching Permissions.
+Expected Result: Matching customer permissions are checked. Unrelated modules stay unchecked. The label reads Select All Matching Permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-45 — Verify filtered selection preserves unrelated hidden selections
+Preconditions: Leads.View is checked. Search is empty.
+Test Data: Customers search
+Steps:
+1. Check View Leads.
+2. Search for Customers.
+3. Check Edit Customer.
+Expected Result: View Leads stays selected even though Leads is hidden.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-46 — Verify filtered deselection warns about hidden dependent permissions
+Preconditions: Customers.View and Policies.View are checked. Search is Customers.
+Test Data: View Customers
+Steps:
+1. Search for Customers.
+2. Uncheck View Customers.
+Expected Result: A warning says dependent permissions outside the current results will also be cleared. Cancel leaves both permissions checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-47 — Save while a search filter is active and verify hidden selections are retained
+Preconditions: Leads.View is checked. Search is Customers. Customers.View is checked.
+Test Data: Save while filtered
+Steps:
+1. Save Permissions.
+2. Clear the search and reopen the role.
+Expected Result: View Leads and View Customers are both saved.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-48 — Clear the search and verify the original matrix is restored
+Preconditions: A search is active.
+Test Data: Clear search
+Steps:
+1. Click Clear search.
+Expected Result: Every module is visible again. Selections are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-49 — Expand all advanced sections
+Preconditions: Advanced sections are collapsed. Some advanced permissions are checked.
+Test Data: Expand All
+Steps:
+1. Click Expand All.
+Expected Result: Every visible advanced section opens. Selections stay the same.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-50 — Collapse all advanced sections without losing selections
+Preconditions: Advanced sections are expanded. Some advanced permissions are checked.
+Test Data: Collapse All
+Steps:
+1. Click Collapse All.
+Expected Result: Advanced sections close. The selected count and unsaved indicator stay the same.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+15.8 Persistence and validation test cases
+============================================================
+
+TC-51 — Save automatically selected permissions and reopen the role
+Preconditions: No saved permissions.
+Test Data: Customers.Edit
+Steps:
+1. Check Edit Customer.
+2. Save Permissions.
+3. Reopen the role.
+Expected Result: View Customers and Edit Customer are both saved and selected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-52 — Save automatically cleared dependent permissions
+Preconditions: Customers.View and Customers.Edit are saved.
+Test Data: Customers.View
+Steps:
+1. Uncheck View Customers.
+2. Save Permissions.
+3. Reopen the role.
+Expected Result: View Customers and Edit Customer are both absent.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-53 — Verify the differential grant and revoke summary
+Preconditions: Customers.View is saved.
+Test Data: Customers.Edit
+Steps:
+1. Check Edit Customer.
+Expected Result: The unsaved summary shows Newly selected: 1. View Customers was already saved, so it is not counted as a new grant.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-54 — Verify automatically affected permissions are recorded correctly in audit history
+Preconditions: No saved permissions.
+Test Data: Customers.Edit
+Steps:
+1. Check Edit Customer and save.
+2. Query the audit table with the queries in section 15.10.
+Expected Result: One ChangeSetId contains PermissionGranted rows for Customers.View and Customers.Edit.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-55 — Verify invalid dependency combinations are rejected by the server
+Preconditions: A saved role page is open.
+Test Data: Customers.Edit without Customers.View
+Steps:
+1. Use the browser developer tools to post selectedPermissionCodes containing only Customers.Edit, with the current rowVersion and catalogVersion.
+Expected Result: The server rejects the save and names Edit Customer, Customers, and View Customers.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-56 — Verify rejected submissions create no partial database changes
+Preconditions: TC-55 was attempted.
+Test Data: Same role
+Steps:
+1. Query grants, audit rows, and role RowVersion.
+Expected Result: Grants, audit history, and RowVersion are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-57 — Verify stale permission submissions remain protected
+Preconditions: Two browsers have the same role open.
+Test Data: Concurrent save
+Steps:
+1. Save a valid change in the first browser.
+2. Save a different valid change in the second browser.
+Expected Result: The second save is rejected as a concurrency conflict.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-58 — Verify no-change submissions create no audit records
+Preconditions: A role has saved permissions.
+Test Data: Unchanged selection
+Steps:
+1. Open the role and save without changing a checkbox. If Save stays disabled, post the same selected codes.
+Expected Result: No new audit rows are written.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-59 — Verify existing incomplete permission configurations display a warning
+Preconditions: A tenant grant row exists for Customers.Edit and no grant exists for Customers.View. This can be prepared with a direct insert on a test database only.
+Test Data: Inconsistent saved grants
+Steps:
+1. Open Manage Permissions for that role.
+Expected Result: The saved boxes stay as stored. A warning says some saved permissions require additional permissions. Edit Customer is highlighted.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-60 — Verify Resolve Missing Dependencies updates temporary selections only
+Preconditions: TC-59 warning is visible.
+Test Data: Resolve Missing Dependencies
+Steps:
+1. Click Resolve Missing Dependencies.
+2. Do not save. Query the grant table.
+Expected Result: View Customers is checked on the page. The database still has no Customers.View grant.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-61 — Correct an inconsistent configuration by removing the dependent permission
+Preconditions: TC-59 warning is visible.
+Test Data: Customers.Edit
+Steps:
+1. Uncheck Edit Customer.
+Expected Result: The warning clears if no other inconsistency remains. View Customers is not added automatically.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-62 — Verify successful dependency correction is persisted only after Save
+Preconditions: TC-60 temporary resolve is done.
+Test Data: Save Permissions
+Steps:
+1. Save Permissions.
+2. Query the grant table.
+Expected Result: Customers.View and Customers.Edit are both stored only after the save.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+15.9 Developer validation and regression
+============================================================
+
+TC-63 — Verify circular dependency detection in an isolated development test
+Preconditions: A local development copy of PermissionCatalog.
+Test Data: Temporary cycle
+Steps:
+1. Temporarily make Customers.View require Customers.Edit while Customers.Edit requires Customers.View.
+2. Build or start the site so the catalogue initializes.
+3. Revert the temporary edit.
+Expected Result: Initialization throws a circular dependency error that names the path. Production code is restored afterwards.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-64 — Verify self-referencing dependency detection
+Preconditions: A local development copy of PermissionCatalog.
+Test Data: Temporary self-reference
+Steps:
+1. Temporarily make Customers.View require Customers.View.
+2. Initialize the catalogue.
+3. Revert the temporary edit.
+Expected Result: Initialization throws a self-referencing dependency error.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-65 — Verify an unregistered dependency is rejected
+Preconditions: A local development copy of PermissionCatalog.
+Test Data: Temporary unknown code
+Steps:
+1. Temporarily make Customers.Edit require Customers.Missing.
+2. Initialize the catalogue.
+3. Revert the temporary edit.
+Expected Result: Initialization throws an unregistered permission error.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-66 — Verify dependency changes invalidate outdated catalogue submissions
+Preconditions: A Manage Permissions page is open.
+Test Data: Old catalogVersion
+Steps:
+1. Change a prerequisite in a local build, rebuild, and keep the old page open.
+2. Save from the old page.
+Expected Result: The save is rejected because the catalogue has changed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-67 — Verify no network requests occur during checkbox selection
+Preconditions: Browser network tools are open.
+Test Data: Customers.Edit
+Steps:
+1. Check and uncheck Edit Customer.
+Expected Result: No save or lookup request is sent.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-68 — Verify no network requests occur during search and bulk selection
+Preconditions: Browser network tools are open.
+Test Data: Search, Select All, Expand All
+Steps:
+1. Search, select all matching permissions, expand all, and collapse all.
+Expected Result: No network request is sent until Save Permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-69 — Verify Agent cannot access role permission administration
+Preconditions: An Agent account exists.
+Test Data: /Roles/ManagePermissions/{id}
+Steps:
+1. Sign in as Agent.
+2. Open the Manage Permissions URL.
+Expected Result: Access is rejected. The Agent cannot save role permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+TC-70 — Verify existing employee accessibility remains unchanged
+Preconditions: An Agent can sign in.
+Test Data: Existing menus
+Steps:
+1. Sign in as Agent.
+2. Open the screens the Agent could open before this phase.
+Expected Result: Login, menus, and current Agent screens behave as they did before Phase 06.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+15.10 Developer database verification
+============================================================
+
+Run these SELECT statements only against the tenant test database for the agency under test.
+Replace @RoleId with the role under test.
+
+Saved prerequisite and dependent permissions
+SELECT RoleId, PermissionCode, GrantedByUserId, GrantedOn
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = @RoleId
+ORDER BY PermissionCode;
+
+Before TC-51, the result can be empty.
+After TC-51, the result includes Customers.View and Customers.Edit.
+
+Permission records removed through dependency deselection
+SELECT PermissionCode
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = @RoleId
+  AND PermissionCode IN (N'Customers.View', N'Customers.Edit');
+
+After TC-52, this query returns no rows.
+
+Unchanged grants
+SELECT PermissionCode, GrantedByUserId, GrantedOn
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = @RoleId
+  AND PermissionCode = N'Leads.View';
+
+GrantedOn stays the same when a later save does not change Leads.View.
+
+Permission audit records and ChangeSetId grouping
+SELECT ChangeSetId, PermissionCode, ActionType, PreviousValue, NewValue, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE RoleId = @RoleId
+ORDER BY ChangedOn, PermissionCode;
+
+After TC-54, Customers.View and Customers.Edit share one ChangeSetId.
+
+RowVersion changes
+SELECT RoleId, ModifiedByUserId, ModifiedOn, RowVersion
+FROM dbo.AgencyRoles
+WHERE RoleId = @RoleId;
+
+A successful save that changes grants advances RowVersion.
+A rejected save in TC-55 or TC-56 leaves RowVersion unchanged.
+
+Absence of unintended database writes during checkbox interactions
+- Note the grant rows, audit rows, and RowVersion.
+- Check and uncheck boxes without saving.
+- Run the grant, audit, and RowVersion queries again.
+- The results stay the same.
+
+Preservation of existing historical permission mappings
+SELECT PermissionCode
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = @RoleId
+  AND PermissionCode NOT IN (
+      SELECT PermissionCode FROM dbo.AgencyRolePermissions WHERE 1 = 0
+  );
+
+Obsolete codes that are no longer in the catalogue stay in the table. Opening or saving other recognized permissions does not delete them.
+
+============================================================
+15.12 Troubleshooting
+============================================================
+
+Prerequisite permission is not automatically selected
+- Hard-refresh so the current role-permissions.min.js is loaded.
+- Confirm the permissionDependencyData script is present on the page.
+- Confirm PermissionCatalog lists the prerequisite on that permission.
+
+Dependent permissions remain selected incorrectly
+- Clear the prerequisite, not only the dependent permission.
+- Confirm search is not hiding the dependent row. Hidden rows stay selected until a dependency rule clears them.
+
+Circular dependency validation fails
+- Read the startup error. It names the cycle path.
+- Remove the cycle from PermissionCatalog. Do not catch and ignore the error.
+
+Global selection counter is incorrect
+- Confirm dashes are not counted.
+- Confirm search is not active. During search, Select All applies to matching permissions only, while the header count still shows the full selected total.
+
+Module and column checkbox states are inconsistent
+- A partial selection must show the native indeterminate state.
+- Click the indeterminate checkbox to select the remaining permissions in that scope.
+
+Search hides unexpected permissions
+- Search matches module name, display name, description, and code.
+- Clear the search to restore the full matrix.
+
+Selected permissions disappear after filtering
+- Filtering must not uncheck boxes. If a box cleared, a dependency rule ran.
+- Save while filtered and reopen the role to confirm hidden selections were posted.
+
+Expand All or Collapse All does not work
+- Confirm the buttons are visible and the advanced sections exist.
+- During search, Expand All affects only modules that match the search.
+
+Server rejects a permission combination
+- Read the returned message. It names the dependent permission, the module, and the missing prerequisite.
+- Select the missing prerequisite or clear the dependent permission, then save again.
+
+Existing role permissions display dependency warnings
+- This is expected for Phase 05 grants that miss a new prerequisite.
+- Resolve Missing Dependencies or clear the dependent permission, then save.
+- Opening the page does not change the database.
+
+Dependency changes are not reflected after deployment
+- Rebuild so PermissionCatalog.Version changes.
+- Reload any Manage Permissions page that was already open.
+
+JavaScript minification or browser caching issues
+- Edit role-permissions.js, not the .min.js file.
+- Rebuild so BuildBundlerMinifier regenerates role-permissions.min.js.
+- Hard-refresh the browser.
