@@ -12,7 +12,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace InsuranceSys.Infrastructure.Migrations
 {
     [DbContext(typeof(EfdbContext))]
-    [Migration("20261230064745_AddAgencyRoles")]
+    [Migration("20261230064950_AddAgencyRoles")]
     partial class AddAgencyRoles
     {
         /// <inheritdoc />
@@ -199,7 +199,9 @@ namespace InsuranceSys.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedOn")
-                        .HasColumnType("datetime2(7)");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("GETUTCDATE()");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)

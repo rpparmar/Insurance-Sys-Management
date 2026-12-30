@@ -45,7 +45,7 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.Property(e => e.Description).HasMaxLength(500);
                 entity.Property(e => e.IsActive).HasDefaultValue(true);
                 entity.Property(e => e.IsDeleted).HasDefaultValue(false);
-                entity.Property(e => e.CreatedOn).HasColumnType("datetime2(7)");
+                entity.Property(e => e.CreatedOn).HasColumnType("datetime2(7)").HasDefaultValueSql("GETUTCDATE()");
                 entity.Property(e => e.ModifiedOn).HasColumnType("datetime2(7)");
                 entity.Property(e => e.RowVersion).IsRowVersion();
                 entity.HasIndex(e => e.RoleName)

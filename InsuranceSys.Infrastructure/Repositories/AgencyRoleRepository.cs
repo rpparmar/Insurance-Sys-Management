@@ -27,7 +27,9 @@ namespace InsuranceSys.Infrastructure.Repositories
         /// </summary>
         public async Task<DataSet> GetAllAsync(ImmutableDictionary<string, object> paramCollections)
         {
-            return await _dbcontext.GetDataSetAsync(paramCollections, CommandType.StoredProcedure, "AgencyRole_GetAll");
+            return await _dbcontext
+                .GetDataSetAsync(paramCollections, CommandType.StoredProcedure, "AgencyRole_GetAll")
+                .ConfigureAwait(false);
         }
         #endregion
     }

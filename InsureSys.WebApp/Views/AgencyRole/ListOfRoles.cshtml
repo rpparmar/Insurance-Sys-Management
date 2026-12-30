@@ -1,7 +1,6 @@
 @section Styles {
     <link href="~/assets/plugins/custom/datatables/datatables.bundle.min.css" rel="stylesheet" type="text/css" />
     <link href="~/css/custom-datatable.css" rel="stylesheet" type="text/css" />
-    <link href="~/css/listing-grid-loading.css" rel="stylesheet" type="text/css" />
 }
 @{
     Layout = "_Layout";
@@ -63,8 +62,7 @@
                         </div>
                     </div>
                 </div>
-                <div id="dvAgencyRoleListing" class="theme-default-table-wrapper position-relative dt-listing-host">
-                    @await Html.PartialAsync("_ListingLoadingOverlay")
+                <div class="theme-default-table-wrapper">
                     <!--begin: Datatable-->
                     <table class="table table-separate table-head-custom table-checkable" id="dt_agencyRoles">
                         <thead>
@@ -90,7 +88,7 @@
     @await Html.PartialAsync("_DataTableEssentials")
     <script type="text/javascript">
         var globalvar = {
-            listingURL: "@Html.Raw(Url.Action("GetAll", "AgencyRole"))",
+            listingURL: "@Html.Raw(Url.Action("GetData", "AgencyRole"))",
             IsformView: false
         }
     </script>

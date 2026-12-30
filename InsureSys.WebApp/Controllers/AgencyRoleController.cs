@@ -9,7 +9,7 @@ namespace Insurancesys.web.Controllers
     /// <summary>
     /// AgencyAdmin listing of agency-defined roles. Create, edit, and permission actions are not part of this phase.
     /// </summary>
-    [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = "AgencyAdmin")]
+    [Authorize(Roles = "AgencyAdmin", AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme)]
     public class AgencyRoleController : Controller
     {
         private readonly IAgencyRoleService _agencyRoleService;
@@ -26,6 +26,8 @@ namespace Insurancesys.web.Controllers
         /// <summary>
         /// Renders the Roles listing page. Rows are loaded later by the grid request.
         /// </summary>
+        [Route("Roles")]
+        [HttpGet]
         public IActionResult ListOfRoles()
         {
             return View();
@@ -35,7 +37,7 @@ namespace Insurancesys.web.Controllers
         /// Serves the server-side DataTables listing for agency roles.
         /// </summary>
         [HttpPost]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetData()
         {
             var result = await DataTableHelper.BuildGridResponseAsync(Request, _agencyRoleService.GetAllAsync);
             return Json(result);

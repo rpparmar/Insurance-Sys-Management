@@ -6,14 +6,6 @@ function encodeAgencyRoleText(value) {
 		.replace(/>/g, "&gt;");
 }
 
-function isAgencyRoleActive(data) {
-	return data === true || data === 1 || data === "1" || data === "True" || data === "true";
-}
-
-function isAgencyRoleInactive(data) {
-	return data === false || data === 0 || data === "0" || data === "False" || data === "false";
-}
-
 const columnsConfig = [
 	{
 		data: null,
@@ -52,11 +44,9 @@ const columnsConfig = [
 		defaultContent: "",
 		className: "text-center",
 		render: function (data) {
-			if (isAgencyRoleActive(data))
-				return '<span class="label font-weight-bold label-lg label-light-success label-inline">Active</span>';
-			if (isAgencyRoleInactive(data))
+			if (!data)
 				return '<span class="label font-weight-bold label-lg label-light-danger label-inline">Inactive</span>';
-			return '<span class="text-muted">NA</span>';
+			return '<span class="label font-weight-bold label-lg label-light-primary label-inline">Active</span>';
 		}
 	}
 ];
@@ -73,7 +63,7 @@ function initDataTable() {
 		url: globalvar.listingURL,
 		columns: columnsConfig,
 		extraParams: [{ name: "searchText", value: $("#txtSearch").val() }],
-		loadingHostSelector: "#dvAgencyRoleListing"
+		order: [[1, "asc"]]
 	});
 }
 
