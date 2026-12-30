@@ -787,6 +787,36 @@ namespace InsuranceSys.Domain
 
             /// <summary>Button that adds missing prerequisites to the temporary selection.</summary>
             public const string ResolveMissingDependencies = "Resolve Missing Dependencies";
+
+            /// <summary>Tooltip and listing action label for Clone Role.</summary>
+            public const string CloneRole = "Clone Role";
+
+            /// <summary>Shown after a role is cloned successfully.</summary>
+            public const string Cloned = "Role cloned successfully.";
+
+            /// <summary>Banner shown on the Clone Role page.</summary>
+            public const string CloneRoleNotice = "You are creating a new role using the selected role's permissions. Changes made here will not affect the original role.";
+
+            /// <summary>Shown when Clone Role is opened for an inactive source role.</summary>
+            public const string CloneInactiveSourceRole = "The source role is currently inactive. The new role will be created as Active. Cloning does not activate the original role.";
+
+            /// <summary>Shown when the source role stores permission codes that are no longer in the catalogue.</summary>
+            public const string CloneObsoletePermissions = "Some historical permissions on the source role are no longer available and will not be copied to the new role.";
+
+            /// <summary>Shown when a clone uses a stale source role RowVersion.</summary>
+            public const string CloneConcurrencyConflict = "The source role has been modified. Please reload its latest configuration before creating the new role.";
+
+            /// <summary>Shown when a clone request is missing required values.</summary>
+            public const string CloneInvalidRequest = "The new role could not be created. Please reload the page and try again.";
+
+            /// <summary>Shown when a clone cannot be completed.</summary>
+            public const string CloneFailure = "Unable to clone the role.";
+
+            /// <summary>Shown when the new role name matches the source role name.</summary>
+            public const string CloneRoleNameMustDiffer = "The new role name must be different from the source role name.";
+
+            /// <summary>Shown when an empty permission selection is submitted without confirmation.</summary>
+            public const string CloneEmptySelectionRequired = "Confirm that you want to create the new role without any granted permissions.";
         }
 
         /// <summary>

@@ -11,6 +11,9 @@ namespace InsuranceSys.Domain.Enums
         /// <summary>A permission was removed from a role.</summary>
         public const string PermissionRevoked = "PermissionRevoked";
 
+        /// <summary>A new role was created from an existing role as a one-time copy.</summary>
+        public const string RoleCloned = "RoleCloned";
+
         /// <summary>Audit previous or new value when the permission was not granted.</summary>
         public const string NotGranted = "NotGranted";
 
