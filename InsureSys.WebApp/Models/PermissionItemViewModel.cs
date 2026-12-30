@@ -27,4 +27,10 @@ public sealed class PermissionItemViewModel
 
     /// <summary>True when this permission is currently granted to the role.</summary>
     public bool IsSelected { get; init; }
+
+    /// <summary>Catalogue tooltip that lists prerequisite display names, if any.</summary>
+    public string? DependencyDescription { get; init; }
+
+    /// <summary>True when this granted permission is missing one or more prerequisites.</summary>
+    public bool HasMissingDependencies { get; init; }
 }

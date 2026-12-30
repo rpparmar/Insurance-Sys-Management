@@ -100,6 +100,14 @@ namespace InsuranceSys.Infrastructure.Repositories
             if (!TryNormalizeSelection(dto.SelectedPermissionCodes, out var selectedCodes))
                 return new RolePermissionSaveResult(RolePermissionSaveStatus.InvalidPermissionSelection);
 
+            var dependencyResult = PermissionDependencyResolver.Validate(selectedCodes);
+            if (!dependencyResult.IsValid)
+            {
+                return new RolePermissionSaveResult(
+                    RolePermissionSaveStatus.DependencyViolation,
+                    message: FormatDependencyMessage(dependencyResult));
+            }
+
             return await ExecuteWriteAsync(async context =>
             {
                 var strategy = context.Database.CreateExecutionStrategy();
@@ -312,6 +320,20 @@ namespace InsuranceSys.Infrastructure.Repositories
         /// <summary>True when the submitted token is a SQL Server rowversion value.</summary>
         private static bool IsValidRowVersion(byte[]? rowVersion)
             => rowVersion is { Length: Constants.AgencyRoles.RowVersionLength };
+
+        /// <summary>Builds an actionable message that names each dependent permission, module, and missing prerequisite.</summary>
+        private static string FormatDependencyMessage(PermissionDependencyValidationResult dependencyResult)
+        {
+            var details = string.Join(
+                " ",
+                dependencyResult.Violations.Select(violation => string.Format(
+                    Constants.AgencyRoles.PermissionSaveMissingDependencyItem,
+                    violation.PermissionDisplayName,
+                    violation.ModuleDisplayName,
+                    violation.MissingPermissionDisplayName)));
+
+            return string.Format(Constants.AgencyRoles.PermissionSaveMissingDependencies, details);
+        }
 
         /// <summary>Warns when stored grants include codes that the catalogue no longer registers.</summary>
         private void LogObsoleteCodes(int roleId, IEnumerable<string> permissionCodes)

@@ -26,4 +26,10 @@ public sealed class PermissionDefinition
 
     /// <summary>Order within the module.</summary>
     public required int DisplayOrder { get; init; }
+
+    /// <summary>
+    /// Catalogue codes that must also be granted before this permission can be saved.
+    /// Empty when the permission has no prerequisite.
+    /// </summary>
+    public IReadOnlyList<string> RequiredPermissions { get; init; } = [];
 }

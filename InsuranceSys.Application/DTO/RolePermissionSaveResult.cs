@@ -27,7 +27,10 @@ namespace InsuranceSys.Application.DTO
         InvalidRequest = 6,
 
         /// <summary>The page was opened against a different permission catalogue.</summary>
-        CatalogChanged = 7
+        CatalogChanged = 7,
+
+        /// <summary>The submitted selection is missing one or more catalogue prerequisites.</summary>
+        DependencyViolation = 8
     }
 
     /// <summary>
@@ -41,13 +44,15 @@ namespace InsuranceSys.Application.DTO
             int grantedCount = 0,
             int revokedCount = 0,
             int selectedCount = 0,
-            byte[]? rowVersion = null)
+            byte[]? rowVersion = null,
+            string? message = null)
         {
             Status = status;
             GrantedCount = grantedCount;
             RevokedCount = revokedCount;
             SelectedCount = selectedCount;
             RowVersion = rowVersion ?? [];
+            Message = message;
         }
 
         /// <summary>What happened.</summary>
@@ -64,6 +69,9 @@ namespace InsuranceSys.Application.DTO
 
         /// <summary>Role rowversion after the save, or the current token when nothing changed.</summary>
         public byte[] RowVersion { get; }
+
+        /// <summary>Actionable rejection text when the save did not succeed.</summary>
+        public string? Message { get; }
 
         /// <summary>True when the save succeeded or detected no changes.</summary>
         public bool Succeeded => Status is RolePermissionSaveStatus.Success or RolePermissionSaveStatus.NoChanges;

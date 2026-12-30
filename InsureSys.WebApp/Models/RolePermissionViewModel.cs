@@ -40,4 +40,10 @@ public sealed class RolePermissionViewModel
 
     /// <summary>Catalogue modules in display order.</summary>
     public IReadOnlyList<PermissionModuleViewModel> Modules { get; init; } = [];
+
+    /// <summary>True when stored grants are missing one or more current prerequisites.</summary>
+    public bool HasDependencyInconsistencies { get; init; }
+
+    /// <summary>Server-generated dependency metadata consumed by the permission matrix script.</summary>
+    public string DependencyMetadataJson { get; init; } = "{}";
 }
