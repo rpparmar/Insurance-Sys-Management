@@ -3,8 +3,8 @@ using InsuranceSys.Domain.Permissions;
 namespace Insurancesys.web.Models;
 
 /// <summary>
-/// Manage Permissions preview page for one agency role.
-/// Checkbox selections are not stored on this model.
+/// Manage Permissions page for one agency role.
+/// Checkbox selections belong to this request only.
 /// </summary>
 public sealed class RolePermissionViewModel
 {
@@ -20,11 +20,20 @@ public sealed class RolePermissionViewModel
     /// <summary>True when the role is active.</summary>
     public bool IsActive { get; init; }
 
+    /// <summary>Current role rowversion as Base64.</summary>
+    public string RowVersion { get; init; } = string.Empty;
+
+    /// <summary>Catalogue fingerprint used to reject a stale permission page.</summary>
+    public string CatalogVersion { get; init; } = string.Empty;
+
     /// <summary>Number of catalogue modules.</summary>
     public int TotalModules { get; init; }
 
     /// <summary>Number of catalogue permissions.</summary>
     public int TotalPermissions { get; init; }
+
+    /// <summary>Number of catalogue permissions currently granted to the role.</summary>
+    public int SelectedCount { get; init; }
 
     /// <summary>Standard matrix columns that at least one permission uses.</summary>
     public IReadOnlyList<PermissionAction> StandardActions { get; init; } = [];

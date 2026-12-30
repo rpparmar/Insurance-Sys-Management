@@ -184,6 +184,58 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.ToTable("AgencyMessageTemplates", (string)null);
                 });
 
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.AgencyPermissionAuditLogEntity", b =>
+                {
+                    b.Property<long>("AuditId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("AuditId"));
+
+                    b.Property<string>("ActionType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<Guid>("ChangeSetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ChangedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ChangedOn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("PermissionCode")
+                        .HasMaxLength(120)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<string>("PreviousValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("RoleId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("TargetUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("AuditId");
+
+                    b.HasIndex("RoleId", "ChangedOn")
+                        .HasDatabaseName("IX_AgencyPermissionAuditLog_RoleId_ChangedOn");
+
+                    b.ToTable("AgencyPermissionAuditLog", (string)null);
+                });
+
             modelBuilder.Entity("InsuranceSys.Domain.Entities.AgencyRoleEntity", b =>
                 {
                     b.Property<int>("RoleId")
@@ -242,6 +294,29 @@ namespace InsuranceSys.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_AgencyRoles_RoleName_NotBlank", "LEN(LTRIM(RTRIM([RoleName]))) > 0");
                         });
+                });
+
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.AgencyRolePermissionEntity", b =>
+                {
+                    b.Property<int>("RoleId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PermissionCode")
+                        .HasMaxLength(120)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<int>("GrantedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("GrantedOn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.HasKey("RoleId", "PermissionCode");
+
+                    b.ToTable("AgencyRolePermissions", (string)null);
                 });
 
             modelBuilder.Entity("InsuranceSys.Domain.Entities.AppLogEntity", b =>
@@ -1397,6 +1472,15 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.HasKey("UserID");
 
                     b.ToTable("UsersInfo", (string)null);
+                });
+
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.AgencyRolePermissionEntity", b =>
+                {
+                    b.HasOne("InsuranceSys.Domain.Entities.AgencyRoleEntity", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("InsuranceSys.Domain.Entities.BurglaryPolicyRiskDetailsEntity", b =>
