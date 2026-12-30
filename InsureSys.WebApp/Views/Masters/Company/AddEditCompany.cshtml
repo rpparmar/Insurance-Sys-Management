@@ -1,5 +1,6 @@
 ﻿@using Insurancesys.web.Helper
 @using Insurancesys.web.Models.Common
+@using InsuranceSys.Domain.Permissions
 @model Insurancesys.web.Models.CompanyViewModel
 @section Styles {
     <link href="~/css/common.css" rel="stylesheet" type="text/css" />
@@ -50,11 +51,26 @@
                             <a asp-controller="Company" asp-action="CompanyList" class="btn btn-danger font-weight-bolder mr-2">
                                 <i class="flaticon2-left-arrow-1 icon-sm-nm"></i>Back
                             </a>
-                            @await Html.PartialAsync("_SubmitButtons", new SubmitButtonViewModel
+                            @if (Model.IsEditMode)
                             {
-                                IsEditMode = Model.IsEditMode,
-                                FormId = "frmCompanyMaster"
-                            })                            
+                                <span ins-permission="@Permissions.Companies.Edit">
+                                    @await Html.PartialAsync("_SubmitButtons", new SubmitButtonViewModel
+                                    {
+                                        IsEditMode = Model.IsEditMode,
+                                        FormId = "frmCompanyMaster"
+                                    })
+                                </span>
+                            }
+                            else
+                            {
+                                <span ins-permission="@Permissions.Companies.Create">
+                                    @await Html.PartialAsync("_SubmitButtons", new SubmitButtonViewModel
+                                    {
+                                        IsEditMode = Model.IsEditMode,
+                                        FormId = "frmCompanyMaster"
+                                    })
+                                </span>
+                            }                            
                         </div>
                     </div>
                     <div class="card-body">
