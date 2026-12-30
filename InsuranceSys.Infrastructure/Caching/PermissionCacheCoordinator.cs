@@ -7,20 +7,25 @@ using InsuranceSys.Domain.Permissions;
 namespace InsuranceSys.Infrastructure.Caching
 {
     /// <summary>
-    /// Validates permission cache keys and snapshots. Cross-request reuse stays off until invalidation exists.
+    /// Validates permission cache keys and snapshots. Cross-request reuse requires Memory mode and a verified tenant binding.
     /// </summary>
     public sealed class PermissionCacheCoordinator : IPermissionCacheCoordinator
     {
         private readonly IPermissionCacheStore _store;
         private readonly PermissionCacheOptions _options;
+        private readonly IPermissionCacheTenantBinding _tenantBinding;
 
         /// <summary>
-        /// Creates the coordinator with the configured store and non-secret cache options.
+        /// Creates the coordinator with the configured store, non-secret cache options, and request tenant binding.
         /// </summary>
-        public PermissionCacheCoordinator(IPermissionCacheStore store, PermissionCacheOptions options)
+        public PermissionCacheCoordinator(
+            IPermissionCacheStore store,
+            PermissionCacheOptions options,
+            IPermissionCacheTenantBinding tenantBinding)
         {
             _store = store;
             _options = options;
+            _tenantBinding = tenantBinding;
         }
 
         #region Public Methods
@@ -28,7 +33,27 @@ namespace InsuranceSys.Infrastructure.Caching
         public bool IsCrossRequestReuseEnabled =>
             PermissionCacheConstants.AllowCrossRequestReuse
             && _options.Enabled
-            && string.Equals(_options.Provider, PermissionCacheConstants.MemoryProvider, StringComparison.OrdinalIgnoreCase);
+            && string.Equals(_options.Provider, PermissionCacheConstants.MemoryProvider, StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(_tenantBinding.RoutingIdentity);
+
+        /// <inheritdoc />
+        public PermissionCacheEntryMetadata CreateMetadata(int agencyId, PermissionCacheSnapshotKind kind)
+        {
+            return new PermissionCacheEntryMetadata
+            {
+                EnvironmentName = _options.EnvironmentName,
+                ApplicationNamespace = PermissionCacheConstants.ApplicationNamespace,
+                FormatVersion = PermissionCacheConstants.FormatVersion,
+                CatalogVersion = PermissionCatalog.Version,
+                AgencyId = agencyId,
+                TenantId = agencyId,
+                TenantGeneration = string.IsNullOrWhiteSpace(_options.TenantGeneration)
+                    ? PermissionCacheConstants.DefaultTenantGeneration
+                    : _options.TenantGeneration,
+                TenantRoutingIdentity = _tenantBinding.RoutingIdentity,
+                Kind = kind
+            };
+        }
 
         /// <inheritdoc />
         public Task<PermissionCacheLookupResult<EmployeeAssignmentSnapshot>> GetAssignmentAsync(
@@ -46,7 +71,8 @@ namespace InsuranceSys.Infrastructure.Caching
                 agencyId,
                 employeeUserId,
                 assignmentRowVersion,
-                overrideRevision);
+                overrideRevision,
+                _tenantBinding.RoutingIdentity);
             return GetValidatedAsync<EmployeeAssignmentSnapshot>(
                 key,
                 snapshot => IsAssignmentValid(snapshot, agencyId, employeeUserId, assignmentRowVersion, overrideRevision),
@@ -63,7 +89,12 @@ namespace InsuranceSys.Infrastructure.Caching
             if (!CanUseStore(agencyId, roleId) || !PermissionCacheKeyFactory.IsValidRowVersion(roleRowVersion))
                 return Task.FromResult(DisabledOrMiss<RoleGrantSnapshot>(agencyId, roleId));
 
-            var key = PermissionCacheKeyFactory.CreateRoleGrantKey(_options, agencyId, roleId, roleRowVersion);
+            var key = PermissionCacheKeyFactory.CreateRoleGrantKey(
+                _options,
+                agencyId,
+                roleId,
+                roleRowVersion,
+                _tenantBinding.RoutingIdentity);
             return GetValidatedAsync<RoleGrantSnapshot>(
                 key,
                 snapshot => IsRoleGrantValid(snapshot, agencyId, roleId, roleRowVersion),
@@ -86,7 +117,8 @@ namespace InsuranceSys.Infrastructure.Caching
                 agencyId,
                 employeeUserId,
                 assignmentRowVersion,
-                overrideRevision);
+                overrideRevision,
+                _tenantBinding.RoutingIdentity);
             return GetValidatedAsync<EmployeeOverrideSnapshot>(
                 key,
                 snapshot => IsOverrideValid(snapshot, agencyId, employeeUserId, assignmentRowVersion, overrideRevision),
@@ -110,7 +142,8 @@ namespace InsuranceSys.Infrastructure.Caching
                 snapshot.Metadata.AgencyId,
                 snapshot.EmployeeUserId,
                 ConvertHex(snapshot.AssignmentRowVersionHex)!,
-                snapshot.OverrideRevision);
+                snapshot.OverrideRevision,
+                _tenantBinding.RoutingIdentity);
             return _store.SetAsync(key, snapshot, cancellationToken);
         }
 
@@ -131,7 +164,8 @@ namespace InsuranceSys.Infrastructure.Caching
                 _options,
                 snapshot.Metadata.AgencyId,
                 snapshot.RoleId,
-                ConvertHex(snapshot.RoleRowVersionHex)!);
+                ConvertHex(snapshot.RoleRowVersionHex)!,
+                _tenantBinding.RoutingIdentity);
             return _store.SetAsync(key, snapshot, cancellationToken);
         }
 
@@ -143,7 +177,7 @@ namespace InsuranceSys.Infrastructure.Caching
             if (!IsCrossRequestReuseEnabled
                 || snapshot?.Metadata == null
                 || !snapshot.HasVerifiedAssignment
-                || snapshot.AllowCodes.Count + snapshot.DenyCodes.Count > PermissionCatalog.AllPermissions.Count
+                || snapshot.AllowCodes.Count + snapshot.DenyCodes.Count > PermissionCatalog.AllPermissions.Count * 2
                 || !PermissionCacheKeyFactory.IsValidRowVersion(ConvertHex(snapshot.AssignmentRowVersionHex)))
             {
                 return Task.CompletedTask;
@@ -154,7 +188,8 @@ namespace InsuranceSys.Infrastructure.Caching
                 snapshot.Metadata.AgencyId,
                 snapshot.EmployeeUserId,
                 ConvertHex(snapshot.AssignmentRowVersionHex)!,
-                snapshot.OverrideRevision);
+                snapshot.OverrideRevision,
+                _tenantBinding.RoutingIdentity);
             return _store.SetAsync(key, snapshot, cancellationToken);
         }
 
@@ -166,15 +201,19 @@ namespace InsuranceSys.Infrastructure.Caching
             long overrideRevision,
             CancellationToken cancellationToken = default)
         {
-            if (!PermissionCacheKeyFactory.IsValidRowVersion(assignmentRowVersion))
+            if (!PermissionCacheKeyFactory.IsValidRowVersion(assignmentRowVersion)
+                || string.IsNullOrWhiteSpace(_tenantBinding.RoutingIdentity))
+            {
                 return Task.CompletedTask;
+            }
 
             var key = PermissionCacheKeyFactory.CreateAssignmentKey(
                 _options,
                 agencyId,
                 employeeUserId,
                 assignmentRowVersion,
-                overrideRevision);
+                overrideRevision,
+                _tenantBinding.RoutingIdentity);
             return _store.RemoveAsync(key, cancellationToken);
         }
 
@@ -185,10 +224,18 @@ namespace InsuranceSys.Infrastructure.Caching
             byte[] roleRowVersion,
             CancellationToken cancellationToken = default)
         {
-            if (!PermissionCacheKeyFactory.IsValidRowVersion(roleRowVersion))
+            if (!PermissionCacheKeyFactory.IsValidRowVersion(roleRowVersion)
+                || string.IsNullOrWhiteSpace(_tenantBinding.RoutingIdentity))
+            {
                 return Task.CompletedTask;
+            }
 
-            var key = PermissionCacheKeyFactory.CreateRoleGrantKey(_options, agencyId, roleId, roleRowVersion);
+            var key = PermissionCacheKeyFactory.CreateRoleGrantKey(
+                _options,
+                agencyId,
+                roleId,
+                roleRowVersion,
+                _tenantBinding.RoutingIdentity);
             return _store.RemoveAsync(key, cancellationToken);
         }
 
@@ -200,15 +247,19 @@ namespace InsuranceSys.Infrastructure.Caching
             long overrideRevision,
             CancellationToken cancellationToken = default)
         {
-            if (!PermissionCacheKeyFactory.IsValidRowVersion(assignmentRowVersion))
+            if (!PermissionCacheKeyFactory.IsValidRowVersion(assignmentRowVersion)
+                || string.IsNullOrWhiteSpace(_tenantBinding.RoutingIdentity))
+            {
                 return Task.CompletedTask;
+            }
 
             var key = PermissionCacheKeyFactory.CreateOverrideKey(
                 _options,
                 agencyId,
                 employeeUserId,
                 assignmentRowVersion,
-                overrideRevision);
+                overrideRevision,
+                _tenantBinding.RoutingIdentity);
             return _store.RemoveAsync(key, cancellationToken);
         }
         #endregion
@@ -302,7 +353,7 @@ namespace InsuranceSys.Infrastructure.Caching
                 && IsMetadataValid(snapshot.Metadata, agencyId, PermissionCacheSnapshotKind.EmployeeOverrides)
                 && snapshot.EmployeeUserId == employeeUserId
                 && snapshot.OverrideRevision == overrideRevision
-                && snapshot.AllowCodes.Count + snapshot.DenyCodes.Count <= PermissionCatalog.AllPermissions.Count
+                && snapshot.AllowCodes.Count + snapshot.DenyCodes.Count <= PermissionCatalog.AllPermissions.Count * 2
                 && string.Equals(
                     snapshot.AssignmentRowVersionHex,
                     PermissionCacheKeyFactory.EncodeRowVersion(assignmentRowVersion),
@@ -324,6 +375,7 @@ namespace InsuranceSys.Infrastructure.Caching
                 && string.Equals(metadata.CatalogVersion, PermissionCatalog.Version, StringComparison.Ordinal)
                 && string.Equals(metadata.ApplicationNamespace, PermissionCacheConstants.ApplicationNamespace, StringComparison.Ordinal)
                 && string.Equals(metadata.EnvironmentName, _options.EnvironmentName, StringComparison.Ordinal)
+                && string.Equals(metadata.TenantRoutingIdentity, _tenantBinding.RoutingIdentity, StringComparison.Ordinal)
                 && string.Equals(
                     metadata.TenantGeneration,
                     string.IsNullOrWhiteSpace(_options.TenantGeneration)

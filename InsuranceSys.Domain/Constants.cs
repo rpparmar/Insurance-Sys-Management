@@ -1142,7 +1142,7 @@ namespace InsuranceSys.Domain
 
         /// <summary>
         /// Defaults and provider names for the permission snapshot cache.
-        /// Cross-request reuse stays off until invalidation is implemented.
+        /// Cross-request reuse stays off until configuration explicitly enables Memory mode.
         /// </summary>
         public static class PermissionCache
         {
@@ -1159,7 +1159,10 @@ namespace InsuranceSys.Domain
             public const string ApplicationNamespace = "InsureSysManagement";
 
             /// <summary>Cache payload format version. Unknown versions are ignored.</summary>
-            public const int FormatVersion = 1;
+            public const int FormatVersion = 2;
+
+            /// <summary>Maximum times a resolve retries when assignment versions change during hydration.</summary>
+            public const int MaxHydrationAttempts = 3;
 
             /// <summary>Default maximum number of permission cache entries.</summary>
             public const int DefaultCapacity = 2000;

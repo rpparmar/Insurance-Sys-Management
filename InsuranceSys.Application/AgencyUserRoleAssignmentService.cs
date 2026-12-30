@@ -14,6 +14,8 @@ namespace InsuranceSys.Application
         private readonly IAgencyUserRoleService _agencyUserRoleService;
         private readonly IAgencyRolePermissionService _agencyRolePermissionService;
         private readonly IEmployeePermissionOverrideStore _overrideStore;
+        private readonly IPermissionCacheInvalidator _permissionCacheInvalidator;
+        private readonly IEmployeePermissionResolver _permissionResolver;
 
         /// <summary>
         /// Creates the orchestrator with the Master employee service and the tenant assignment service.
@@ -22,12 +24,16 @@ namespace InsuranceSys.Application
             ISubUsersService subUsersService,
             IAgencyUserRoleService agencyUserRoleService,
             IAgencyRolePermissionService agencyRolePermissionService,
-            IEmployeePermissionOverrideStore overrideStore)
+            IEmployeePermissionOverrideStore overrideStore,
+            IPermissionCacheInvalidator permissionCacheInvalidator,
+            IEmployeePermissionResolver permissionResolver)
         {
             _subUsersService = subUsersService;
             _agencyUserRoleService = agencyUserRoleService;
             _agencyRolePermissionService = agencyRolePermissionService;
             _overrideStore = overrideStore;
+            _permissionCacheInvalidator = permissionCacheInvalidator;
+            _permissionResolver = permissionResolver;
         }
 
         #region Public Methods
@@ -61,7 +67,10 @@ namespace InsuranceSys.Application
             if (retentionError != null)
                 return retentionError;
 
-            return await _agencyUserRoleService.AssignRoleAsync(dto).ConfigureAwait(false);
+            var previous = await _agencyUserRoleService.GetAssignedRoleAsync(dto.UserId).ConfigureAwait(false);
+            var result = await _agencyUserRoleService.AssignRoleAsync(dto).ConfigureAwait(false);
+            await InvalidateAssignmentIfCommittedAsync(agencyId, dto.UserId, previous, result).ConfigureAwait(false);
+            return result;
         }
 
         /// <summary>
@@ -78,9 +87,12 @@ namespace InsuranceSys.Application
             if (eligibility != null)
                 return eligibility;
 
-            return await _agencyUserRoleService
+            var previous = await _agencyUserRoleService.GetAssignedRoleAsync(userId).ConfigureAwait(false);
+            var result = await _agencyUserRoleService
                 .RemoveRoleAsync(userId, actorUserId, originalRowVersion, originallyAssigned)
                 .ConfigureAwait(false);
+            await InvalidateAssignmentIfCommittedAsync(agencyId, userId, previous, result).ConfigureAwait(false);
+            return result;
         }
 
         /// <summary>
@@ -100,9 +112,15 @@ namespace InsuranceSys.Application
 
             var current = await _agencyUserRoleService.GetAssignedRoleAsync(userId).ConfigureAwait(false);
             if (current == null)
+            {
+                _permissionResolver.Invalidate(agencyId, userId);
+                await _permissionCacheInvalidator
+                    .AfterEmployeeCommittedAsync(agencyId, userId, previousAssignment: null)
+                    .ConfigureAwait(false);
                 return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.Unchanged, userId);
+            }
 
-            return await _agencyUserRoleService
+            var result = await _agencyUserRoleService
                 .RemoveRoleAsync(
                     userId,
                     actorUserId,
@@ -110,6 +128,8 @@ namespace InsuranceSys.Application
                     originallyAssigned: true,
                     DomainConstants.AgencyUserRoles.EmployeeDeletedReason)
                 .ConfigureAwait(false);
+            await InvalidateAssignmentIfCommittedAsync(agencyId, userId, current, result).ConfigureAwait(false);
+            return result;
         }
 
         /// <summary>
@@ -266,7 +286,31 @@ namespace InsuranceSys.Application
                     originallyAssigned: true,
                     DomainConstants.AgencyUserRoles.StaleMappingReason)
                 .ConfigureAwait(false);
+            await InvalidateAssignmentIfCommittedAsync(agencyId, userId, current, removed).ConfigureAwait(false);
             return removed.Succeeded;
+        }
+
+        /// <summary>
+        /// Clears request and shared employee snapshots after a committed assignment change.
+        /// Unchanged, rejected, and conflicting writes publish nothing.
+        /// </summary>
+        private async Task InvalidateAssignmentIfCommittedAsync(
+            int agencyId,
+            int userId,
+            AgencyUserRoleDto? previous,
+            AgencyUserRoleAssignmentResult result)
+        {
+            if (result.Status is not (AgencyUserRoleAssignmentStatus.Assigned
+                or AgencyUserRoleAssignmentStatus.Reassigned
+                or AgencyUserRoleAssignmentStatus.Removed))
+            {
+                return;
+            }
+
+            _permissionResolver.Invalidate(agencyId, userId);
+            await _permissionCacheInvalidator
+                .AfterEmployeeCommittedAsync(agencyId, userId, previous)
+                .ConfigureAwait(false);
         }
 
         /// <summary>Reads UserId from a DataTables row.</summary>

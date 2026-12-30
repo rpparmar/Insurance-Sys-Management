@@ -27,6 +27,9 @@ public sealed class PermissionCacheEntryMetadata
     /// <summary>Tenant configuration generation.</summary>
     public required string TenantGeneration { get; init; }
 
+    /// <summary>Non-secret fingerprint of the current Master tenant routing registration.</summary>
+    public required string TenantRoutingIdentity { get; init; }
+
     /// <summary>Snapshot kind.</summary>
     public PermissionCacheSnapshotKind Kind { get; init; }
 }

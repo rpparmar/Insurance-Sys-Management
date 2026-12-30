@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using InsuranceSys.Application.Interface;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -63,29 +65,7 @@ namespace InsuranceSys.Infrastructure.Database
                 throw new InvalidOperationException($"Active agency with ID {agencyId} not found.");
             }
 
-            var masterConnStr = _configuration.GetConnectionString(MasterConnection)
-                ?? throw new InvalidOperationException("MasterConnection not configured.");
-
-            var builder = new SqlConnectionStringBuilder(masterConnStr)
-            {
-                InitialCatalog = tenant.DatabaseName,
-                // Constrain per-tenant pool size to prevent connection explosion across hundreds of tenants.
-                // 500 tenants × default 100 max pool = 50,000 physical connections (exceeds SQL Server limits).
-                MaxPoolSize = 20,
-                MinPoolSize = 1,
-                ConnectTimeout = 15,
-                // Tag connections by tenant so DBA queries (sys.dm_exec_sessions) can identify them.
-                ApplicationName = $"InsureSys_Tenant_{agencyId}"
-            };
-
-            if (!string.IsNullOrWhiteSpace(tenant.DatabaseServer))
-            {
-                builder.DataSource = tenant.DatabaseServer;
-            }
-
-            // Normalize key order so identical tenant configs always produce the same string
-            // and ADO.NET pool keying does not create duplicate pools for the same logical connection.
-            var connectionString = builder.ConnectionString;
+            var connectionString = BuildTenantConnectionString(agencyId, tenant.DatabaseName, tenant.DatabaseServer);
             await _cache.SetConnectionStringAsync(agencyId, connectionString);
 
             //_logger.LogInformation("Successfully resolved and cached real-time connection string for AgencyId {AgencyId} (Database: {DatabaseName}).", agencyId, tenant.DatabaseName);
@@ -101,6 +81,63 @@ namespace InsuranceSys.Infrastructure.Database
         {
             _logger.LogInformation("Invalidating connection string cache for AgencyId {AgencyId}.", agencyId);
             await _cache.InvalidateAsync(agencyId);
+        }
+
+        /// <summary>
+        /// Confirms the Master agency is active and that a cached connection still matches that registration.
+        /// </summary>
+        public async Task<string?> GetVerifiedTenantRoutingIdentityAsync(int agencyId)
+        {
+            if (agencyId <= 0)
+                return null;
+
+            var tenant = await _masterDb.AgencyDetails
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.AgencyId == agencyId && item.IsActive && !item.IsDeleted)
+                .ConfigureAwait(false);
+
+            if (tenant == null || string.IsNullOrWhiteSpace(tenant.DatabaseName))
+                return null;
+
+            var expected = BuildTenantConnectionString(agencyId, tenant.DatabaseName, tenant.DatabaseServer);
+            var cached = await _cache.GetConnectionStringAsync(agencyId).ConfigureAwait(false);
+            if (cached != null && !string.Equals(cached, expected, StringComparison.Ordinal))
+            {
+                await _cache.InvalidateAsync(agencyId).ConfigureAwait(false);
+                return null;
+            }
+
+            return CreateRoutingIdentity(tenant.DatabaseServer, tenant.DatabaseName);
+        }
+
+        private string BuildTenantConnectionString(int agencyId, string databaseName, string? databaseServer)
+        {
+            var masterConnStr = _configuration.GetConnectionString(MasterConnection)
+                ?? throw new InvalidOperationException("MasterConnection not configured.");
+
+            var builder = new SqlConnectionStringBuilder(masterConnStr)
+            {
+                InitialCatalog = databaseName,
+                // Constrain per-tenant pool size to prevent connection explosion across hundreds of tenants.
+                // 500 tenants × default 100 max pool = 50,000 physical connections (exceeds SQL Server limits).
+                MaxPoolSize = 20,
+                MinPoolSize = 1,
+                ConnectTimeout = 15,
+                // Tag connections by tenant so DBA queries (sys.dm_exec_sessions) can identify them.
+                ApplicationName = $"InsureSys_Tenant_{agencyId}"
+            };
+
+            if (!string.IsNullOrWhiteSpace(databaseServer))
+                builder.DataSource = databaseServer;
+
+            return builder.ConnectionString;
+        }
+
+        private static string CreateRoutingIdentity(string? databaseServer, string databaseName)
+        {
+            var material = $"{databaseServer?.Trim() ?? string.Empty}|{databaseName.Trim()}";
+            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));
+            return Convert.ToHexString(hash);
         }
     }
 }

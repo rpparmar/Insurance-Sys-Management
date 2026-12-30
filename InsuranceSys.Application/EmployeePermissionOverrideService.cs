@@ -16,6 +16,7 @@ namespace InsuranceSys.Application
         private readonly IAgencyRolePermissionService _agencyRolePermissionService;
         private readonly IEmployeePermissionOverrideStore _overrideStore;
         private readonly IEmployeePermissionResolver _permissionResolver;
+        private readonly IPermissionCacheInvalidator _permissionCacheInvalidator;
 
         /// <summary>
         /// Creates the orchestrator with Master membership, tenant assignment, grants, overrides, and the shared resolver.
@@ -25,13 +26,15 @@ namespace InsuranceSys.Application
             IAgencyUserRoleService agencyUserRoleService,
             IAgencyRolePermissionService agencyRolePermissionService,
             IEmployeePermissionOverrideStore overrideStore,
-            IEmployeePermissionResolver permissionResolver)
+            IEmployeePermissionResolver permissionResolver,
+            IPermissionCacheInvalidator permissionCacheInvalidator)
         {
             _subUsersService = subUsersService;
             _agencyUserRoleService = agencyUserRoleService;
             _agencyRolePermissionService = agencyRolePermissionService;
             _overrideStore = overrideStore;
             _permissionResolver = permissionResolver;
+            _permissionCacheInvalidator = permissionCacheInvalidator;
         }
 
         #region Public Methods
@@ -110,7 +113,9 @@ namespace InsuranceSys.Application
             }
 
             dto.ActorUserId = actorUserId;
+            var previous = await _agencyUserRoleService.GetAssignedRoleAsync(dto.EmployeeUserId).ConfigureAwait(false);
             var result = await _overrideStore.SaveOverridesAsync(dto, intended, obsolete).ConfigureAwait(false);
+            await InvalidateOverridesIfCommittedAsync(agencyId, dto.EmployeeUserId, previous, result).ConfigureAwait(false);
             return await RefreshResultAsync(agencyId, dto.EmployeeUserId, result, cancellationToken).ConfigureAwait(false);
         }
 
@@ -135,7 +140,9 @@ namespace InsuranceSys.Application
 
             dto.ActorUserId = actorUserId;
             dto.Overrides = [];
+            var previous = await _agencyUserRoleService.GetAssignedRoleAsync(dto.EmployeeUserId).ConfigureAwait(false);
             var result = await _overrideStore.ResetOverridesAsync(dto).ConfigureAwait(false);
+            await InvalidateOverridesIfCommittedAsync(agencyId, dto.EmployeeUserId, previous, result).ConfigureAwait(false);
             return await RefreshResultAsync(agencyId, dto.EmployeeUserId, result, cancellationToken).ConfigureAwait(false);
         }
 
@@ -338,6 +345,23 @@ namespace InsuranceSys.Application
                 result.RoleRowVersion,
                 resolution.Permissions,
                 result.Message);
+        }
+
+        /// <summary>
+        /// Evicts employee override snapshots only after a committed save or reset.
+        /// </summary>
+        private async Task InvalidateOverridesIfCommittedAsync(
+            int agencyId,
+            int employeeUserId,
+            AgencyUserRoleDto? previous,
+            EmployeePermissionOverrideResult result)
+        {
+            if (result.Status is not (EmployeePermissionOverrideStatus.Success or EmployeePermissionOverrideStatus.Reset))
+                return;
+
+            await _permissionCacheInvalidator
+                .AfterEmployeeOverridesCommittedAsync(agencyId, employeeUserId, previous)
+                .ConfigureAwait(false);
         }
 
         private static EmployeePermissionOverrideResult Invalid(
