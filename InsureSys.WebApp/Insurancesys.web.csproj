@@ -64,6 +64,7 @@
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\_datatablefunctions.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\_deleteRow.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\_genericDTBinder.min.js" Exclude="@(Content)" />
+      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\_gridPermissionBridge.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\_layout.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\account\_changepassword.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\agencymaster\_agency.min.js" Exclude="@(Content)" />

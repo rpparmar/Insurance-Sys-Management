@@ -1,0 +1,419 @@
+T-130 JavaScript and DataTables permission controls
+Phase 11E — JavaScript and DataTables Permission Controls
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the JavaScript and DataTables permission bridge as it is implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+24.1 Feature overview
+============================================================
+
+What this phase adds
+- A current-user page capability projection for developer-selected Edit and Delete catalogue codes.
+- Safely encoded table attributes and an optional non-executable JSON block that carry only canEdit and canDelete.
+- An opt-in JavaScript bridge that renders Edit and Delete independently on a protected grid.
+- Distinct 401, 403, and 503 handling for a grid that opted in.
+
+What changed on screen
+- There is no production screen change. An administrator or employee should see the same pages and results as on permission-management-phase11D.
+
+What stays unchanged on screen
+- Company Master, customers, leads, policies, dashboard, documents, settings, roles, and employee screens keep their current markup and scripts.
+- _company.js still emits Edit and Delete for every listed row.
+- Company Master remains SuperAdmin and AgencyAdmin. Agent still cannot open those routes.
+- Legacy grids that do not set data-ins-grid-protected="true" keep the current LoadGridData error path.
+- No new menu item, diagnostic page, sample production page, or public permission lookup endpoint is added.
+- No business permission becomes active in this phase.
+
+What a later phase will do
+- Phase 11F applies this bridge and the matching server policies to Company Master.
+- Phase 11G verifies authorization and regression.
+
+============================================================
+24.2 Prerequisites
+============================================================
+
+- Phases 01 through 11D are already deployed.
+- Required AgencyAdmin account.
+- Required Agent accounts.
+- Two test agencies.
+- Existing tenant deployment order still ends with 028_AgencyUserPermissionOverrides.sql.
+- Phase 11E needs no new SQL script, EF migration, or .bak change.
+- Leave PermissionCache Enabled false and Provider Disabled unless you are repeating a cache case.
+- Do not start this work against production data.
+- Do not start the web application from this guide unless you are executing a later browser case.
+
+Suggested synthetic accounts:
+- Agency A AgencyAdmin
+- Agency B AgencyAdmin
+- Agency A / Rahul Patel — Sales Executive
+- Agency A / Amit Shah — Sales Executive, same role as Rahul, different override
+- Agency A / Priya Joshi — Back Office, second role
+- Agency A / Neha Sharma — Unassigned
+- Agency B / a role whose local RoleId matches Agency A Sales Executive
+
+Worked comparison:
+- Sales Executive grants Companies.View, Companies.Create, Companies.Edit, and Companies.Delete.
+- Rahul Patel keeps Companies.Edit and Companies.Delete from the role.
+- Amit Shah receives an explicit Deny for Companies.Edit and keeps Companies.Delete.
+- Priya Joshi receives Companies.View only.
+- Both Sales Executive employees keep the same role. Their effective permissions differ.
+
+============================================================
+24.3 Developer setup
+============================================================
+
+Build from the repository root:
+
+dotnet build InsureSys.WebApp/Insurancesys.web.sln
+
+There is no diagnostic page and no navigation change. Production menus stay on their current paths, including /Companies for Company Master.
+
+Registration
+- Program.cs RegisterDependency registers IPageGridCapabilityProjector as Scoped to PageGridCapabilityProjector.
+- The projector calls ICurrentUserPermissionService.ProjectAsync once for the developer-selected codes.
+- Views/_ViewImports.cshtml is unchanged.
+- Views/Shared/_DataTableEssentials.cshtml loads _gridPermissionBridge.min.js after _deleteRow.min.js.
+- Page scripts still load after _DataTableEssentials.
+
+Exact opt-in call, documentation only
+- Do not apply this call to Company Master in Phase 11E.
+
+@inject InsuranceSys.Application.Interface.IPageGridCapabilityProjector GridCapabilities
+@{
+    var gridCapabilities = await GridCapabilities.ProjectAsync(
+        InsuranceSys.Domain.Permissions.Permissions.Companies.Edit,
+        InsuranceSys.Domain.Permissions.Permissions.Companies.Delete);
+}
+
+<table class="table table-separate table-head-custom table-checkable" id="dt_company"
+       @Insurancesys.web.Helper.GridPermissionHtml.Attributes(gridCapabilities)>
+</table>
+
+@await Html.PartialAsync("_GridPermissionProjection", gridCapabilities, new ViewDataDictionary(ViewData) { ["GridSelector"] = "#dt_company" })
+
+Typed projection shape
+- PageGridCapabilityProjection.CanEdit
+- PageGridCapabilityProjection.CanDelete
+- The projector never accepts a posted employee id, agency id, or client permission list.
+- Unknown, blank, denied, unauthenticated, invalid, or unavailable decisions write false.
+
+Chosen parser and casing
+- Attribute parser: only the exact text true enables an action. True, TRUE, 1, yes, and "false" do not enable an action.
+- JSON parser: only a real boolean true enables an action. The string "true" or "false" does not enable an action.
+- JSON property names are canEdit and canDelete.
+- If a matching JSON block exists and is malformed, both actions stay hidden.
+- A missing protected marker means the grid is legacy. A protected marker with missing or malformed flags fails closed.
+
+Matching JS initializer, documentation only
+
+LoadGridData({
+    tableId: "#dt_company",
+    url: globalvar.listingURL,
+    columns: columnsConfig,
+    extraParams: [{ name: "searchText", value: $("#txtSearch").val() }],
+    permissionGrid: true
+});
+
+Edit and Delete render decisions, documentation only
+
+{
+    title: "Actions",
+    bSortable: false,
+    width: "170px",
+    defaultContent: "",
+    className: "text-center",
+    render: function (data, type, row) {
+        return InsGridPermissions.renderActions("#dt_company", row, {
+            isEditEligible: function () { return true; },
+            isDeleteEligible: function (currentRow) { return currentRow.IsActive === true || currentRow.IsActive === "true"; },
+            edit: function (currentRow) {
+                var companyId = parseInt(currentRow.CompanyID, 10);
+                return InsGridPermissions.buildEditLink("/Companies/Edit/" + companyId, "Edit");
+            },
+            delete: function (currentRow) {
+                var companyId = parseInt(currentRow.CompanyID, 10);
+                return '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger js-protected-delete" data-id="' +
+                    InsGridPermissions.encodeText(companyId) + '"><i class="flaticon-delete"></i></a>';
+            }
+        });
+    }
+}
+
+The stricter per-row condition above is an example. A row id is not authorization. Existing row rules may hide an action that the page flag would otherwise show. They cannot show an action that the page flag denied.
+
+Server-side denied responses, documentation only
+- Pair a later opted-in GetData or Delete action with [RequirePermission] for the matching catalogue code.
+- Keep the existing class-level role attribute until Phase 11F replaces that boundary.
+- Unauthenticated AJAX or DataTables caller: HTTP 401 and JSON { outcome: "unauthenticated", message: "Authentication is required." }
+- Authenticated denial: HTTP 403 and JSON { outcome: "forbidden", message: "You do not have permission to perform this operation." }
+- Lookup outage: HTTP 503 and JSON { outcome: "unavailable", message: "Permission lookup is temporarily unavailable." }
+- The browser flags are never posted back as proof of authority.
+
+Script loading order
+1. datatables.bundle.min.js
+2. _datatablefunctions.min.js
+3. _genericDTBinder.min.js
+4. _deleteRow.min.js
+5. _gridPermissionBridge.min.js
+6. The page script
+
+Client failure behaviour
+- 401 or login HTML: clear rows, ask the caller to sign in and reload. Do not retry the mutation.
+- 403 on a listing request: clear rows and show the forbidden or lost-View message.
+- 403 on Delete: keep the row, show the forbidden message, do not show success.
+- 503: keep the current rows when they are already drawn, show the unavailable message, do not treat the result as an empty success.
+- Network or unexpected payload: show the network message. Do not interpret login HTML as grid data.
+- Legacy grids keep the previous "Failed to load data" path and still call the empty callback.
+
+Safe fixture setup
+- Use the synthetic accounts above.
+- A private fixture may add the documented attributes and permissionGrid: true to an isolated view. Remove that fixture afterwards.
+- Do not copy production users, grants, or connection values into this guide.
+- There is no permanent test endpoint and no hidden privilege switch.
+
+Cleanup
+- Remove any local protected-grid attributes, JSON blocks, or permissionGrid options that a developer added for a private experiment.
+- Restore role grants and overrides on the synthetic accounts.
+- Recycle the process after a local Memory cache experiment.
+
+Troubleshooting
+- If a later opted-in grid still shows every action, confirm the table has data-ins-grid-protected="true" and that the page script calls InsGridPermissions.renderActions.
+- If an allowed employee sees no actions, confirm the attribute text is exactly true and that the JSON block, if present, uses real booleans.
+- If a denied Delete removes the row, the page is still using the legacy DeleteConfirmation helper.
+- If a 401 still shows "No data available" with no sign-in guidance, the LoadGridData call omitted permissionGrid: true.
+- If a min file is stale after deploy, rebuild so BuildBundlerMinifier regenerates _gridPermissionBridge.min.js and _genericDTBinder.min.js.
+- Do not add a diagnostic page to investigate a missing control.
+
+Rollback
+- Revert the Phase 11E branch.
+- No tenant script needs to be undone.
+
+============================================================
+24.4 What stays off
+============================================================
+
+- CompanyController still allows SuperAdmin and AgencyAdmin and does not check Companies.View.
+- Agent still cannot open Company Master.
+- CompanyList.cshtml has no data-ins-grid-protected attribute.
+- _company.js still renders Edit and Delete for every row and still calls LoadGridData without permissionGrid.
+- Existing production views do not include _GridPermissionProjection.
+- Login, logout, password change, onboarding, demo routes, and anonymous endpoints are not employee-permission endpoints.
+- Role and employee administration stay AgencyAdmin-only.
+- PermissionCache still defaults to Enabled false and Provider Disabled.
+
+Company Master integration points for Phase 11F
+- Views/Masters/Company/CompanyList.cshtml table #dt_company
+- wwwroot/js/pages/companymaster/_company.js Actions renderer and LoadGridData call
+- CompanyController.GetData, AddEditCompany, SaveCompany, and Delete
+- DeleteConfirmationWithTypeDelete in _deleteRow.js, which Phase 11F should replace with InsGridPermissions.deleteRow on that page only
+- Matching RequirePermission policies and the 11D tag helpers
+
+============================================================
+24.5 Permission review
+============================================================
+
+This phase adds infrastructure only. No new business surface is opted in.
+
+| Surface | Existing access boundary | Catalogue constant | Server check in this phase | UI behaviour | Denied result |
+| Company Master listing | SuperAdmin, AgencyAdmin | Companies.View later | Unchanged role attribute | Unchanged | Unchanged |
+| Company Master Edit | SuperAdmin, AgencyAdmin | Companies.Edit later | Unchanged role attribute | Unchanged | Unchanged |
+| Company Master Delete | SuperAdmin, AgencyAdmin | Companies.Delete later | Unchanged role attribute | Unchanged | Unchanged |
+| Page capability projection | Current signed-in caller | Developer-selected Edit and Delete codes | ICurrentUserPermissionService.ProjectAsync | Not rendered on a production page | Both flags false |
+| Legacy DataTables grids | Existing page role attributes | None | Unchanged | Unchanged | Unchanged |
+| Role and employee administration | AgencyAdmin | Protected administration, not employee grants | Unchanged | Unchanged | Unchanged |
+
+No new permission code was added. The catalogue still uses the existing Companies.Edit and Companies.Delete constants in the documentation examples.
+
+============================================================
+24.6 Numbered cases
+============================================================
+
+Test Case ID: 11E-TC-01
+Test Case Name: Confirm only the named operation flags are serialized.
+Check type: Source review
+Preconditions: Phase 11E source is present.
+Test Data: PageGridCapabilityProjection, GridPermissionHtml.Attributes, _GridPermissionProjection.cshtml.
+Steps:
+1. Confirm the projection type contains CanEdit and CanDelete only.
+2. Confirm the helper writes data-ins-grid-protected, data-ins-can-edit, and data-ins-can-delete.
+3. Confirm the JSON partial writes canEdit and canDelete only.
+4. Search those outputs for a grant list, employee id, agency id, token, or personal field.
+Expected Result: Only the named operation flags are serialized. No personal information, full grants, protected details, or executable user data is written.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11E-TC-02
+Test Case Name: Demonstrate all four Edit and Delete combinations and one stricter per-row condition.
+Check type: Later isolated fixture or source review of the renderer
+Preconditions: A private fixture uses InsGridPermissions.renderActions.
+Test Data: canEdit/canDelete pairs true/true, true/false, false/true, and false/false. One row whose IsActive value fails isDeleteEligible.
+Steps:
+1. Render each of the four page-flag combinations.
+2. Render a row that fails the stricter Delete condition while canDelete is true.
+3. Confirm a denied action leaves no orphaned link, separator, or handler.
+4. Confirm the Actions column remains aligned when both actions are omitted.
+Expected Result: Edit and Delete appear independently. A stricter row condition can hide Delete. An empty action cell stays noninteractive. Columns stay aligned.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11E-TC-03
+Test Case Name: Fail closed when a protected grid is missing options, and leave an unrelated grid unchanged.
+Check type: Source review, with a later isolated fixture
+Preconditions: Phase 11E source is present.
+Test Data: A table with data-ins-grid-protected="true" and no capability attributes. CompanyList.cshtml and _company.js.
+Steps:
+1. Read capabilities for the protected table with missing flags.
+2. Read capabilities for #dt_company.
+3. Confirm Company Master still calls LoadGridData without permissionGrid.
+4. Confirm a legacy grid still uses the previous error callback.
+Expected Result: The protected grid hides every action. Company Master and other legacy grids stay unchanged.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11E-TC-04
+Test Case Name: Keep action decisions across sort, search, paging, redraw, and responsive expansion.
+Check type: Later browser check
+Preconditions: A private opted-in fixture is available.
+Test Data: One employee with Edit only. One employee with Delete only.
+Steps:
+1. Load the fixture grid.
+2. Sort, search, change page, and reload the grid.
+3. Expand a responsive child row if the theme creates one.
+4. Confirm no extra permission request is sent for a row or a redraw.
+Expected Result: The same Edit and Delete decisions remain after each redraw. Handlers are not duplicated. No per-row permission lookup occurs.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11E-TC-05
+Test Case Name: Parse only exact booleans and encode labels and URLs.
+Check type: Source review, with a later isolated fixture
+Preconditions: Phase 11E source is present.
+Test Data: Attribute values true, false, True, 1, and missing. JSON values true, "true", "false", and null. An Edit href that contains a quote or a script fragment.
+Steps:
+1. Confirm only attribute text true enables an action.
+2. Confirm only JSON boolean true enables an action.
+3. Confirm buildEditLink rejects a URL that is not a relative application path.
+4. Confirm encodeText escapes &, ", <, and >.
+Expected Result: Missing, malformed, and non-boolean values do not enable an opted-in action. Labels and URLs are encoded or rejected.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11E-TC-06
+Test Case Name: Distinguish expired authentication, denied action, lost View, and service failure.
+Check type: Later isolated fixture
+Preconditions: A private opted-in fixture uses permissionGrid: true and InsGridPermissions.deleteRow.
+Test Data: HTTP 401, 403 on GetData, 403 on Delete, 503, and a network failure.
+Steps:
+1. Fail the listing request with 401 and confirm rows are cleared and sign-in guidance is shown.
+2. Fail the listing request with 403 and confirm rows are cleared.
+3. Fail Delete with 403 and confirm the row remains and no success toast appears.
+4. Fail the listing request with 503 and confirm the unavailable message is shown.
+5. Return login HTML to a JSON request and confirm it is not treated as grid data.
+Expected Result: Each failure has distinct safe behaviour. A failed Delete cannot remove the row as a success. Processing indicators clear. The mutation is not retried.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11E-TC-07
+Test Case Name: Confirm the browser never sends a capability flag as authority.
+Check type: Source review, with a later isolated fixture
+Preconditions: A private fixture can show Edit while a later server check denies the write.
+Test Data: A stale page whose canEdit attribute is true after the employee lost Companies.Edit.
+Steps:
+1. Confirm renderActions and deleteRow do not post canEdit or canDelete.
+2. Confirm GetData and Delete still require the server decision.
+3. Change the employee permission, keep the stale page open, and invoke Edit or Delete.
+Expected Result: The stale browser model still reaches the server's independent decision. The client flag is not accepted as proof of authority.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11E-TC-08
+Test Case Name: Confirm there is no per-row network request and that minified output matches source.
+Check type: Build and source review
+Preconditions: Phase 11E source is present.
+Test Data: _gridPermissionBridge.js, _gridPermissionBridge.min.js, _genericDTBinder.js, Company Master, and another legacy listing.
+Steps:
+1. Build the solution.
+2. Confirm bundleconfig.json emits _gridPermissionBridge.min.js from the source file.
+3. Confirm _DataTableEssentials loads the min file after _deleteRow.min.js.
+4. Confirm the bridge reads page flags once per render and does not call a permission endpoint.
+5. Confirm Company Master and another legacy listing still load their current scripts.
+Expected Result: No per-row resolver call exists. Source and generated min files are present. Unaffected legacy grids stay unchanged.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11E-TC-09
+Test Case Name: Keep server policy, Razor, and projected flags consistent for the same principal.
+Check type: Source review, with a later isolated fixture
+Preconditions: Phase 11C CheckAsync, Phase 11D tag helpers, and Phase 11E ProjectAsync are present.
+Test Data: Permissions.Companies.Edit for Rahul Patel, Amit Shah, AgencyAdmin, Neha Sharma, and SuperAdmin.
+Steps:
+1. Resolve Companies.Edit through ICurrentUserPermissionService.CheckAsync.
+2. Resolve the same code through the 11D helper path.
+3. Resolve CanEdit through IPageGridCapabilityProjector for Companies.Edit.
+4. Repeat for each synthetic identity.
+Expected Result: The same principal receives the same allow or deny decision from the server policy, the Razor helper, and the projected flag. SuperAdmin still has no tenant access.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+============================================================
+24.7 Behaviours verified only by inspection until the pilot
+============================================================
+
+- Live Company Master Edit and Delete hiding
+- Browser handling of 401, 403, and 503 on an opted-in Company Master grid
+- Runtime override differences between Rahul Patel and Amit Shah
+- Responsive child-row rendering on a protected grid
+
+Compilation is not a passed runtime test.
+These outstanding rendering checks do not block the next development step on the authoritative path.
+Development readiness is not permission to deploy.
+
+============================================================
+24.8 Handoff to 11F
+============================================================
+
+Exact opt-in call
+- IPageGridCapabilityProjector.ProjectAsync(editPermissionCode, deletePermissionCode)
+- GridPermissionHtml.Attributes(projection)
+- Optional partial _GridPermissionProjection with ViewData GridSelector
+- LoadGridData({ ..., permissionGrid: true })
+- InsGridPermissions.renderActions(tableSelector, row, builders)
+- InsGridPermissions.deleteRow(...)
+
+Typed projection shape
+- CanEdit
+- CanDelete
+
+Client failure behaviour
+- See section 24.3. Legacy grids keep the previous empty-callback error path.
+
+Script loading order
+- See section 24.3.
+
+Affected shared files
+- InsureSys.WebApp/wwwroot/js/_genericDTBinder.js
+- InsureSys.WebApp/wwwroot/js/_gridPermissionBridge.js
+- InsureSys.WebApp/Views/Shared/_DataTableEssentials.cshtml
+- InsureSys.WebApp/bundleconfig.json
+- InsureSys.WebApp/Insurancesys.web.csproj
+
+Legacy regression evidence
+- CompanyList.cshtml, _company.js, and the other listing pages do not set data-ins-grid-protected or permissionGrid.
+- Existing LoadGridData callers omit the new option and keep the previous defaults.
+
+Company Master integration points
+- See section 24.4.
+
+No module is live under the new access framework before 11F.
+Result: ready for the next development step on the authoritative path. Runtime rendering cases remain outstanding. This is not permission to deploy.

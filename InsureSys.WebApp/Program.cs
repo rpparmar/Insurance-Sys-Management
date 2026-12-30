@@ -323,6 +323,7 @@ namespace Insurancesys.web
             builder.Services.AddScoped<ISignedInAgencyAccessor, SignedInAgencyAccessor>();
             builder.Services.AddScoped<IAuthenticatedCallerAccessor, AuthenticatedCallerAccessor>();
             builder.Services.AddScoped<ICurrentUserPermissionService, CurrentUserPermissionService>();
+            builder.Services.AddScoped<IPageGridCapabilityProjector, PageGridCapabilityProjector>();
             builder.Services.AddScoped<PermissionCookieAuthenticationEvents>();
             builder.Services.AddScoped<PermissionOperationAuthorizer>();
             builder.Services.AddScoped<IPermissionCacheInvalidator, PermissionCacheInvalidator>();
