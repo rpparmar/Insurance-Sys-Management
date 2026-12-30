@@ -240,9 +240,9 @@ public static class PermissionCatalog
                 DocumentsAndCommunicationGroupKey,
                 DocumentsAndCommunicationGroupName,
                 [
-                    Advanced(Permissions.Reminders.SendEmail, "Send Email Reminder", "Send a reminder by email.", "Communications", 10, Permissions.Dashboard.View),
-                    Advanced(Permissions.Reminders.SendSMS, "Send SMS Reminder", "Send a reminder by SMS.", "Communications", 20, Permissions.Dashboard.View),
-                    Advanced(Permissions.Reminders.SendWhatsApp, "Send WhatsApp Reminder", "Send a reminder by WhatsApp.", "Communications", 30, Permissions.Dashboard.View)
+                    Advanced(Permissions.Reminders.SendEmail, "Send Email Reminder", "Send a reminder by email.", "Communications", 10, Permissions.Customers.View, Permissions.Dashboard.View),
+                    Advanced(Permissions.Reminders.SendSMS, "Send SMS Reminder", "Send a reminder by SMS.", "Communications", 20, Permissions.Customers.View, Permissions.Dashboard.View),
+                    Advanced(Permissions.Reminders.SendWhatsApp, "Send WhatsApp Reminder", "Send a reminder by WhatsApp.", "Communications", 30, Permissions.Customers.View, Permissions.Dashboard.View)
                 ]),
             MasterModule("Companies", "Company Master", "Company master records.", "fas fa-building", 70,
                 Permissions.Companies.View, Permissions.Companies.Create, Permissions.Companies.Edit, Permissions.Companies.Delete, "company"),
@@ -449,6 +449,11 @@ public static class PermissionCatalog
                 }
 
                 var trimmed = required.Trim();
+                if (trimmed.Length > Constants.PermissionCatalog.PermissionCodeMaxLength)
+                {
+                    throw new InvalidOperationException(
+                        string.Format(Constants.PermissionCatalog.PermissionCodeTooLong, trimmed, Constants.PermissionCatalog.PermissionCodeMaxLength));
+                }
                 if (string.Equals(trimmed, permission.Code, StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidOperationException(

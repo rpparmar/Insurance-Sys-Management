@@ -351,9 +351,7 @@
 	function applyAdd(targetCodes) {
 		var result = addWithPrerequisites(targetCodes);
 		applySelection(result.next, result.autoSelected);
-		if (result.autoSelected.length === 1)
-			showFeedback(displayName(result.autoSelected[0]) + " is required and was selected automatically.");
-		else if (result.autoSelected.length > 1)
+		if (result.autoSelected.length > 0)
 			showFeedback(result.autoSelected.length + " required permissions were selected automatically.");
 	}
 

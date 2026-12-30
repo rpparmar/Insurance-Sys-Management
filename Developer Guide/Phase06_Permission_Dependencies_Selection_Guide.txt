@@ -34,8 +34,8 @@ Multi-level dependencies
 Cross-module dependencies
 - View Policies requires View Customers.
 - View Documents requires View Customers.
-- Dashboard widgets and reminder channels require View Dashboard.
-- Lead conversion does not grant Add Customer.
+- Dashboard widgets require View Dashboard. Reminder channels require View Customers and View Dashboard.
+- Lead conversion does not grant Add Customer or View Customers.
 
 Global selection
 - Select All checks every catalogue permission, including collapsed advanced permissions.
@@ -123,7 +123,7 @@ Dashboard.ViewOccasions | View Occasions | Dashboard
 Customers.View | View Customers | Customers
 - Direct: none
 - Indirect: none
-- Cleared if this is deselected: Customers.Create, Customers.Edit, Customers.Delete, Customers.Import, Customers.Assign, Customers.ViewContactDetails, Customers.EditContactDetails, Customers.DownloadImportTemplate, Customers.UpdateStatus, Policies.View and every Policies dependent, Documents.View and every Documents dependent
+- Cleared if this is deselected: Customers.Create, Customers.Edit, Customers.Delete, Customers.Import, Customers.Assign, Customers.ViewContactDetails, Customers.EditContactDetails, Customers.DownloadImportTemplate, Customers.UpdateStatus, Policies.View and every Policies dependent, Documents.View and every Documents dependent, Reminders.SendEmail, Reminders.SendSMS, Reminders.SendWhatsApp
 - Why: customer operations start from the customer listing or a customer record.
 
 Customers.Create | Add Customer | Customers
@@ -214,7 +214,7 @@ Leads.Convert | Convert Leads | Leads
 - Direct: Leads.View
 - Indirect: none
 - Cleared if this is deselected: none
-- Why: conversion starts from the lead list. Customers.Create is not required, so conversion does not grant general customer creation.
+- Why: conversion starts from the lead list. Customers.Create and Customers.View are not required, so conversion does not grant general customer creation or customer listing.
 
 Policies.View | View Policies | Policies
 - Direct: Customers.View
@@ -295,19 +295,19 @@ Documents.Download | Download Documents | Documents
 - Why: download is used from the document list.
 
 Reminders.SendEmail | Send Email Reminder | Communications
-- Direct: Dashboard.View
+- Direct: Customers.View, Dashboard.View
 - Indirect: none
 - Cleared if this is deselected: none
-- Why: reminder sending is performed from dashboard review lists. SMS and WhatsApp stay independent. Customers.View is not granted automatically.
+- Why: send reminder is a dashboard action against a customer. SMS and WhatsApp stay independent. Leads.View is not required.
 
 Reminders.SendSMS | Send SMS Reminder | Communications
-- Direct: Dashboard.View
+- Direct: Customers.View, Dashboard.View
 - Indirect: none
 - Cleared if this is deselected: none
 - Why: same as email. The channel stays independently configurable.
 
 Reminders.SendWhatsApp | Send WhatsApp Reminder | Communications
-- Direct: Dashboard.View
+- Direct: Customers.View, Dashboard.View
 - Indirect: none
 - Cleared if this is deselected: none
 - Why: same as email. The channel stays independently configurable.
