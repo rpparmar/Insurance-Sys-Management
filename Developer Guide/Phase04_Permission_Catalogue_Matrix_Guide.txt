@@ -1,0 +1,917 @@
+T-118 Agency role permission catalogue and matrix
+Phase 04 — Permission Catalogue and Permission Matrix UI
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the screens as they are implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+12.1 Feature overview
+============================================================
+
+What a permission catalogue represents
+- The catalogue is the list of application operations that can later be granted to an agency role.
+- The catalogue is defined in application code and is the same for every agency.
+- A permission in the catalogue does not grant that permission to any user.
+
+What a permission matrix represents
+- The matrix is the Manage Permissions screen for one agency role.
+- Each module is a row. Standard operations appear as columns. Advanced operations appear in an expandable section.
+
+Difference between standard and advanced permissions
+- Standard permissions occupy View, Add, Edit, Delete, or Import cells.
+- Advanced permissions sit under Advanced for that module, for example Assign Customers or View Premium.
+
+Difference between platform roles and agency roles
+- Platform roles are SuperAdmin, AgencyAdmin, and Agent. They control sign-in and menus.
+- Agency roles such as Sales Executive are stored in the tenant table dbo.AgencyRoles.
+- Phase 04 does not assign agency roles to employees and does not change login rights.
+
+Why some matrix cells display a dash
+- A dash means that module does not support that operation.
+- The dash is not a checkbox and cannot be selected.
+
+Why permission selections are temporary
+- Checkboxes start unchecked.
+- Selecting a checkbox updates the on-screen count only.
+- Refreshing the page, opening another role, or opening another browser session clears the selections.
+- Save Permissions is visible and disabled. Nothing is written to the database.
+
+Functionality intentionally excluded from Phase 04
+- Saving role permissions.
+- Permission dependencies, Select All, Expand All, and permission search.
+- Employee role assignment and employee permission overrides.
+- Authorization handlers, permission attributes, and Tag Helpers.
+- Database tables for permission definitions or grants.
+
+Implemented screens and routes
+- Roles listing: GET /Roles
+- Manage Permissions: GET /Roles/ManagePermissions/{RoleId}
+- Listing action tooltip: Manage Permissions
+- Page script: wwwroot/js/pages/agencyrole/role-permissions.js loaded as role-permissions.min.js
+
+============================================================
+12.2 Prerequisites
+============================================================
+
+- Phase 01, Phase 02, and Phase 03 are already deployed.
+- dbo.AgencyRoles exists. Phase 04 needs no additional SQL script, table, column, or migration.
+- Sign in as AgencyAdmin of the agency under test.
+- Use at least two tenant databases when you test isolation.
+- Have at least one active role and one inactive role.
+- Have at least one Agent employee. Employee access must stay the same after preview.
+- Use a current browser. After a JavaScript change, hard-refresh so role-permissions.min.js is not taken from cache.
+- Use development or testing databases only.
+- Do not put passwords, connection strings, or other secrets in test notes.
+
+Required login types
+- AgencyAdmin of Agency A
+- AgencyAdmin of Agency B
+- Agent of Agency A
+- SuperAdmin
+- A signed-out browser
+
+Suggested test role names
+- Sales Executive (Active)
+- Back Office Executive (Inactive)
+
+============================================================
+12.3 Functional test cases
+============================================================
+
+Common setup unless a case says otherwise:
+1. Sign in as AgencyAdmin.
+2. Open Access Management, then Roles.
+
+------------------------------------------------------------
+TC-01 — Open the Roles listing and identify Manage Permissions
+Preconditions: AgencyAdmin is signed in. At least one non-deleted role exists.
+Test Data: Sales Executive
+Steps:
+1. Open Access Management, then Roles.
+2. Look at the Actions column for Sales Executive.
+3. Hover the shield icon.
+Expected Result:
+- Manage Permissions is shown for the non-deleted role.
+- The tooltip reads Manage Permissions.
+- Edit, Activate or Deactivate, and Delete are still present.
+- The Actions column does not wrap onto a second line on a desktop width.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-02 — Open Manage Permissions for an active role
+Preconditions: Sales Executive is Active.
+Test Data: Sales Executive
+Steps:
+1. Click Manage Permissions for Sales Executive.
+Expected Result:
+- The browser opens /Roles/ManagePermissions/{RoleId}.
+- The page title is Manage Permissions.
+- The breadcrumb is Access Management > Roles > Manage Permissions.
+- The role status badge is Active.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-03 — Open Manage Permissions for an inactive role
+Preconditions: Back Office Executive is Inactive.
+Test Data: Back Office Executive
+Steps:
+1. Click Manage Permissions for Back Office Executive.
+2. Return to the listing and confirm the role status.
+Expected Result:
+- The permission page opens.
+- The status badge is Inactive.
+- The page states that the role is currently inactive and that opening the page does not activate it.
+- The listing still shows Inactive.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-04 — Verify selected Role Name and Description
+Preconditions: Sales Executive has a description.
+Test Data: Sales Executive
+Steps:
+1. Open Manage Permissions for Sales Executive.
+2. Compare Role Name and Description with the listing or Edit Role page.
+Expected Result:
+- Role Name matches the selected role.
+- Description is shown when the role has one.
+- A role with no description does not show an empty Description block.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-05 — Verify the current role status badge
+Preconditions: One active role and one inactive role exist.
+Test Data: Sales Executive, Back Office Executive
+Steps:
+1. Open Manage Permissions for the active role.
+2. Open Manage Permissions for the inactive role.
+Expected Result:
+- Active uses the Active badge.
+- Inactive uses the Inactive badge.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-06 — Verify the permission preview information message
+Preconditions: AgencyAdmin can open Manage Permissions.
+Test Data: Sales Executive
+Steps:
+1. Open Manage Permissions.
+2. Read the information alert.
+Expected Result:
+- The alert reads: Permission configuration is currently in preview mode. Selections are temporary and will not be saved or applied to employees.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-07 — Verify all catalogue modules appear in their intended groups
+Preconditions: Manage Permissions is open.
+Test Data: none
+Steps:
+1. Scroll the matrix.
+2. Note the group headers and module names.
+Expected Result:
+- BUSINESS OPERATIONS contains Dashboard, Customers, Leads, and Policies.
+- DOCUMENTS AND COMMUNICATION contains Documents and Communications.
+- MASTERS contains Company Master, Insurance Type Master, Country Master, State Master, and Lead Status Master.
+- Available Modules equals 11.
+- Available Permissions equals 58.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-08 — Verify standard permission column alignment
+Preconditions: Manage Permissions is open.
+Test Data: none
+Steps:
+1. Read the matrix header.
+2. Compare checkbox positions across rows.
+Expected Result:
+- Columns are Module, View, Add, Edit, Delete, Import, and Advanced.
+- Export is not shown because no export operation exists.
+- Checkboxes in the same column line up.
+- Module names are left-aligned.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-09 — Verify supported operations display checkboxes
+Preconditions: Manage Permissions is open.
+Test Data: Customers, Documents
+Steps:
+1. Find the Customers row.
+2. Find the Documents row.
+Expected Result:
+- Customers shows checkboxes for View, Add, Edit, Delete, and Import.
+- Documents shows checkboxes for View, Add (Upload Documents), and Delete.
+- Every checkbox starts unchecked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-10 — Verify unsupported operations display non-interactive indicators
+Preconditions: Manage Permissions is open.
+Test Data: Dashboard, Communications, Company Master
+Steps:
+1. Inspect Dashboard, Communications, and Company Master.
+2. Try to click a dash.
+Expected Result:
+- Dashboard View is a checkbox. Dashboard Add, Edit, Delete, and Import are dashes.
+- Communications standard cells are dashes. Advanced is available.
+- Company Master Import is a dash.
+- A dash cannot be selected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-11 — Select an individual standard permission
+Preconditions: Manage Permissions is open. All boxes are unchecked.
+Test Data: Customers.View
+Steps:
+1. Select the Customers View checkbox.
+Expected Result:
+- The checkbox is selected.
+- No save message appears.
+- The browser Network panel shows no new request from the click.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-12 — Deselect an individual standard permission
+Preconditions: Customers View is selected.
+Test Data: Customers.View
+Steps:
+1. Clear the Customers View checkbox.
+Expected Result:
+- The checkbox is cleared.
+- The selected count decreases by one.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-13 — Verify the selected permission counter
+Preconditions: Manage Permissions is open.
+Test Data: none
+Steps:
+1. Confirm the counter reads 0 of 58.
+2. Select three different checkboxes.
+3. Clear one of them.
+Expected Result:
+- The counter starts at 0 of 58.
+- After three selections it reads 3 of 58.
+- After clearing one it reads 2 of 58.
+- The total 58 is not hardcoded in the page script; it comes from the catalogue count on the page.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-14 — Expand the Customers advanced permissions section
+Preconditions: Manage Permissions is open.
+Test Data: Customers
+Steps:
+1. Click Advanced (5) on the Customers row.
+Expected Result:
+- The section opens immediately below Customers.
+- Assign Customers, View Contact Details, Edit Contact Details, Download Import Template, and Activate or Deactivate Customers are listed.
+- aria-expanded on the button becomes true.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-15 — Expand the Policies advanced permissions section
+Preconditions: Manage Permissions is open.
+Test Data: Policies
+Steps:
+1. Click Advanced (5) on the Policies row.
+Expected Result:
+- View Premium, Edit Premium, View Payment Details, Edit Payment Details, and Manage Renewal Preferences are listed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-16 — Verify modules without advanced permissions do not display expansion controls
+Preconditions: Manage Permissions is open.
+Test Data: Company Master
+Steps:
+1. Inspect Company Master, Insurance Type Master, Country Master, State Master, and Lead Status Master.
+Expected Result:
+- The Advanced cell shows a dash.
+- No Advanced expansion button is shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-17 — Select an advanced permission
+Preconditions: Customers advanced section is expanded.
+Test Data: Customers.Assign
+Steps:
+1. Select Assign Customers.
+Expected Result:
+- The checkbox is selected.
+- The selected count includes this advanced permission.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-18 — Collapse and re-expand an advanced section and verify the temporary selection is preserved
+Preconditions: Assign Customers is selected.
+Test Data: Customers.Assign
+Steps:
+1. Collapse the Customers advanced section.
+2. Expand it again.
+Expected Result:
+- Assign Customers is still selected after collapse and expand.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-19 — Verify the selected permission counter includes collapsed advanced permissions
+Preconditions: Assign Customers is selected and the Customers advanced section is collapsed.
+Test Data: Customers.Assign
+Steps:
+1. Read the selected permission counter.
+Expected Result:
+- The collapsed advanced selection is still counted.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-20 — Verify multiple modules can be reviewed independently
+Preconditions: Manage Permissions is open.
+Test Data: Customers, Policies
+Steps:
+1. Expand Customers advanced permissions.
+2. Expand Policies advanced permissions.
+3. Collapse Customers only.
+Expected Result:
+- Both sections can be open at the same time.
+- Collapsing Customers leaves Policies expanded.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-21 — Verify selecting Edit does not automatically select View during this phase
+Preconditions: Manage Permissions is open. All boxes are unchecked.
+Test Data: Customers.Edit
+Steps:
+1. Select Customers Edit only.
+Expected Result:
+- Customers View stays unchecked.
+- The selected count is 1.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-22 — Verify the Back to Roles navigation
+Preconditions: Manage Permissions is open.
+Test Data: none
+Steps:
+1. Click Back to Roles.
+2. Open Manage Permissions again.
+3. Click the Roles breadcrumb.
+4. Open Manage Permissions again.
+5. Click Cancel.
+Expected Result:
+- Each control returns to /Roles.
+- The listing still works.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-23 — Refresh the permission configuration page and verify selections are not persisted
+Preconditions: Several permissions are selected.
+Test Data: Sales Executive
+Steps:
+1. Select a few checkboxes.
+2. Refresh the browser.
+Expected Result:
+- Every checkbox is unchecked again.
+- The counter reads 0 of 58.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-24 — Select permissions for one role and open another role to verify selections are not shared
+Preconditions: Two non-deleted roles exist.
+Test Data: Sales Executive, Back Office Executive
+Steps:
+1. Open Manage Permissions for Sales Executive and select Customers View.
+2. Open Manage Permissions for Back Office Executive.
+Expected Result:
+- The second role opens with every checkbox unchecked.
+- Returning to the first role also shows unchecked boxes, because nothing was saved.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-25 — Verify the Save Permissions operation is unavailable
+Preconditions: Manage Permissions is open. At least one checkbox is selected.
+Test Data: none
+Steps:
+1. Confirm Save Permissions is visible.
+2. Try to click it.
+3. Watch the Network panel.
+Expected Result:
+- Save Permissions is disabled.
+- The tooltip says saving is unavailable during this preview phase.
+- No form is submitted and no success notification appears.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+12.4 Authorization and tenant isolation
+============================================================
+
+------------------------------------------------------------
+TC-26 — Verify AgencyAdmin can access Manage Permissions
+Preconditions: AgencyAdmin of Agency A is signed in.
+Test Data: a RoleId that exists in Agency A
+Steps:
+1. Open /Roles/ManagePermissions/{RoleId}.
+Expected Result:
+- The page loads.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-27 — Verify Agent cannot access the permission configuration page through a direct URL
+Preconditions: Agent of Agency A is signed in.
+Test Data: a RoleId that exists in Agency A
+Steps:
+1. Enter /Roles/ManagePermissions/{RoleId} in the address bar.
+Expected Result:
+- Access is denied. The permission matrix is not shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-28 — Verify SuperAdmin cannot access the permission configuration page
+Preconditions: SuperAdmin is signed in.
+Test Data: any RoleId
+Steps:
+1. Enter /Roles/ManagePermissions/{RoleId} in the address bar.
+Expected Result:
+- Access is denied before tenant role data is shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-29 — Verify anonymous access follows the existing authentication challenge
+Preconditions: The browser is signed out.
+Test Data: any RoleId
+Steps:
+1. Enter /Roles/ManagePermissions/{RoleId} in the address bar.
+Expected Result:
+- The existing login challenge is shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-30 — Verify invalid and nonexistent RoleIds are handled correctly
+Preconditions: AgencyAdmin is signed in.
+Test Data: RoleId 0 and a RoleId that does not exist
+Steps:
+1. Open /Roles/ManagePermissions/0.
+2. Open /Roles/ManagePermissions/999999.
+Expected Result:
+- Both requests return to the Roles listing.
+- The listing shows that no such record exists.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-31 — Verify soft-deleted roles cannot open Manage Permissions
+Preconditions: A role has been deleted in Phase 03. Note its RoleId before deletion.
+Test Data: the deleted RoleId
+Steps:
+1. Open /Roles/ManagePermissions/{deleted RoleId}.
+Expected Result:
+- The page does not open.
+- The browser returns to the listing with the no-record message.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-32 — Verify Agency A and Agency B independently resolve their own role details, including matching RoleId values
+Preconditions: Agency A and Agency B each have a role. Matching RoleId values are useful if both databases assigned RoleId 1.
+Test Data: Agency A RoleId, Agency B RoleId
+Steps:
+1. Sign in as Agency A Admin and open Manage Permissions for Agency A's role.
+2. Sign in as Agency B Admin and open Manage Permissions for the same numeric RoleId if it exists.
+Expected Result:
+- Each agency sees its own role name and description.
+- Agency A cannot open a role that exists only in Agency B.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-33 — Verify permission preview selections do not change existing employee access
+Preconditions: An Agent can sign in and open the screens that Agent can already use.
+Test Data: Sales Executive, Agent account
+Steps:
+1. As AgencyAdmin, open Manage Permissions and select several boxes.
+2. Sign in as Agent and use the application as before.
+Expected Result:
+- Agent menus and access are unchanged.
+- No employee is granted or denied a business operation because of the preview.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+12.5 Responsive and usability tests
+============================================================
+
+------------------------------------------------------------
+TC-34 — Verify desktop layout
+Preconditions: Manage Permissions is open on a desktop width.
+Test Data: none
+Steps:
+1. Review the header, role card, matrix, and footer.
+Expected Result:
+- The page uses the existing sidebar and Metronic layout.
+- The matrix is readable without page-level horizontal overflow.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-35 — Verify tablet layout
+Preconditions: Manage Permissions is open.
+Test Data: none
+Steps:
+1. Resize the browser to a tablet width.
+Expected Result:
+- Labels stay readable.
+- The matrix can scroll inside its container if needed.
+- Advanced checkboxes wrap to the available width.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-36 — Verify mobile layout
+Preconditions: Manage Permissions is open.
+Test Data: none
+Steps:
+1. Resize the browser to a mobile width.
+2. Select a checkbox.
+Expected Result:
+- The page itself does not overflow horizontally.
+- Checkboxes remain usable.
+- Only one matrix is rendered.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-37 — Verify long role names and descriptions do not break the page
+Preconditions: A role exists with a long name and a long description, within the Phase 02 limits.
+Test Data: a 100-character role name and a 500-character description
+Steps:
+1. Open Manage Permissions for that role.
+Expected Result:
+- The name and description wrap.
+- The matrix and buttons remain usable.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-38 — Verify keyboard navigation and checkbox accessibility
+Preconditions: Manage Permissions is open.
+Test Data: none
+Steps:
+1. Tab to a standard checkbox and press Space.
+2. Tab to an Advanced button and press Enter or Space.
+Expected Result:
+- The checkbox toggles.
+- The advanced section expands or collapses.
+- Each checkbox has a unique id and an accessible name.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-39 — Verify tooltips and advanced section indicators
+Preconditions: Manage Permissions is open.
+Test Data: Customers
+Steps:
+1. Hover a standard checkbox.
+2. Expand and collapse Customers advanced permissions.
+Expected Result:
+- The checkbox tooltip shows the permission description.
+- The Advanced button shows the advanced permission count.
+- The chevron changes direction when the section opens and closes.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+12.6 Developer verification
+============================================================
+
+------------------------------------------------------------
+TC-40 — Verify checkbox selection does not trigger network requests
+Preconditions: Browser developer tools Network panel is open. Manage Permissions is loaded.
+Test Data: none
+Steps:
+1. Clear the Network panel.
+2. Select and clear several checkboxes.
+Expected Result:
+- No XHR or fetch request is sent for those clicks.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-41 — Verify expanding advanced sections does not trigger additional network requests
+Preconditions: Network panel is open. Manage Permissions is loaded.
+Test Data: Customers, Policies, Communications
+Steps:
+1. Clear the Network panel.
+2. Expand and collapse the advanced sections.
+Expected Result:
+- No additional request is sent. The advanced markup was rendered with the page.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-42 — Verify no permission-definition database tables are created
+Preconditions: Access to the tenant database used for testing.
+Test Data: none
+Steps:
+1. List tables in the tenant database.
+Expected Result:
+- There is no PermissionMaster, AgencyPermissions, AgencyRolePermissions, AgencyUserPermissionOverrides, or AgencyUserRoles table from this phase.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-43 — Verify interacting with the matrix does not modify AgencyRoles audit fields or RowVersion
+Preconditions: Note RoleName, Description, IsActive, ModifiedByUserId, ModifiedOn, and RowVersion for the role.
+Test Data: Sales Executive
+Steps:
+1. Open Manage Permissions and select several boxes.
+2. Query dbo.AgencyRoles for that RoleId.
+Expected Result:
+- Name, description, status, audit fields, and RowVersion are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-44 — Verify the catalogue does not contain duplicate permission codes
+Preconditions: Source access to InsuranceSys.Domain/Permissions.
+Test Data: none
+Steps:
+1. Review Permissions.cs and PermissionCatalog.cs.
+2. Confirm catalogue startup validation rejects a duplicate code, including a case-only duplicate.
+Expected Result:
+- Every implemented code is unique.
+- PermissionCatalog throws during initialization if a duplicate is introduced.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-45 — Verify that a new catalogue permission can be displayed without adding a hardcoded Razor matrix row
+Preconditions: Local development environment only.
+Test Data: a temporary permission on an existing module
+Steps:
+1. Temporarily add a constant and catalogue entry, for example an extra advanced permission on Leads.
+2. Rebuild and open Manage Permissions.
+3. Revert the temporary catalogue change and rebuild.
+Expected Result:
+- The new permission appears without editing ManagePermissions.cshtml rows.
+- After revert, the temporary permission is gone.
+- No test-only permission remains in the committed catalogue.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+12.7 Permission reference table
+============================================================
+
+These permissions are available for preview only. Selecting them does not grant access.
+
+Module | Permission Code | Display Name | Category | Description | Existing business operation
+Dashboard | Dashboard.View | View Dashboard | Standard | Open the dashboard page. | Dashboard/Index
+Dashboard | Dashboard.ViewStatistics | View Statistics | Advanced | See dashboard statistic tiles. | Dashboard statistic tiles
+Dashboard | Dashboard.ViewSalesCharts | View Sales Charts | Advanced | See dashboard sales charts. | Dashboard/SalesCharts
+Dashboard | Dashboard.ViewRenewals | View Renewals | Advanced | See upcoming renewals and due premium. | Dashboard/PolicyRenewals
+Dashboard | Dashboard.ViewFollowUps | View Follow-ups | Advanced | See today's lead follow-ups. | Dashboard/LeadFollowUps
+Dashboard | Dashboard.ViewOccasions | View Occasions | Advanced | See birthday and anniversary occasions. | Dashboard/Occasions
+Customers | Customers.View | View Customers | Standard | Open the customer listing. | Customer/ListOfCustomers, GetData
+Customers | Customers.Create | Add Customer | Standard | Create a customer. | Customer/Add, SaveCustomer
+Customers | Customers.Edit | Edit Customer | Standard | Edit a customer. | Customer/Edit, SaveCustomer
+Customers | Customers.Delete | Delete Customer | Standard | Delete a customer. | Customer/Delete
+Customers | Customers.Import | Import Customers | Standard | Import customers from a workbook. | CustomerImport
+Customers | Customers.Assign | Assign Customers | Advanced | Assign a customer to a sub user. | SaveCustomer AssignedTo
+Customers | Customers.ViewContactDetails | View Contact Details | Advanced | See customer phone, email, and address. | Customer form contact fields
+Customers | Customers.EditContactDetails | Edit Contact Details | Advanced | Change customer phone, email, and address. | Customer form contact fields
+Customers | Customers.DownloadImportTemplate | Download Import Template | Advanced | Download the customer import template. | Customer/DownloadImportTemplate
+Customers | Customers.UpdateStatus | Activate or Deactivate Customers | Advanced | Activate or deactivate a customer from the listing. | Customer/UpdateStatus
+Leads | Leads.View | View Leads | Standard | Open the lead listing. | Lead/ListOfLeads, GetData
+Leads | Leads.Create | Add Lead | Standard | Create a lead. | Leads/Add, SaveLead
+Leads | Leads.Edit | Edit Lead | Standard | Edit a lead. | Leads/Edit, SaveLead
+Leads | Leads.Delete | Delete Lead | Standard | Delete a lead. | Lead/Delete
+Leads | Leads.Assign | Assign Leads | Advanced | Assign a lead to a sub user. | SaveLead AssignedTo
+Leads | Leads.Convert | Convert Leads | Advanced | Convert a lead to a customer. | Lead/ConvertToCustomer
+Policies | Policies.View | View Policies | Standard | Open customer policies. | Customer/ManagePolicies
+Policies | Policies.Create | Add Policy | Standard | Add a policy. | SavePolicies
+Policies | Policies.Edit | Edit Policy | Standard | Edit a policy. | SavePolicies
+Policies | Policies.Delete | Delete Policy | Standard | Delete a policy. | Customer/DeletePolicy
+Policies | Policies.ViewPremium | View Premium | Advanced | See policy premium amounts. | Policy premium fields
+Policies | Policies.EditPremium | Edit Premium | Advanced | Change policy premium amounts. | Policy premium fields
+Policies | Policies.ViewPayment | View Payment Details | Advanced | See policy payment details. | Policy payment details
+Policies | Policies.EditPayment | Edit Payment Details | Advanced | Change policy payment details. | Policy payment details
+Policies | Policies.ManageRenewalPreferences | Manage Renewal Preferences | Advanced | Change policy and customer reminder preferences. | Customer and policy reminder flags
+Documents | Documents.View | View Documents | Standard | List documents. | Documents/List
+Documents | Documents.Upload | Upload Documents | Standard | Upload documents. | Documents/Upload
+Documents | Documents.Delete | Delete Documents | Standard | Remove a document. | Documents/Delete
+Documents | Documents.Download | Download Documents | Advanced | Download or open a stored document. | Documents/Download
+Communications | Reminders.SendEmail | Send Email Reminder | Advanced | Send a reminder by email. | Dashboard/SendReminder email channel
+Communications | Reminders.SendSMS | Send SMS Reminder | Advanced | Send a reminder by SMS. | Dashboard/SendReminder SMS channel
+Communications | Reminders.SendWhatsApp | Send WhatsApp Reminder | Advanced | Send a reminder by WhatsApp. | Dashboard/SendReminder WhatsApp channel
+Company Master | Companies.View | View Company Master | Standard | Open the company listing. | Companies
+Company Master | Companies.Create | Add company | Standard | Create a company. | Companies/Add
+Company Master | Companies.Edit | Edit company | Standard | Edit a company, including its active flag. | Companies/Edit
+Company Master | Companies.Delete | Delete company | Standard | Delete a company. | Company/Delete
+Insurance Type Master | InsuranceTypes.View | View Insurance Type Master | Standard | Open the insurance type listing. | InsuranceTypes
+Insurance Type Master | InsuranceTypes.Create | Add insurance type | Standard | Create an insurance type. | InsuranceTypes/Add
+Insurance Type Master | InsuranceTypes.Edit | Edit insurance type | Standard | Edit an insurance type, including its active flag. | InsuranceTypes/Edit
+Insurance Type Master | InsuranceTypes.Delete | Delete insurance type | Standard | Delete an insurance type. | InsuranceType/Delete
+Country Master | Countries.View | View Country Master | Standard | Open the country listing. | Countries
+Country Master | Countries.Create | Add country | Standard | Create a country. | Countries/Add
+Country Master | Countries.Edit | Edit country | Standard | Edit a country, including its active flag. | Countries/Edit
+Country Master | Countries.Delete | Delete country | Standard | Delete a country. | Country/Delete
+State Master | States.View | View State Master | Standard | Open the state listing. | States
+State Master | States.Create | Add state | Standard | Create a state. | States/Add
+State Master | States.Edit | Edit state | Standard | Edit a state, including its active flag. | States/Edit
+State Master | States.Delete | Delete state | Standard | Delete a state. | State/Delete
+Lead Status Master | LeadStatuses.View | View Lead Status Master | Standard | Open the lead status listing. | LeadStatus
+Lead Status Master | LeadStatuses.Create | Add lead status | Standard | Create a lead status. | LeadStatus/Add
+Lead Status Master | LeadStatuses.Edit | Edit lead status | Standard | Edit a lead status, including its active flag. | LeadStatus/Edit
+Lead Status Master | LeadStatuses.Delete | Delete lead status | Standard | Delete a lead status. | LeadStatus/Delete
+
+Proposed permissions excluded because the operation is not implemented
+- Customers.Export
+- Leads.Export
+- Reminder history review
+
+Restricted operations excluded from the employee catalogue
+- SuperAdmin agency onboarding
+- Access Management, role administration, Sub Users
+- Agency gateway credentials and communication settings
+- Login, change password, Demo pages, and diagnostic APIs
+
+============================================================
+12.8 Developer extension instructions
+============================================================
+
+Registering a permission does not authorize the matching controller action.
+
+Add a permission to an existing module
+1. Add a constant on the matching nested class in InsuranceSys.Domain/Permissions/Permissions.cs.
+2. Add a Standard or Advanced definition in PermissionCatalog.BuildModules for that module.
+3. Rebuild. Catalogue validation runs at startup.
+4. Open Manage Permissions and confirm the new checkbox appears.
+
+Add a new module
+1. Add a nested class and constants in Permissions.cs.
+2. Add a Module(...) entry in PermissionCatalog.BuildModules with group key, icon, and permissions.
+3. Rebuild and confirm the module row appears in the correct group.
+
+Add an advanced permission
+1. Use PermissionCategory.Advanced and PermissionAction.Advanced.
+2. The module Advanced button appears automatically when the advanced list is not empty.
+
+Change a display label
+1. Change DisplayName in the catalogue only.
+2. Do not change the permission code.
+
+Verify the new permission
+1. Open Manage Permissions.
+2. Confirm the checkbox, tooltip, and selected count include the new item.
+
+Temporary catalogue test
+1. Make the catalogue change only on a local development copy.
+2. Rebuild and open the page.
+3. Revert the change before committing.
+
+============================================================
+12.9 Test case format
+============================================================
+
+Every case above uses this format:
+- Test Case ID
+- Test Case Name
+- Preconditions
+- Test Data, where applicable
+- Numbered execution steps
+- Expected Result
+- Actual Result: ____________________
+- Status: PASS / FAIL / NOT EXECUTED
+- Remarks: ____________________
+
+============================================================
+12.10 Regression checklist
+============================================================
+
+Confirm these still work after Phase 04:
+- Role listing search, sort, paging, and status badges.
+- Add Role.
+- Edit Role.
+- Role activation.
+- Role deactivation.
+- Role deletion.
+- Existing login behaviour.
+- Existing employee accessibility.
+- Existing tenant isolation.
+- Existing Master database platform roles SuperAdmin, AgencyAdmin, and Agent.
+
+============================================================
+12.11 Troubleshooting
+============================================================
+
+Manage Permissions action is missing
+- Confirm you are signed in as AgencyAdmin.
+- Hard-refresh so _agencyrole.min.js is current.
+- Confirm the listing script still renders the shield action.
+
+Permission page returns Access Denied
+- Agent and SuperAdmin are not allowed.
+- Sign in as AgencyAdmin of the agency that owns the role.
+
+Role details are unavailable
+- The RoleId may be missing, invalid, or soft-deleted.
+- The role may belong to another tenant database.
+
+Permission matrix is empty
+- Rebuild the solution so PermissionCatalog initializes.
+- Check the application log for a catalogue validation exception.
+
+Advanced sections are not expanding
+- Hard-refresh role-permissions.min.js.
+- Confirm the Advanced button is present for that module.
+
+Selected permission count is incorrect
+- Confirm collapsed advanced selections are still checked.
+- Refresh the page. The count should return to 0 of 58.
+
+Checkboxes are not responding
+- Confirm role-permissions.min.js loaded.
+- Confirm the boxes are not the muted dashes.
+
+New catalogue permission is not displayed
+- Confirm the permission was added to PermissionCatalog, not only to Permissions.cs.
+- Rebuild and hard-refresh.
+
+Duplicate permission code validation fails
+- Search Permissions.cs and PermissionCatalog.cs for the repeated code.
+- Codes that differ only by case are also rejected.
+
+JavaScript changes are not reflected after deployment
+- Edit role-permissions.js, not the .min.js file.
+- Rebuild so BuildBundlerMinifier regenerates role-permissions.min.js.
+- Hard-refresh the browser.

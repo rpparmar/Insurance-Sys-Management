@@ -4,6 +4,7 @@ using Insurancesys.web.Models.Common;
 using InsuranceSys.Application;
 using InsuranceSys.Application.DTO;
 using InsuranceSys.Domain;
+using InsuranceSys.Domain.Permissions;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Insurancesys.web.Controllers
 {
     /// <summary>
-    /// AgencyAdmin listing, create, edit, activation, deactivation, and soft delete of agency-defined roles.
+    /// AgencyAdmin listing, create, edit, activation, deactivation, soft delete, and permission preview of agency-defined roles.
     /// </summary>
     [Authorize(Roles = "AgencyAdmin", AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme)]
     public class AgencyRoleController : Controller
@@ -195,6 +196,32 @@ namespace Insurancesys.web.Controllers
             var result = await _agencyRoleService.SoftDeleteAsync(request.RoleId, rowVersion, userId);
             return MapLifecycleResult(result, requestedActive: null, isDelete: true);
         }
+
+        /// <summary>
+        /// Opens the permission matrix preview for a non-deleted role, including an inactive role.
+        /// Selections are not saved. Agency id is taken from the signed-in principal.
+        /// </summary>
+        [HttpGet("Roles/ManagePermissions/{id:int}")]
+        public async Task<IActionResult> ManagePermissions(int id)
+        {
+            if (!TryGetCaller(out _, out _))
+                return Forbid();
+
+            if (id <= 0)
+            {
+                SetTempDataForNoRecord();
+                return RedirectToAction(nameof(ListOfRoles));
+            }
+
+            var entity = await _agencyRoleService.GetByIdAsync(id);
+            if (entity == null)
+            {
+                SetTempDataForNoRecord();
+                return RedirectToAction(nameof(ListOfRoles));
+            }
+
+            return View(BuildPermissionPreview(entity.RoleId, entity.RoleName, entity.Description, entity.IsActive));
+        }
         #endregion
 
         #region Private Helpers
@@ -345,6 +372,65 @@ namespace Insurancesys.web.Controllers
         /// </summary>
         private JsonResult JsonLifecycle(bool success, string message)
             => Json(new { success, message });
+
+        /// <summary>
+        /// Builds the preview ViewModel from the selected role and the in-code permission catalogue.
+        /// Catalogue objects are copied into ViewModels and are not mutated.
+        /// </summary>
+        private static RolePermissionViewModel BuildPermissionPreview(
+            int roleId,
+            string roleName,
+            string? description,
+            bool isActive)
+        {
+            var modules = PermissionCatalog.Modules
+                .Select(module => new PermissionModuleViewModel
+                {
+                    ModuleKey = module.ModuleKey,
+                    DisplayName = module.DisplayName,
+                    Description = module.Description,
+                    IconClass = module.IconClass,
+                    GroupKey = module.GroupKey,
+                    GroupDisplayName = module.GroupDisplayName,
+                    StandardPermissions = module.Permissions
+                        .Where(permission => permission.Category == PermissionCategory.Standard)
+                        .Select(MapPermission)
+                        .ToArray(),
+                    AdvancedPermissions = module.Permissions
+                        .Where(permission => permission.Category == PermissionCategory.Advanced)
+                        .Select(MapPermission)
+                        .ToArray()
+                })
+                .ToArray();
+
+            return new RolePermissionViewModel
+            {
+                RoleId = roleId,
+                RoleName = roleName,
+                Description = description,
+                IsActive = isActive,
+                TotalModules = PermissionCatalog.Modules.Count,
+                TotalPermissions = PermissionCatalog.AllPermissions.Count,
+                StandardActions = PermissionCatalog.StandardActions,
+                Modules = modules
+            };
+        }
+
+        /// <summary>
+        /// Copies immutable catalogue metadata onto a page ViewModel.
+        /// </summary>
+        private static PermissionItemViewModel MapPermission(PermissionDefinition permission)
+        {
+            return new PermissionItemViewModel
+            {
+                Code = permission.Code,
+                DisplayName = permission.DisplayName,
+                Description = permission.Description,
+                Action = permission.Action,
+                Category = permission.Category,
+                DisplayOrder = permission.DisplayOrder
+            };
+        }
         #endregion
     }
 }
