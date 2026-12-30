@@ -113,11 +113,6 @@
 		return collected;
 	}
 
-	function displayName(code) {
-		var meta = permissionMeta.get(code);
-		return meta && meta.displayName ? meta.displayName : code;
-	}
-
 	function moduleName(moduleKey) {
 		var $row = $('.permission-module-row[data-module-key="' + moduleKey + '"]');
 		return $row.attr("data-module-name") || moduleKey;
@@ -304,7 +299,7 @@
 		var hidden = [];
 		clearedCodes.forEach(function (code) {
 			collectTransitive([code], dependentPermissions).forEach(function (dependent) {
-				if (selectedCodes.has(dependent) && scope.indexOf(dependent) === -1 && hidden.indexOf(dependent) === -1)
+				if (selectedCodes.has(dependent) && !scope.includes(dependent) && !hidden.includes(dependent))
 					hidden.push(dependent);
 			});
 		});
@@ -320,7 +315,7 @@
 		var moduleKeys = [];
 		hiddenDependents.forEach(function (code) {
 			var meta = permissionMeta.get(code);
-			if (meta && moduleKeys.indexOf(meta.moduleKey) === -1)
+			if (meta && !moduleKeys.includes(meta.moduleKey))
 				moduleKeys.push(meta.moduleKey);
 		});
 		var moduleLabels = moduleKeys.map(moduleName).join(", ");
@@ -380,7 +375,7 @@
 		return [code, meta.displayName, meta.description, moduleLabel]
 			.filter(Boolean)
 			.some(function (value) {
-				return String(value).toLowerCase().indexOf(query) !== -1;
+				return String(value).toLowerCase().includes(query);
 			});
 	}
 
@@ -405,7 +400,7 @@
 		var moduleMatched = new Set();
 		permissionMeta.forEach(function (meta, code) {
 			var moduleLabel = String(moduleName(meta.moduleKey) || "").toLowerCase();
-			if (moduleLabel.indexOf(query) !== -1)
+			if (moduleLabel.includes(query))
 				moduleMatched.add(meta.moduleKey);
 			if (matchesSearch(code, query) || moduleMatched.has(meta.moduleKey))
 				matchingCodes.add(code);
@@ -450,7 +445,6 @@
 			$(".permission-module-row").each(function () {
 				if ($(this).hasClass("d-none"))
 					return;
-				var moduleKey = $(this).attr("data-module-key");
 				var $group = $(this).prevAll(".permission-group-row").first();
 				if ($group.attr("data-group-key") === groupKey)
 					visible = true;
@@ -716,7 +710,7 @@
 				var missing = [];
 				selectedCodes.forEach(function (code) {
 					collectTransitive([code], requiredPermissions).forEach(function (required) {
-						if (!selectedCodes.has(required) && missing.indexOf(required) === -1)
+						if (!selectedCodes.has(required) && !missing.includes(required))
 							missing.push(required);
 					});
 				});
