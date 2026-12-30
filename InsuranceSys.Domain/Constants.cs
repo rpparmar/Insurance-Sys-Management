@@ -817,6 +817,75 @@ namespace InsuranceSys.Domain
 
             /// <summary>Shown when an empty permission selection is submitted without confirmation.</summary>
             public const string CloneEmptySelectionRequired = "Confirm that you want to create the new role without any granted permissions.";
+
+            /// <summary>Shown when a role cannot be deleted because employees are still assigned. {0} is the assigned count.</summary>
+            public const string DeleteBlockedByAssignments = "This role is assigned to {0} employee(s). Reassign or remove those assignments before deleting the role.";
+
+            /// <summary>Deactivation confirmation when employees keep the inactive role. {0} is the role name; {1} is the assigned count.</summary>
+            public const string DeactivateAssignedRole = "Are you sure you want to deactivate the role \"{0}\"? {1} employee assignment(s) will be kept. The inactive role cannot be newly assigned.";
+        }
+
+        /// <summary>
+        /// Labels, audit action names, and messages for employee agency-role assignment.
+        /// </summary>
+        public static class AgencyUserRoles
+        {
+            /// <summary>Audit action for the first assignment of a role to an employee.</summary>
+            public const string ActionRoleAssigned = "RoleAssigned";
+
+            /// <summary>Audit action for replacing an employee's assigned role.</summary>
+            public const string ActionRoleReassigned = "RoleReassigned";
+
+            /// <summary>Audit action for removing an employee's assigned role.</summary>
+            public const string ActionRoleUnassigned = "RoleUnassigned";
+
+            /// <summary>Listing and form label when an employee has no mapping.</summary>
+            public const string UnassignedLabel = "Unassigned";
+
+            /// <summary>Audit snapshot used when no role is assigned.</summary>
+            public const string UnassignedSnapshot = "Unassigned";
+
+            /// <summary>Listing label when the tenant assignment lookup failed.</summary>
+            public const string UnavailableLabel = "Unavailable";
+
+            /// <summary>Fallback role name stored in audit when the role row cannot be read.</summary>
+            public const string UnknownRoleSnapshot = "Unknown";
+
+            /// <summary>Removal reason recorded when a deleted employee mapping is cleaned up.</summary>
+            public const string EmployeeDeletedReason = "EmployeeDeleted";
+
+            /// <summary>Removal reason recorded when a mapping no longer matches a live agency employee.</summary>
+            public const string StaleMappingReason = "StaleMapping";
+
+            /// <summary>Help text under the Assigned Role dropdown.</summary>
+            public const string AssignmentHelpText = "The agency role is optional. You can assign it later from Edit user. Employee permission enforcement is not active yet.";
+
+            /// <summary>Shown when the tenant has no active roles to assign.</summary>
+            public const string NoActiveRoles = "No active agency roles are available. Create a role under Access Management > Roles, or leave this employee unassigned.";
+
+            /// <summary>Warning when the employee keeps an inactive assigned role.</summary>
+            public const string InactiveAssignedRoleWarning = "The assigned role is inactive. You can keep it, replace it with an active role, or remove it.";
+
+            /// <summary>Shown after employee details were saved but the role assignment failed.</summary>
+            public const string PartialAssignmentFailure = "The employee was saved, but the agency role assignment was not updated. Open Edit user to retry the role assignment.";
+
+            /// <summary>Shown after employee creation succeeded and role assignment failed.</summary>
+            public const string PartialCreateAssignmentFailure = "The employee was created, but the agency role was not assigned. Open Edit user to assign the role. Saving this form again will not create a second employee with the same username.";
+
+            /// <summary>Shown when another administrator changed the assignment.</summary>
+            public const string AssignmentConcurrencyConflict = "This employee's role assignment has been changed by another user. Reload the page and try again.";
+
+            /// <summary>Shown when the selected role cannot be assigned.</summary>
+            public const string InvalidAssignedRole = "Select an active agency role, or leave the employee unassigned.";
+
+            /// <summary>Shown when the employee cannot receive a role assignment.</summary>
+            public const string InvalidAssignmentTarget = "This employee cannot receive an agency role assignment.";
+
+            /// <summary>Shown after Master delete succeeded and tenant assignment cleanup failed.</summary>
+            public const string DeleteCleanupFailure = "The employee was deleted, but the agency role assignment could not be removed. Retry assignment cleanup.";
+
+            /// <summary>Warning when reactivating an employee whose assigned role is inactive.</summary>
+            public const string ReactivateInactiveRoleWarning = "This employee was reactivated. The assigned agency role is inactive and was left unchanged.";
         }
 
         /// <summary>

@@ -12,18 +12,35 @@ using System.Security.Claims;
 
 namespace Insurancesys.web.Controllers
 {
+    /// <summary>
+    /// AgencyAdmin employee listing, create, edit, delete, and agency-role assignment.
+    /// </summary>
     [Authorize(Roles = "AgencyAdmin", AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme)]
     public class SubUsersController : Controller
     {
         private const string SessionOriginalUsername = "Original_SubUserUserName";
 
         private readonly ISubUsersService _subUsersService;
+        private readonly IAgencyUserRoleAssignmentService _assignmentService;
+        private readonly ILogger<SubUsersController> _logger;
 
-        public SubUsersController(ISubUsersService subUsersService)
+        /// <summary>
+        /// Creates the controller with Master employee services and tenant assignment orchestration.
+        /// </summary>
+        public SubUsersController(
+            ISubUsersService subUsersService,
+            IAgencyUserRoleAssignmentService assignmentService,
+            ILogger<SubUsersController> logger)
         {
             _subUsersService = subUsersService;
+            _assignmentService = assignmentService;
+            _logger = logger;
         }
 
+        #region Public API Endpoints
+        /// <summary>
+        /// Renders the Sub Users listing. Assigned roles are loaded with the grid request.
+        /// </summary>
         [Route("SubUsers")]
         [HttpGet]
         public IActionResult SubUsersList()
@@ -31,6 +48,9 @@ namespace Insurancesys.web.Controllers
             return View("SubUsersList");
         }
 
+        /// <summary>
+        /// Serves the Master employee grid and enriches the current page with one tenant assignment lookup.
+        /// </summary>
         [HttpPost]
         public async Task<IActionResult> GetData()
         {
@@ -44,15 +64,33 @@ namespace Insurancesys.web.Controllers
                 extraParamsFunc: _ => new Dictionary<string, object> { ["@AgencyId"] = agencyId }
             );
 
+            try
+            {
+                await _assignmentService.EnrichSubUserGridAsync(result.data);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Sub user listing could not load agency role assignments.");
+                foreach (var row in result.data)
+                {
+                    row["AssignmentLookupFailed"] = true;
+                    row["AssignedRoleDisplay"] = Constants.AgencyUserRoles.UnavailableLabel;
+                    row["AssignedRoleName"] = Constants.AgencyUserRoles.UnavailableLabel;
+                    row["AssignedRoleIsActive"] = false;
+                }
+            }
+
             return Json(result);
         }
 
+        /// <summary>
+        /// Opens Add Sub User or Edit Sub User, including the optional Assigned Role dropdown.
+        /// </summary>
         [HttpGet("SubUsers/Add")]
         [HttpGet("SubUsers/Edit/{id:int}")]
         public async Task<IActionResult> AddEditSubUser(int id = 0)
         {
-            var agencyId = GetAgencyIdOrDefault();
-            if (agencyId <= 0)
+            if (!TryGetCaller(out var agencyId, out _))
             {
                 SetTempDataForNoRecord();
                 return RedirectToAction(nameof(SubUsersList));
@@ -67,6 +105,7 @@ namespace Insurancesys.web.Controllers
                     IsActive = true,
                     Role = (int)Roles.Agent
                 };
+                await PopulateAssignmentFormAsync(model, userId: null);
                 ViewBag.RoleSelectList = BuildRoleSelectList();
                 return View("AddEditSubUser", model);
             }
@@ -92,16 +131,19 @@ namespace Insurancesys.web.Controllers
                 IsEditMode = true
             };
 
+            await PopulateAssignmentFormAsync(vm, entity.UserId);
             ViewBag.RoleSelectList = BuildRoleSelectList();
             return View("AddEditSubUser", vm);
         }
 
+        /// <summary>
+        /// Creates or updates the Master employee, then applies an explicit agency-role assignment change.
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveSubUser(SubUserViewModel model, bool saveAndExit = true)
         {
-            var agencyId = GetAgencyIdOrDefault();
-            if (agencyId <= 0)
+            if (!TryGetCaller(out var agencyId, out var actorUserId))
             {
                 SetTempDataForNoRecord();
                 return RedirectToAction(nameof(SubUsersList));
@@ -109,8 +151,6 @@ namespace Insurancesys.web.Controllers
 
             if (model.IsEditMode)
             {
-                // Password is optional on edit only when left blank.
-                // If user enters a new password, keep ModelState keys so validation runs.
                 if (string.IsNullOrWhiteSpace(model.Password) && string.IsNullOrWhiteSpace(model.ConfirmPassword))
                 {
                     ModelState.Remove(nameof(model.Password));
@@ -123,6 +163,7 @@ namespace Insurancesys.web.Controllers
 
             if (!ModelState.IsValid)
             {
+                await PopulateAssignmentFormAsync(model, model.IsEditMode ? model.UserId : null, preservePostedSelection: true);
                 ViewBag.RoleSelectList = BuildRoleSelectList();
                 return View("AddEditSubUser", model);
             }
@@ -141,38 +182,69 @@ namespace Insurancesys.web.Controllers
             };
 
             if (model.IsEditMode)
-            {
-                var (success, message) = await _subUsersService.UpdateSubUserAsync(dto, agencyId);
-                TempData["RowsAffected"] = success ? 1 : 0;
-                TempData["Message"] = success ? Constants.SuccessMessages.MsgUpdateSuccess : message;
-            }
-            else
-            {
-                var (success, message, _) = await _subUsersService.CreateSubUserAsync(dto, agencyId);
-                TempData["RowsAffected"] = success ? 1 : 0;
-                TempData["Message"] = success ? Constants.SuccessMessages.MsgInsertSuccess : message;
-            }
+                return await SaveEditedEmployeeAsync(model, dto, agencyId, actorUserId, saveAndExit);
 
-            if (saveAndExit)
-                return RedirectToAction(nameof(SubUsersList));
-
-            if (model.IsEditMode)
-                return RedirectToAction(nameof(AddEditSubUser), new { id = model.UserId });
-
-            return RedirectToAction(nameof(AddEditSubUser));
+            return await SaveNewEmployeeAsync(model, dto, agencyId, actorUserId, saveAndExit);
         }
 
+        /// <summary>
+        /// Soft-deletes the Master employee, then removes the tenant assignment.
+        /// </summary>
         [HttpDelete]
         public async Task<IActionResult> Delete(int id)
         {
-            var agencyId = GetAgencyIdOrDefault();
-            if (agencyId <= 0 || id <= 0)
-                return new JsonResult(false);
+            if (!TryGetCaller(out var agencyId, out var actorUserId) || id <= 0)
+                return Json(new { success = false, message = Constants.AgencyUserRoles.InvalidAssignmentTarget });
 
             var ok = await _subUsersService.SoftDeleteSubUserAsync(id, agencyId);
-            return new JsonResult(ok);
+            if (!ok)
+                return Json(new { success = false, message = Constants.AlertMessages.MsgNoRecords });
+
+            try
+            {
+                var cleanup = await _assignmentService.CleanupDeletedEmployeeAsync(agencyId, actorUserId, id);
+                if (!cleanup.Succeeded)
+                {
+                    _logger.LogWarning("Employee {UserId} was deleted but the agency role assignment cleanup did not complete.", id);
+                    return Json(new
+                    {
+                        success = false,
+                        employeeDeleted = true,
+                        message = Constants.AgencyUserRoles.DeleteCleanupFailure
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Employee {UserId} was deleted but tenant assignment cleanup failed.", id);
+                return Json(new
+                {
+                    success = false,
+                    employeeDeleted = true,
+                    message = Constants.AgencyUserRoles.DeleteCleanupFailure
+                });
+            }
+
+            return Json(new { success = true });
         }
 
+        /// <summary>
+        /// Retries tenant assignment cleanup after a deleted employee mapping was left behind.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RetryAssignmentCleanup(int id)
+        {
+            if (!TryGetCaller(out var agencyId, out var actorUserId) || id <= 0)
+                return Json(new { success = false, message = Constants.AgencyUserRoles.InvalidAssignmentTarget });
+
+            var cleanup = await _assignmentService.CleanupDeletedEmployeeAsync(agencyId, actorUserId, id);
+            return Json(new { success = cleanup.Succeeded, message = cleanup.Succeeded ? null : Constants.AgencyUserRoles.DeleteCleanupFailure });
+        }
+
+        /// <summary>
+        /// Activates or deactivates an employee. Assignments are retained.
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SetActive(int id, bool isActive)
@@ -181,10 +253,22 @@ namespace Insurancesys.web.Controllers
             if (agencyId <= 0 || id <= 0)
                 return Json(new { success = false });
 
+            var existing = await _subUsersService.GetSubUserByIdAsync(id, agencyId);
             var ok = await _subUsersService.SetSubUserActiveAsync(id, agencyId, isActive);
-            return Json(new { success = ok });
+            string? warning = null;
+            if (ok && isActive && existing is { IsActive: false })
+            {
+                var assignment = await _assignmentService.GetFormAssignmentAsync(id);
+                if (assignment.CurrentAssignment is { RoleIsActive: false })
+                    warning = Constants.AgencyUserRoles.ReactivateInactiveRoleWarning;
+            }
+
+            return Json(new { success = ok, warning });
         }
 
+        /// <summary>
+        /// Remote username uniqueness check used by the Add and Edit forms.
+        /// </summary>
         [AcceptVerbs("Get", "Post")]
         public async Task<IActionResult> IsUserNameAvailable(string? userName, int userId = 0)
         {
@@ -199,6 +283,247 @@ namespace Insurancesys.web.Controllers
 
             var exists = await _subUsersService.IsUsernameExistsAsync(trimmed, userId > 0 ? userId : null);
             return Json(exists ? "This username is already in use." : (object)true);
+        }
+        #endregion
+
+        #region Private Helpers
+        /// <summary>
+        /// Creates the Master employee, then writes an optional assignment against the generated UserId.
+        /// </summary>
+        private async Task<IActionResult> SaveNewEmployeeAsync(
+            SubUserViewModel model,
+            SubUserUpsertDto dto,
+            int agencyId,
+            int actorUserId,
+            bool saveAndExit)
+        {
+            if (model.AssignedRoleId is > 0)
+            {
+                var available = await _assignmentService.GetFormAssignmentAsync(null);
+                if (available.AvailableRoles.All(role => role.RoleId != model.AssignedRoleId.Value))
+                {
+                    ModelState.AddModelError(nameof(model.AssignedRoleId), Constants.AgencyUserRoles.InvalidAssignedRole);
+                    await PopulateAssignmentFormAsync(model, userId: null, preservePostedSelection: true);
+                    ViewBag.RoleSelectList = BuildRoleSelectList();
+                    return View("AddEditSubUser", model);
+                }
+            }
+
+            var (success, message, createdUserId) = await _subUsersService.CreateSubUserAsync(dto, agencyId);
+            if (!success || createdUserId is not > 0)
+            {
+                TempData["RowsAffected"] = 0;
+                TempData["Message"] = message;
+                await PopulateAssignmentFormAsync(model, userId: null, preservePostedSelection: true);
+                ViewBag.RoleSelectList = BuildRoleSelectList();
+                return View("AddEditSubUser", model);
+            }
+
+            if (model.AssignedRoleId is > 0)
+            {
+                var assignment = await _assignmentService.AssignForEmployeeAsync(
+                    agencyId,
+                    actorUserId,
+                    new AgencyUserRoleAssignmentDto
+                    {
+                        UserId = createdUserId.Value,
+                        RoleId = model.AssignedRoleId.Value,
+                        ActorUserId = actorUserId,
+                        OriginallyAssigned = false
+                    });
+
+                if (!assignment.Succeeded)
+                {
+                    TempData["RowsAffected"] = 0;
+                    TempData["Message"] = Constants.AgencyUserRoles.PartialCreateAssignmentFailure;
+                    return RedirectToAction(nameof(AddEditSubUser), new { id = createdUserId.Value });
+                }
+            }
+
+            TempData["RowsAffected"] = 1;
+            TempData["Message"] = Constants.SuccessMessages.MsgInsertSuccess;
+            if (saveAndExit)
+                return RedirectToAction(nameof(SubUsersList));
+
+            return RedirectToAction(nameof(AddEditSubUser));
+        }
+
+        /// <summary>
+        /// Updates Master employee details, then applies keep, assign, replace, or remove for the agency role.
+        /// </summary>
+        private async Task<IActionResult> SaveEditedEmployeeAsync(
+            SubUserViewModel model,
+            SubUserUpsertDto dto,
+            int agencyId,
+            int actorUserId,
+            bool saveAndExit)
+        {
+            var existing = await _subUsersService.GetSubUserByIdAsync(model.UserId, agencyId);
+            if (existing == null)
+            {
+                SetTempDataForNoRecord();
+                return RedirectToAction(nameof(SubUsersList));
+            }
+
+            var wasInactive = !existing.IsActive;
+            var (success, message) = await _subUsersService.UpdateSubUserAsync(dto, agencyId);
+            if (!success)
+            {
+                TempData["RowsAffected"] = 0;
+                TempData["Message"] = message;
+                await PopulateAssignmentFormAsync(model, model.UserId, preservePostedSelection: true);
+                ViewBag.RoleSelectList = BuildRoleSelectList();
+                return View("AddEditSubUser", model);
+            }
+
+            var assignmentResult = await ApplyEditedAssignmentAsync(model, agencyId, actorUserId);
+            if (assignmentResult != null && !assignmentResult.Succeeded)
+            {
+                TempData["RowsAffected"] = 0;
+                TempData["Message"] = assignmentResult.Status == AgencyUserRoleAssignmentStatus.ConcurrencyConflict
+                    ? Constants.AgencyUserRoles.AssignmentConcurrencyConflict
+                    : Constants.AgencyUserRoles.PartialAssignmentFailure;
+                return RedirectToAction(nameof(AddEditSubUser), new { id = model.UserId });
+            }
+
+            TempData["RowsAffected"] = 1;
+            TempData["Message"] = Constants.SuccessMessages.MsgUpdateSuccess;
+            if (wasInactive && model.IsActive)
+            {
+                var current = await _assignmentService.GetFormAssignmentAsync(model.UserId);
+                if (current.CurrentAssignment is { RoleIsActive: false })
+                    TempData["Message"] = Constants.AgencyUserRoles.ReactivateInactiveRoleWarning;
+            }
+
+            if (saveAndExit)
+                return RedirectToAction(nameof(SubUsersList));
+
+            return RedirectToAction(nameof(AddEditSubUser), new { id = model.UserId });
+        }
+
+        /// <summary>
+        /// Compares the posted role with the original mapping. Missing controls keep the current assignment.
+        /// </summary>
+        private async Task<AgencyUserRoleAssignmentResult?> ApplyEditedAssignmentAsync(
+            SubUserViewModel model,
+            int agencyId,
+            int actorUserId)
+        {
+            if (!Request.Form.ContainsKey(nameof(model.AssignedRoleId)))
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.Unchanged, model.UserId);
+
+            AgencyUserRoleDto? current;
+            try
+            {
+                var form = await _assignmentService.GetFormAssignmentAsync(model.UserId);
+                current = form.CurrentAssignment;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Assigned role lookup failed while saving employee {UserId}. The mapping was left unchanged.", model.UserId);
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.Unchanged, model.UserId);
+            }
+
+            var postedRoleId = model.AssignedRoleId is > 0 ? model.AssignedRoleId : null;
+            var originalRoleId = current?.RoleId;
+            byte[]? originalToken = current?.RowVersion ?? TryDecodeRowVersion(model.AssignmentRowVersion);
+
+            if (postedRoleId == originalRoleId)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.Unchanged, model.UserId);
+
+            if (postedRoleId is null && originalRoleId is null)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.Unchanged, model.UserId);
+
+            if (postedRoleId is null && originalRoleId is > 0)
+            {
+                return await _assignmentService.RemoveForEmployeeAsync(
+                    agencyId,
+                    actorUserId,
+                    model.UserId,
+                    originalToken,
+                    originallyAssigned: true);
+            }
+
+            return await _assignmentService.AssignForEmployeeAsync(
+                agencyId,
+                actorUserId,
+                new AgencyUserRoleAssignmentDto
+                {
+                    UserId = model.UserId,
+                    RoleId = postedRoleId!.Value,
+                    ActorUserId = actorUserId,
+                    OriginalRowVersion = originalToken,
+                    OriginallyAssigned = current != null
+                });
+        }
+
+        /// <summary>
+        /// Fills available roles and the current assignment without trusting browser eligibility fields.
+        /// </summary>
+        private async Task PopulateAssignmentFormAsync(SubUserViewModel model, int? userId, bool preservePostedSelection = false)
+        {
+            try
+            {
+                var form = await _assignmentService.GetFormAssignmentAsync(userId);
+                var items = form.AvailableRoles
+                    .Select(role => new SelectListItem
+                    {
+                        Value = role.RoleId.ToString(),
+                        Text = role.RoleName,
+                        Selected = preservePostedSelection
+                            ? model.AssignedRoleId == role.RoleId
+                            : form.CurrentAssignment?.RoleId == role.RoleId
+                    })
+                    .ToList();
+
+                if (form.CurrentAssignment != null
+                    && items.All(item => item.Value != form.CurrentAssignment.RoleId.ToString()))
+                {
+                    items.Insert(0, new SelectListItem
+                    {
+                        Value = form.CurrentAssignment.RoleId.ToString(),
+                        Text = form.CurrentAssignment.RoleName + Constants.SubUserMapping.InactiveLabelSuffix,
+                        Selected = preservePostedSelection
+                            ? model.AssignedRoleId == form.CurrentAssignment.RoleId
+                            : true
+                    });
+                }
+
+                model.AvailableRoles = items;
+                model.AssignmentLookupFailed = false;
+                if (!preservePostedSelection)
+                {
+                    model.AssignedRoleId = form.CurrentAssignment?.RoleId;
+                    model.AssignedRoleName = form.CurrentAssignment?.RoleName;
+                    model.AssignedRoleIsActive = form.CurrentAssignment?.RoleIsActive ?? true;
+                    model.OriginallyAssigned = form.CurrentAssignment != null;
+                    model.OriginalAssignedRoleId = form.CurrentAssignment?.RoleId;
+                    model.AssignmentRowVersion = form.CurrentAssignment == null
+                        ? null
+                        : Convert.ToBase64String(form.CurrentAssignment.RowVersion);
+                }
+                else if (form.CurrentAssignment != null)
+                {
+                    model.AssignedRoleName = form.CurrentAssignment.RoleName;
+                    model.AssignedRoleIsActive = form.CurrentAssignment.RoleIsActive;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Assigned role lookup failed for employee {UserId}.", userId);
+                model.AssignmentLookupFailed = true;
+                model.AvailableRoles = [];
+            }
+        }
+
+        /// <summary>
+        /// Reads the signed-in agency and AgencyUsers.UserId.
+        /// </summary>
+        private bool TryGetCaller(out int agencyId, out int userId)
+        {
+            agencyId = User.GetAgencyId() ?? 0;
+            userId = User.GetCreatorAgencyUserId() ?? 0;
+            return agencyId > 0 && userId > 0;
         }
 
         private int GetAgencyIdOrDefault()
@@ -228,6 +553,23 @@ namespace Insurancesys.web.Controllers
             TempData["RowsAffected"] = 0;
             TempData["Message"] = Constants.AlertMessages.MsgNoRecords;
         }
+
+        /// <summary>Decodes a posted Base64 assignment token. A missing token is allowed only for an unassigned employee.</summary>
+        private static byte[]? TryDecodeRowVersion(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+
+            try
+            {
+                var bytes = Convert.FromBase64String(value);
+                return bytes.Length == Constants.AgencyRoles.RowVersionLength ? bytes : null;
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
+        }
+        #endregion
     }
 }
-

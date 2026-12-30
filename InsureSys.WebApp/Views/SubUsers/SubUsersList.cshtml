@@ -61,6 +61,7 @@
                         <thead>
                             <tr>
                                 <th>UserName</th>
+                                <th>Assigned Role</th>
                                 <th>First Name</th>
                                 <th>Middle Name</th>
                                 <th>Last Name</th>
@@ -93,6 +94,7 @@
             cancelBtnInnerText: "@Constants.ScriptMessages.CancelBtnInnerText",
         }
     </script>
+    @Html.AntiForgeryToken()
     <script src="~/js/pages/subusersmaster/_subusers.min.js" asp-append-version="true"></script>
 }
 

@@ -35,6 +35,7 @@ namespace InsuranceSys.Infrastructure.Database
         public DbSet<AgencyRoleEntity> EFAgencyRoles { get; set; }
         public DbSet<AgencyRolePermissionEntity> EFAgencyRolePermissions { get; set; }
         public DbSet<AgencyPermissionAuditLogEntity> EFAgencyPermissionAuditLogs { get; set; }
+        public DbSet<AgencyUserRoleEntity> EFAgencyUserRoles { get; set; }
         
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {            
@@ -78,6 +79,20 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.Property(e => e.ChangedOn).HasColumnType("datetime2(7)").HasDefaultValueSql("GETUTCDATE()");
                 entity.HasIndex(e => new { e.RoleId, e.ChangedOn })
                     .HasDatabaseName("IX_AgencyPermissionAuditLog_RoleId_ChangedOn");
+            });
+            modelBuilder.Entity<AgencyUserRoleEntity>(entity =>
+            {
+                entity.ToTable("AgencyUserRoles");
+                entity.HasKey(e => e.UserId);
+                entity.Property(e => e.UserId).ValueGeneratedNever();
+                entity.Property(e => e.AssignedOn).HasColumnType("datetime2(7)").HasDefaultValueSql("GETUTCDATE()");
+                entity.Property(e => e.ModifiedOn).HasColumnType("datetime2(7)");
+                entity.Property(e => e.RowVersion).IsRowVersion();
+                entity.HasIndex(e => e.RoleId).HasDatabaseName("IX_AgencyUserRoles_RoleId");
+                entity.HasOne(e => e.Role)
+                    .WithMany()
+                    .HasForeignKey(e => e.RoleId)
+                    .OnDelete(DeleteBehavior.NoAction);
             });
             modelBuilder.Entity<LeadEntity>(entity =>
             {

@@ -3,6 +3,7 @@ using Insurancesys.web.Models;
 using Insurancesys.web.Models.Common;
 using InsuranceSys.Application;
 using InsuranceSys.Application.DTO;
+using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain;
 using InsuranceSys.Domain.Permissions;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -19,16 +20,19 @@ namespace Insurancesys.web.Controllers
     {
         private readonly IAgencyRoleService _agencyRoleService;
         private readonly IAgencyRolePermissionService _agencyRolePermissionService;
+        private readonly IAgencyUserRoleAssignmentService _assignmentService;
 
         /// <summary>
-        /// Creates the controller with the tenant role and role-permission services.
+        /// Creates the controller with the tenant role, role-permission, and employee assignment services.
         /// </summary>
         public AgencyRoleController(
             IAgencyRoleService agencyRoleService,
-            IAgencyRolePermissionService agencyRolePermissionService)
+            IAgencyRolePermissionService agencyRolePermissionService,
+            IAgencyUserRoleAssignmentService assignmentService)
         {
             _agencyRoleService = agencyRoleService;
             _agencyRolePermissionService = agencyRolePermissionService;
+            _assignmentService = assignmentService;
         }
 
         #region Public API Endpoints
@@ -191,12 +195,13 @@ namespace Insurancesys.web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(AgencyRoleDeleteRequest request)
         {
-            if (!TryGetCaller(out _, out var userId))
+            if (!TryGetCaller(out var agencyId, out var userId))
                 return Forbid();
 
             if (request.RoleId <= 0 || !TryDecodeRowVersion(request.RowVersion, out var rowVersion))
                 return JsonLifecycle(false, Constants.AgencyRoles.InvalidLifecycleToken);
 
+            await _assignmentService.ReconcileStaleMappingsAsync(agencyId, userId, request.RoleId);
             var result = await _agencyRoleService.SoftDeleteAsync(request.RoleId, rowVersion, userId);
             return MapLifecycleResult(result, requestedActive: null, isDelete: true);
         }
@@ -478,6 +483,11 @@ namespace Insurancesys.web.Controllers
 
                 case AgencyRoleSaveStatus.InvalidRequest:
                     return JsonLifecycle(false, Constants.AgencyRoles.InvalidLifecycleToken);
+
+                case AgencyRoleSaveStatus.HasAssignedEmployees:
+                    return JsonLifecycle(
+                        false,
+                        string.Format(Constants.AgencyRoles.DeleteBlockedByAssignments, result.AssignedEmployeeCount));
 
                 default:
                     return JsonLifecycle(

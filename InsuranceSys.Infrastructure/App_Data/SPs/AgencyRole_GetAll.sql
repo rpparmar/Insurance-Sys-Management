@@ -42,18 +42,24 @@ BEGIN
 
 	SET @sql = N''
 	SELECT
-		RoleId,
-		RoleName,
-		Description,
-		IsActive,
-		RowVersion
-	FROM dbo.AgencyRoles
-	WHERE ISNULL(IsDeleted, 0) = 0
+		r.RoleId,
+		r.RoleName,
+		r.Description,
+		r.IsActive,
+		r.RowVersion,
+		ISNULL(assigned.AssignedEmployees, 0) AS AssignedEmployees
+	FROM dbo.AgencyRoles AS r
+	LEFT JOIN (
+		SELECT RoleId, COUNT(*) AS AssignedEmployees
+		FROM dbo.AgencyUserRoles
+		GROUP BY RoleId
+	) AS assigned ON assigned.RoleId = r.RoleId
+	WHERE ISNULL(r.IsDeleted, 0) = 0
 		AND (
 			@SearchTerm IS NULL
 			OR LEN(LTRIM(RTRIM(@SearchTerm))) = 0
-			OR RoleName LIKE N''''%'''' + @SearchTerm + N''''%''''
-			OR Description LIKE N''''%'''' + @SearchTerm + N''''%''''
+			OR r.RoleName LIKE N''''%'''' + @SearchTerm + N''''%''''
+			OR r.Description LIKE N''''%'''' + @SearchTerm + N''''%''''
 		)
 	ORDER BY '' + @OrderBy + N''
 	OFFSET @PageNumber ROWS FETCH NEXT @PageSize ROWS ONLY'';
@@ -111,18 +117,24 @@ BEGIN
 
 	SET @sql = N''
 	SELECT
-		RoleId,
-		RoleName,
-		Description,
-		IsActive,
-		RowVersion
-	FROM dbo.AgencyRoles
-	WHERE ISNULL(IsDeleted, 0) = 0
+		r.RoleId,
+		r.RoleName,
+		r.Description,
+		r.IsActive,
+		r.RowVersion,
+		ISNULL(assigned.AssignedEmployees, 0) AS AssignedEmployees
+	FROM dbo.AgencyRoles AS r
+	LEFT JOIN (
+		SELECT RoleId, COUNT(*) AS AssignedEmployees
+		FROM dbo.AgencyUserRoles
+		GROUP BY RoleId
+	) AS assigned ON assigned.RoleId = r.RoleId
+	WHERE ISNULL(r.IsDeleted, 0) = 0
 		AND (
 			@SearchTerm IS NULL
 			OR LEN(LTRIM(RTRIM(@SearchTerm))) = 0
-			OR RoleName LIKE N''''%'''' + @SearchTerm + N''''%''''
-			OR Description LIKE N''''%'''' + @SearchTerm + N''''%''''
+			OR r.RoleName LIKE N''''%'''' + @SearchTerm + N''''%''''
+			OR r.Description LIKE N''''%'''' + @SearchTerm + N''''%''''
 		)
 	ORDER BY '' + @OrderBy + N''
 	OFFSET @PageNumber ROWS FETCH NEXT @PageSize ROWS ONLY'';

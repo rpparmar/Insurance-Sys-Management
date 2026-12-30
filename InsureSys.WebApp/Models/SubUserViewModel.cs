@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -44,6 +46,34 @@ namespace Insurancesys.web.Models
 
         public bool IsActive { get; set; } = true;
         public bool IsEditMode { get; set; }
+
+        /// <summary>Optional agency role selected on Add or Edit. Empty means Unassigned.</summary>
+        public int? AssignedRoleId { get; set; }
+
+        /// <summary>Display name of the current assignment. Not bound from the browser.</summary>
+        [BindNever]
+        public string? AssignedRoleName { get; set; }
+
+        /// <summary>Whether the current assignment role is active. Not bound from the browser.</summary>
+        [BindNever]
+        public bool AssignedRoleIsActive { get; set; } = true;
+
+        /// <summary>Original mapping token posted back for concurrency checks.</summary>
+        public string? AssignmentRowVersion { get; set; }
+
+        /// <summary>True when the form originally showed an assignment.</summary>
+        public bool OriginallyAssigned { get; set; }
+
+        /// <summary>Original assigned role id used to detect keep, replace, and remove.</summary>
+        public int? OriginalAssignedRoleId { get; set; }
+
+        /// <summary>True when the assignment lookup failed and the mapping must not be changed.</summary>
+        [BindNever]
+        public bool AssignmentLookupFailed { get; set; }
+
+        /// <summary>Active roles available for a new assignment. Not bound from the browser.</summary>
+        [BindNever]
+        public List<SelectListItem> AvailableRoles { get; set; } = [];
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {

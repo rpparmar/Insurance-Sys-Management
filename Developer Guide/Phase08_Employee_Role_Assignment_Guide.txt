@@ -1,0 +1,1081 @@
+T-122 Employee role assignment
+Phase 08 — Employee Role Assignment
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the screens as they are implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+17.1 Feature overview
+============================================================
+
+Difference between platform role and assigned agency role
+- Platform role is SuperAdmin, AgencyAdmin, or Agent. It controls login type.
+- Assigned agency role is a tenant role such as Sales Executive. It is stored for later permission use.
+
+Why employees retain the Agent platform role
+- Sub users stay Agent so existing login and business access do not change in this phase.
+
+Where employee identities are stored
+- Master database table AgencyUsers.
+
+Where role assignments are stored
+- Tenant database table AgencyUserRoles. One row per assigned employee. No row means Unassigned.
+
+How an employee receives an assignment
+- AgencyAdmin can choose an optional Assigned Role on Add user or Edit user.
+
+How reassignment works
+- Edit user, choose a different active role, confirm Yes, Change Role, and save.
+
+How role removal works
+- Edit user, choose Unassigned, confirm Yes, Remove Role, and save. The employee stays.
+
+How inactive roles are handled
+- An inactive role cannot be newly assigned.
+- An employee who already has that role keeps it until an administrator replaces or removes it.
+
+How employee deactivation differs from role deactivation
+- Deactivating an employee keeps the assignment.
+- Deactivating a role keeps employee assignments and removes the role from new assignment lists.
+
+How assignment history is recorded
+- Successful assign, reassign, and remove write RoleAssigned, RoleReassigned, or RoleUnassigned in AgencyPermissionAuditLog.
+
+Why employee permission enforcement is deferred to Phase 11
+- Phase 08 stores the assignment only. Phase 09 resolves permissions. Phase 10 adds overrides. Phase 11 enforces them.
+
+============================================================
+17.2 Prerequisites
+============================================================
+
+- Phases 01 through 07 are already deployed.
+- Exact incremental SQL deployment script: InsuranceSys.Infrastructure/App_Data/SPs/027_AgencyUserRoles.sql
+- Existing tenant deployment procedure: run 024, then 025, then 026, then 027 by hand on that tenant database. Startup does not run these scripts.
+- Required AgencyAdmin account.
+- Required Agent account.
+- At least two test agencies.
+- Active, inactive, and deleted test roles.
+- Existing and newly created test employees.
+- Recommended sample combinations:
+  Rahul Patel — Sales Executive
+  Amit Shah — Senior Sales Executive
+  Priya Joshi — Back Office
+  Neha Sharma — Unassigned
+
+============================================================
+17.3 to 17.9 Test cases
+============================================================
+
+Test Case ID: TC-01
+Test Case Name: Open the existing Sub Users listing.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Manage users / Sub Users.
+Expected Result: The existing Sub Users listing opens.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-02
+Test Case Name: Verify the Assigned Role column is available.
+Preconditions: The Sub Users listing is open.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Inspect the grid headers.
+Expected Result: Assigned Role appears near username or status. Existing columns remain.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-03
+Test Case Name: Verify existing employees display Unassigned.
+Preconditions: At least one employee has no tenant mapping.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open the listing and inspect Assigned Role.
+Expected Result: Employees without a mapping show a muted Unassigned badge. Null and numeric ids are not shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-04
+Test Case Name: Open Add Sub User.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Click Add user.
+Expected Result: The Add user form opens.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-05
+Test Case Name: Verify the Assigned Role dropdown.
+Preconditions: Add user is open.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Inspect Assigned Role.
+Expected Result: A searchable Bootstrap-Select dropdown is present. Default is Unassigned. Help text says the role can be assigned later.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-06
+Test Case Name: Verify active roles are sorted alphabetically.
+Preconditions: At least two active roles exist.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open the Assigned Role dropdown.
+Expected Result: Active non-deleted roles are listed alphabetically.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-07
+Test Case Name: Verify inactive roles are excluded.
+Preconditions: An inactive role exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Assigned Role on Add user.
+Expected Result: The inactive role is not offered for a new assignment.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-08
+Test Case Name: Verify deleted roles are excluded.
+Preconditions: A soft-deleted role exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Assigned Role on Add user.
+Expected Result: The deleted role is not offered.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-09
+Test Case Name: Create an employee without an assigned role.
+Preconditions: Add user is open.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Leave Assigned Role as Unassigned and save a valid employee.
+Expected Result: The employee is created as Agent. No AgencyUserRoles row and no assignment audit row are written.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-10
+Test Case Name: Create an employee with an assigned role.
+Preconditions: An active role exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Select that role and save a valid employee.
+Expected Result: The employee is created and the listing shows the selected role.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-11
+Test Case Name: Verify the employee retains the Agent platform role.
+Preconditions: An employee was created with an agency role.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Query Master AgencyUsers for that UserId. Do not select password fields.
+Expected Result: Role remains 3 (Agent).
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-12
+Test Case Name: Verify the correct Master database UserId is used.
+Preconditions: An employee was created with a role.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Compare Master AgencyUsers.UserId with tenant AgencyUserRoles.UserId.
+Expected Result: The tenant mapping uses the generated Master UserId.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-13
+Test Case Name: Verify the assigned role appears in the employee listing.
+Preconditions: An employee has an assigned role.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open the Sub Users listing.
+Expected Result: Assigned Role shows the role name.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-14
+Test Case Name: Verify employee creation when no active roles exist.
+Preconditions: The tenant has no active roles.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Add user and create an employee.
+Expected Result: Creation still works. Assigned Role stays Unassigned and a message points to Access Management > Roles.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-15
+Test Case Name: Verify role selection is preserved following form validation errors.
+Preconditions: Add user is open.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Select a role, submit with a missing required field, and inspect the redisplayed form.
+Expected Result: The selected role remains selected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-16
+Test Case Name: Edit an employee with an assigned role.
+Preconditions: An assigned employee exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Edit user.
+Expected Result: The edit form opens.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-17
+Test Case Name: Verify the current role is preselected.
+Preconditions: Edit user is open for an assigned employee.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Inspect Assigned Role.
+Expected Result: The current role is preselected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-18
+Test Case Name: Assign a role to an existing unassigned employee.
+Preconditions: An unassigned employee exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Edit the employee, select an active role, confirm, and save.
+Expected Result: The listing shows the new role. A RoleAssigned audit row exists.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-19
+Test Case Name: Reassign an employee to a different role.
+Preconditions: An assigned employee and a second active role exist.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Edit, choose the other role, confirm Yes, Change Role, and save.
+Expected Result: The mapping RoleId changes. Original AssignedByUserId and AssignedOn stay. Modified fields are filled. A RoleReassigned audit row exists.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-20
+Test Case Name: Cancel a role reassignment.
+Preconditions: Edit user is open for an assigned employee.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Choose a different role, save, then click Cancel on the confirmation.
+Expected Result: The mapping is unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-21
+Test Case Name: Remove an existing employee role assignment.
+Preconditions: An assigned employee exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Edit, choose Unassigned, confirm Yes, Remove Role, and save.
+Expected Result: The mapping is removed. The employee, status, credentials, platform role, agency role, and grants remain. A RoleUnassigned audit row exists.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-22
+Test Case Name: Cancel an assignment removal.
+Preconditions: Edit user is open for an assigned employee.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Choose Unassigned, save, then click Cancel.
+Expected Result: The mapping is unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-23
+Test Case Name: Edit employee information without modifying the role.
+Preconditions: An assigned employee exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Change the last name only and save.
+Expected Result: Employee details update. The assignment is unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-24
+Test Case Name: Verify unchanged assignment audit information remains intact.
+Preconditions: TC-23 was completed.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Query AgencyUserRoles and AgencyPermissionAuditLog.
+Expected Result: AssignedOn, AssignedByUserId, ModifiedOn, RowVersion, and assignment audit rows are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-25
+Test Case Name: Verify multiple employees can share one agency role.
+Preconditions: One active role exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Assign the same role to two employees.
+Expected Result: Both mappings use the same RoleId.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-26
+Test Case Name: Verify an employee cannot hold two simultaneous assignments.
+Preconditions: An assigned employee exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Inspect AgencyUserRoles for that UserId.
+Expected Result: Exactly one row exists. UserId is the primary key.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-27
+Test Case Name: Verify employee credential handling remains unchanged.
+Preconditions: Edit user is open.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Save with blank password fields, then save with a new matching password.
+Expected Result: Blank passwords keep the current credentials. A new password still updates the hash.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-28
+Test Case Name: Deactivate a role with assigned employees.
+Preconditions: An active role has at least one assignment.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Deactivate the role and confirm.
+Expected Result: The role becomes inactive. The confirmation shows the assigned count.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-29
+Test Case Name: Verify existing employee assignments remain available.
+Preconditions: TC-28 was completed.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open the assigned employee and the Sub Users listing.
+Expected Result: The assignment remains. The employee is not deactivated.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-30
+Test Case Name: Verify the inactive role warning appears.
+Preconditions: An employee keeps an inactive role.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Edit user and the listing.
+Expected Result: The form warns that the role is inactive. The listing shows a distinct inactive warning.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-31
+Test Case Name: Edit an employee without changing their inactive assignment.
+Preconditions: An employee keeps an inactive role.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Change email only and save.
+Expected Result: The inactive assignment remains.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-32
+Test Case Name: Replace an inactive role with an active role.
+Preconditions: An employee keeps an inactive role and another active role exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Edit, select the active role, confirm, and save.
+Expected Result: The mapping now uses the active role.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-33
+Test Case Name: Remove an inactive role assignment.
+Preconditions: An employee keeps an inactive role.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Edit, choose Unassigned, confirm removal, and save.
+Expected Result: The mapping is removed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-34
+Test Case Name: Reactivate a role with assigned employees.
+Preconditions: An inactive role still has assignments.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Activate the role.
+Expected Result: The role becomes active. Existing mappings stay.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-35
+Test Case Name: Verify the role becomes available for new assignment.
+Preconditions: TC-34 was completed.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Add user and inspect Assigned Role.
+Expected Result: The reactivated role is listed. Inactive warnings for that role are cleared.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-36
+Test Case Name: Attempt to delete an assigned role.
+Preconditions: A role has at least one assignment.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Try to delete the role.
+Expected Result: The confirmation or server rejection reports the assigned count.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-37
+Test Case Name: Verify role deletion is rejected.
+Preconditions: TC-36 was attempted.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Inspect the role, grants, and mappings.
+Expected Result: The role is not deleted. Grants and mappings are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-38
+Test Case Name: Reassign all employees and delete the original role.
+Preconditions: A role has assignments.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Move or remove every assignment, then delete the role.
+Expected Result: Deletion succeeds after no mappings remain.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-39
+Test Case Name: Verify the Assigned Employees count in the Roles listing.
+Preconditions: Roles exist with and without assignments.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Access Management > Roles.
+Expected Result: Assigned Employees shows the current mapping count, including inactive employees.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-40
+Test Case Name: Verify role counts update after assignment changes.
+Preconditions: A role is visible on the Roles listing.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Assign or remove an employee, then refresh Roles.
+Expected Result: The Assigned Employees count changes.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-41
+Test Case Name: Verify cloned roles do not automatically receive employee assignments.
+Preconditions: A source role has assignments.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Clone the role and inspect AgencyUserRoles.
+Expected Result: The new RoleId has no mappings.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-42
+Test Case Name: Deactivate an employee with an assigned role.
+Preconditions: An assigned employee is active.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Edit the employee, clear Active, and save without changing the role.
+Expected Result: The employee is inactive. The assignment remains.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-43
+Test Case Name: Verify the assignment is preserved.
+Preconditions: TC-42 was completed.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Query AgencyUserRoles for that UserId.
+Expected Result: The mapping still exists.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-44
+Test Case Name: Reactivate the employee.
+Preconditions: The assigned employee is inactive.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Edit, check Active, and save.
+Expected Result: The employee is active again.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-45
+Test Case Name: Verify the original role assignment is retained.
+Preconditions: TC-44 was completed.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Inspect Assigned Role.
+Expected Result: The original role is still assigned.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-46
+Test Case Name: Reactivate an employee whose assigned role is inactive.
+Preconditions: An inactive employee keeps an inactive role.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Reactivate the employee.
+Expected Result: The employee is active. A warning says the assigned role is inactive. The role is not reactivated or replaced.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-47
+Test Case Name: Soft-delete an employee with an assigned role.
+Preconditions: An assigned employee exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Delete the employee from the listing.
+Expected Result: Master marks the employee deleted.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-48
+Test Case Name: Verify the current tenant mapping is removed.
+Preconditions: TC-47 succeeded.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Query AgencyUserRoles for that UserId.
+Expected Result: No current mapping remains.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-49
+Test Case Name: Verify assignment history is preserved.
+Preconditions: TC-47 succeeded.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Query AgencyPermissionAuditLog for that TargetUserId.
+Expected Result: RoleUnassigned history remains. Earlier assignment rows remain.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-50
+Test Case Name: Verify deleting an employee does not delete their agency role.
+Preconditions: TC-47 succeeded.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open the Roles listing.
+Expected Result: The agency role still exists.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-51
+Test Case Name: Verify AgencyAdmin can manage employee assignments.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Assign a role to an employee.
+Expected Result: The assignment succeeds.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-52
+Test Case Name: Verify Agent cannot manage employee assignments.
+Preconditions: An Agent account exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Sign in as Agent and open Sub Users or post an assignment.
+Expected Result: Access is denied.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-53
+Test Case Name: Verify an employee cannot assign their own role.
+Preconditions: An Agent account exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Sign in as that employee and try to change Assigned Role.
+Expected Result: Access is denied.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-54
+Test Case Name: Verify SuperAdmin cannot manage tenant role assignments.
+Preconditions: SuperAdmin is signed in.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Sub Users or post an assignment URL.
+Expected Result: Access is denied. SuperAdmin does not use the tenant assignment screens.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-55
+Test Case Name: Verify an anonymous user cannot submit assignments.
+Preconditions: No user is signed in.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Post SaveSubUser or open SubUsers/Edit.
+Expected Result: The request is challenged or rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-56
+Test Case Name: Verify Agency A cannot modify Agency B's employee assignments.
+Preconditions: Two agencies exist.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Sign in as Agency A and post Agency B employee ids.
+Expected Result: The assignment is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-57
+Test Case Name: Verify matching tenant RoleIds resolve independently.
+Preconditions: Two tenants each have RoleId 1.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Assign RoleId 1 in each agency.
+Expected Result: Each tenant stores and displays its own role name.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-58
+Test Case Name: Verify invalid employee identifiers are rejected.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Post an assignment for UserId 0 or an unknown id.
+Expected Result: The assignment is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-59
+Test Case Name: Verify invalid role identifiers are rejected.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Post RoleId 0 or an unknown RoleId.
+Expected Result: The assignment is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-60
+Test Case Name: Verify newly assigning an inactive role is rejected.
+Preconditions: An inactive role exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Post that RoleId for a new assignment.
+Expected Result: The assignment is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-61
+Test Case Name: Verify newly assigning a deleted role is rejected.
+Preconditions: A deleted role exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Post that RoleId.
+Expected Result: The assignment is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-62
+Test Case Name: Verify invalid anti-forgery submissions are rejected.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Post SaveSubUser without a valid anti-forgery token.
+Expected Result: The request is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-63
+Test Case Name: Verify protected platform role fields cannot be modified through assignment requests.
+Preconditions: An employee is Agent.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Post a different platform Role with an assignment change.
+Expected Result: The employee remains Agent. Assignment fields are not written to AgencyUsers.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-64
+Test Case Name: Open the same employee in two browser tabs.
+Preconditions: An assigned employee exists.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Edit user in two tabs.
+Expected Result: Both tabs show the same current assignment and token.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-65
+Test Case Name: Verify a stale role reassignment is rejected.
+Preconditions: Two tabs are open.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Save a reassignment in tab 1, then save a different reassignment in tab 2.
+Expected Result: Tab 2 is rejected with a conflict. The tab 1 mapping remains.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-66
+Test Case Name: Verify a stale role removal is rejected.
+Preconditions: Two tabs are open.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Remove the role in tab 1, then try to remove or change it in tab 2.
+Expected Result: Tab 2 is rejected. No silent overwrite occurs.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-67
+Test Case Name: Verify concurrent initial role assignments cannot create duplicate mappings.
+Preconditions: An unassigned employee is open in two tabs.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Assign a role in both tabs at nearly the same time.
+Expected Result: Only one mapping exists.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-68
+Test Case Name: Verify assignment is rejected if the selected role is deactivated before saving.
+Preconditions: Add or Edit user has an active role selected.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Deactivate that role in another tab, then save the assignment.
+Expected Result: The assignment is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-69
+Test Case Name: Verify assignment is rejected if the selected role is deleted before saving.
+Preconditions: A role with no remaining assignments is selected.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Delete that role in another tab, then save the assignment.
+Expected Result: The assignment is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-70
+Test Case Name: Verify assignment failure following successful employee creation.
+Preconditions: Use an isolated development tenant.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Create an employee with a role after making the tenant assignment write fail.
+Expected Result: The employee remains created. The page reports partial success and links to Edit user.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-71
+Test Case Name: Verify retrying assignment does not create another employee.
+Preconditions: TC-70 left a created employee.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Edit user and assign the role. Do not resubmit Add with the same username as a new create.
+Expected Result: The existing UserId receives the assignment. No second employee is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-72
+Test Case Name: Verify assignment failure following successful employee information modification.
+Preconditions: Use an isolated development tenant.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Change employee details and the role, then make the tenant assignment write fail.
+Expected Result: Master changes remain. The previous assignment remains. The page reports a partial outcome.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-73
+Test Case Name: Verify employee deletion cleanup failure and recovery.
+Preconditions: Use an isolated development tenant.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Delete an assigned employee after making tenant cleanup fail, then run RetryAssignmentCleanup.
+Expected Result: The employee stays deleted. Retry removes the leftover mapping after confirming deleted status and agency membership.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-74
+Test Case Name: Verify failed assignment transactions do not generate incorrect audit entries.
+Preconditions: A failed assignment, removal, or conflict was produced.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Query AgencyPermissionAuditLog for that attempt.
+Expected Result: No RoleAssigned, RoleReassigned, or RoleUnassigned row exists for the failed attempt.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-75
+Test Case Name: Verify listing 25 employees does not execute 25 assignment queries.
+Preconditions: At least 25 employees exist.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Load a page of 25 and inspect application or SQL traces.
+Expected Result: One Master page query and one batched tenant assignment query run.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-76
+Test Case Name: Verify empty employee listings skip assignment retrieval.
+Preconditions: Search so that no employees match.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Load the listing.
+Expected Result: The tenant assignment lookup is skipped.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-77
+Test Case Name: Verify existing employee pagination remains unchanged.
+Preconditions: More employees exist than one page.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Move between pages.
+Expected Result: Paging still uses the Master procedure.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-78
+Test Case Name: Verify existing employee sorting and searching remain unchanged.
+Preconditions: Employees exist.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Search by username and sort by Status.
+Expected Result: Search and sort still use Master columns. Assigned Role is not part of search or sort.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-79
+Test Case Name: Verify role assignment does not retrieve complete permission collections.
+Preconditions: Assign or list employees.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Inspect the assignment queries.
+Expected Result: AgencyRolePermissions is not loaded for assignment or listing.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-80
+Test Case Name: Verify existing employee business accessibility remains unchanged.
+Preconditions: An Agent can sign in.
+Test Data: Use the sample employees and roles in section 17.2 unless the case names other data.
+Steps:
+1. Sign in as Agent and open existing business screens.
+Expected Result: Access is the same as before Phase 08. Enforcement is not active.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+17.10 Developer database verification
+============================================================
+
+Run Master queries on the Master database and tenant queries on the tenant database.
+Do not assume both databases are on the same SQL Server instance.
+Use SSMS, connect to one database, and run only that database's queries.
+These statements are read-only. Do not select password hashes, salts, or credentials.
+
+A. Master database
+
+-- Existing employee identity, UserId, agency membership, platform role, active status, deletion status.
+SELECT UserId, AgencyId, Username, Role, IsSubUser, IsActive, IsDeleted
+FROM dbo.AgencyUsers
+WHERE IsSubUser = 1
+ORDER BY UserId;
+
+-- Example before assignment: employee exists and remains Agent.
+-- SELECT UserId, Role, IsActive, IsDeleted FROM dbo.AgencyUsers WHERE Username = N'rahul.patel';
+
+B. Tenant database
+
+-- Current employee role assignment, UserId mapping, assigned role name, role active status.
+SELECT aur.UserId, aur.RoleId, r.RoleName, r.IsActive, r.IsDeleted,
+       aur.AssignedByUserId, aur.AssignedOn, aur.ModifiedByUserId, aur.ModifiedOn, aur.RowVersion
+FROM dbo.AgencyUserRoles AS aur
+INNER JOIN dbo.AgencyRoles AS r ON r.RoleId = aur.RoleId
+ORDER BY aur.UserId;
+
+-- Assigned employee counts.
+SELECT r.RoleId, r.RoleName, COUNT(aur.UserId) AS AssignedEmployees
+FROM dbo.AgencyRoles AS r
+LEFT JOIN dbo.AgencyUserRoles AS aur ON aur.RoleId = r.RoleId
+WHERE r.IsDeleted = 0
+GROUP BY r.RoleId, r.RoleName
+ORDER BY r.RoleName;
+
+-- Unassigned mapping absence: a Master UserId with no tenant row is Unassigned.
+-- Compare the Master UserId list with:
+SELECT UserId FROM dbo.AgencyUserRoles;
+
+-- Initial assignment audit fields: AssignedOn filled, ModifiedOn null.
+SELECT UserId, RoleId, AssignedByUserId, AssignedOn, ModifiedByUserId, ModifiedOn
+FROM dbo.AgencyUserRoles
+WHERE ModifiedOn IS NULL;
+
+-- Reassignment audit fields: ModifiedOn filled, AssignedOn unchanged.
+SELECT UserId, RoleId, AssignedOn, ModifiedByUserId, ModifiedOn, RowVersion
+FROM dbo.AgencyUserRoles
+WHERE ModifiedOn IS NOT NULL;
+
+-- Duplicate mapping verification. This should return no rows.
+SELECT UserId, COUNT(*) AS MappingCount
+FROM dbo.AgencyUserRoles
+GROUP BY UserId
+HAVING COUNT(*) > 1;
+
+-- RoleAssigned, RoleReassigned, and RoleUnassigned audit entries.
+SELECT AuditId, ChangeSetId, RoleId, TargetUserId, PermissionCode, ActionType,
+       PreviousValue, NewValue, ChangedByUserId, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE ActionType IN ('RoleAssigned', 'RoleReassigned', 'RoleUnassigned')
+ORDER BY ChangedOn, AuditId;
+
+-- Mapping removal following employee deletion: after Master IsDeleted = 1, this should return no row.
+-- SELECT * FROM dbo.AgencyUserRoles WHERE UserId = 105;
+
+Example before assignment
+- Master: Neha Sharma exists as Agent.
+- Tenant: no AgencyUserRoles row for that UserId.
+- Listing: Unassigned.
+
+Example after assignment
+- Master: Role is still 3.
+- Tenant: one AgencyUserRoles row and one RoleAssigned audit row.
+
+============================================================
+17.12 Troubleshooting
+============================================================
+
+Assigned Role dropdown is empty
+- Confirm 027_AgencyUserRoles.sql was applied.
+- Confirm at least one active, non-deleted role exists.
+- The form still allows Unassigned.
+
+Existing role is not preselected
+- Reload Edit user.
+- Confirm the tenant mapping UserId matches Master AgencyUsers.UserId.
+
+An inactive role disappears during employee editing
+- The current inactive role should remain as Role Name (Inactive).
+- Other inactive roles stay hidden.
+
+Assigned Role column displays incorrect information
+- Confirm the listing is not showing Unavailable.
+- If it shows Unavailable, the tenant lookup failed. Do not treat that as Unassigned.
+
+Employee creation succeeds but assignment fails
+- Open Edit user for the created employee and assign the role.
+- Do not create the employee again with the same username.
+
+Employee editing succeeds but reassignment fails
+- Reload Edit user. Master details may already be saved. Retry only the role change.
+
+Assignment concurrency conflict
+- Reload the latest assignment. Do not resubmit the stale page.
+
+Assigned role cannot be deleted
+- Reassign or remove every employee mapping, including inactive employees.
+- If a deleted employee left a stale mapping, run assignment cleanup, then retry delete.
+
+Incorrect employee assignment counts
+- Confirm 027 updated AgencyRole_GetAll.
+- Counts include mappings retained for inactive employees.
+
+Missing assignment audit history
+- Only a successful assign, reassign, or remove writes audit rows.
+- Unchanged saves write no audit rows.
+
+Tenant database script has not been applied
+- Apply 024, 025, 026, then 027 on that tenant database.
+
+Stale employee mapping after deletion
+- Confirm Master IsDeleted = 1 for that UserId and agency.
+- POST SubUsers/RetryAssignmentCleanup for that id as AgencyAdmin.
+
+JavaScript minification and browser caching issues
+- Edit _subusers.js and _agencyrole.js, not the .min.js files.
+- Rebuild so BuildBundlerMinifier regenerates the min files.
+- Hard-refresh the browser.
+
+Manual tests above are unexecuted until a person runs them.
