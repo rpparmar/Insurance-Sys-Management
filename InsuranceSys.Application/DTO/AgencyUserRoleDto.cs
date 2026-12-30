@@ -25,5 +25,11 @@ namespace InsuranceSys.Application.DTO
 
         /// <summary>Concurrency token for the current mapping.</summary>
         public byte[] RowVersion { get; set; } = [];
+
+        /// <summary>Override collection revision. Zero when no override change has been saved.</summary>
+        public long OverrideRevision { get; set; }
+
+        /// <summary>Current SQL Server rowversion of the assigned role, when the role row exists.</summary>
+        public byte[] RoleRowVersion { get; set; } = [];
     }
 }

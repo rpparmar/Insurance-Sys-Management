@@ -43,6 +43,18 @@ public sealed class EmployeePermissionPreviewViewModel
     /// <summary>Recognized stored role grants before eligibility and prerequisite evaluation.</summary>
     public int ConfiguredPermissionCount { get; init; }
 
+    /// <summary>Number of recognized explicit Allow overrides.</summary>
+    public int ExplicitAllowCount { get; init; }
+
+    /// <summary>Number of recognized explicit Deny overrides.</summary>
+    public int ExplicitDenyCount { get; init; }
+
+    /// <summary>Number of permissions that currently inherit the role.</summary>
+    public int InheritedCount { get; init; }
+
+    /// <summary>True when Customize Permissions can open for this employee.</summary>
+    public bool CanCustomize { get; init; }
+
     /// <summary>Number of calculated effective permissions.</summary>
     public int EffectivePermissionCount { get; init; }
 

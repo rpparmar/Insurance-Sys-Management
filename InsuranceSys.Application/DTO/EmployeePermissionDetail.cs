@@ -1,3 +1,5 @@
+using InsuranceSys.Domain.Enums;
+
 namespace InsuranceSys.Application.DTO
 {
     /// <summary>
@@ -11,11 +13,17 @@ namespace InsuranceSys.Application.DTO
         /// <summary>True when the assigned role stores a recognized grant for this permission.</summary>
         public bool IsGrantedByRole { get; init; }
 
-        /// <summary>True when the employee currently inherits this permission.</summary>
+        /// <summary>Inherit, Allow, or Deny for this employee.</summary>
+        public EmployeePermissionOverrideState OverrideState { get; init; }
+
+        /// <summary>True when the employee currently has this permission.</summary>
         public bool IsEffective { get; init; }
 
         /// <summary>Granted, not granted, or configured but unavailable.</summary>
         public EmployeePermissionAvailability Availability { get; init; }
+
+        /// <summary>Calculated source of the current result.</summary>
+        public EmployeePermissionSource Source { get; init; }
 
         /// <summary>Human-readable source of the grant, or None.</summary>
         public string PermissionSource { get; init; } = string.Empty;

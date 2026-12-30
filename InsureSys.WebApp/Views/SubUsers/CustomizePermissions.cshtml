@@ -1,0 +1,259 @@
+@using InsuranceSys.Domain
+@model Insurancesys.web.Models.EmployeePermissionCustomizeViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Constants.EmployeePermissionOverrides.PageTitle;
+}
+<!--begin::Subheader-->
+<div class="subheader py-2 py-lg-4 subheader-solid" id="kt_subheader">
+    <div class="container-fluid d-flex align-items-center justify-content-between flex-wrap flex-sm-nowrap">
+        <div class="d-flex align-items-center flex-wrap mr-1 justify-content-between w-100">
+            <div class="d-flex align-items-baseline mr-5">
+                <ul class="breadcrumb breadcrumb-transparent breadcrumb-dot font-weight-bold p-0 my-2 font-size-sm">
+                    <li class="breadcrumb-item">
+                        <a asp-controller="SubUsers" asp-action="SubUsersList" class="text-muted">Sub Users</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <h5 class="text-dark font-weight-bold my-2 mr-5">Customize Permissions</h5>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-toolbar">
+                <a asp-controller="SubUsers" asp-action="ViewPermissions" asp-route-id="@Model.EmployeeUserId" class="btn btn-light-primary font-weight-bolder mr-2">
+                    View Permissions
+                </a>
+                <a asp-controller="SubUsers" asp-action="SubUsersList" class="btn btn-light-primary font-weight-bolder">
+                    Back to Sub Users
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+<!--end::Subheader-->
+
+<div class="d-flex flex-column-fluid">
+    <div class="container-fluid">
+        @Html.AntiForgeryToken()
+        @if (Model.RetrievalFailed)
+        {
+            <div class="alert alert-custom alert-light-danger fade show mb-5" role="alert">
+                <div class="alert-icon"><i class="flaticon-warning"></i></div>
+                <div class="alert-text">@Model.RetrievalFailureMessage</div>
+            </div>
+        }
+        else
+        {
+            <div class="card card-custom gutter-b">
+                <div class="card-body py-5">
+                    <div class="d-flex flex-wrap justify-content-between">
+                        <div class="mb-3 mr-5">
+                            <div class="text-muted font-size-sm">Employee Name</div>
+                            <div class="font-weight-bolder font-size-h5 text-break">@Model.EmployeeDisplayName</div>
+                        </div>
+                        <div class="mb-3 mr-5">
+                            <div class="text-muted font-size-sm">Username</div>
+                            <div class="font-weight-bolder text-break">@Model.Username</div>
+                        </div>
+                        <div class="mb-3 mr-5">
+                            <div class="text-muted font-size-sm">Account Status</div>
+                            @if (Model.EmployeeIsActive)
+                            {
+                                <span class="label font-weight-bold label-lg label-light-primary label-inline">Active</span>
+                            }
+                            else
+                            {
+                                <span class="label font-weight-bold label-lg label-light-danger label-inline">Inactive</span>
+                            }
+                        </div>
+                        <div class="mb-3 mr-5">
+                            <div class="text-muted font-size-sm">Assigned Role</div>
+                            <div class="font-weight-bolder text-break">@Model.AssignedRoleName</div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="text-muted font-size-sm">Role Status</div>
+                            @if (Model.AssignedRoleIsActive)
+                            {
+                                <span class="label font-weight-bold label-lg label-light-primary label-inline">Active</span>
+                            }
+                            else
+                            {
+                                <span class="label font-weight-bold label-lg label-light-warning label-inline">Inactive</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="alert alert-custom alert-light-primary fade show mb-5" role="alert">
+                <div class="alert-icon"><i class="flaticon-information"></i></div>
+                <div class="alert-text">@Constants.EmployeePermissionOverrides.CustomizeNotice</div>
+            </div>
+            @if (!Model.CanEdit)
+            {
+                <div class="alert alert-custom alert-light-warning fade show mb-5" role="alert">
+                    <div class="alert-icon"><i class="flaticon-warning"></i></div>
+                    <div class="alert-text">
+                        @(Model.AssignedRoleId <= 0
+                            ? Constants.EmployeePermissionOverrides.UnassignedReadOnly
+                            : Constants.EmployeePermissionOverrides.InactiveReadOnly)
+                    </div>
+                </div>
+            }
+            @foreach (var warning in Model.ConfigurationWarnings)
+            {
+                <div class="alert alert-custom alert-light-warning fade show mb-5" role="alert">
+                    <div class="alert-icon"><i class="flaticon-warning"></i></div>
+                    <div class="alert-text">@warning</div>
+                </div>
+            }
+            @if (Model.ObsoleteOverrideCodes.Count > 0)
+            {
+                <div class="alert alert-custom alert-light-warning fade show mb-5" role="alert">
+                    <div class="alert-icon"><i class="flaticon-warning"></i></div>
+                    <div class="alert-text">@Constants.EmployeePermissionOverrides.ObsoleteOverrideWarning</div>
+                </div>
+            }
+
+            <div class="card card-custom gutter-b">
+                <div class="card-body py-5">
+                    <div class="d-flex flex-wrap">
+                        <div class="mr-8 mb-2"><span class="text-muted">Available:</span> <span class="font-weight-bolder" id="countAvailable">@Model.TotalPermissions</span></div>
+                        <div class="mr-8 mb-2"><span class="text-muted">Inherited:</span> <span class="font-weight-bolder" id="countInherited">@Model.InheritedCount</span></div>
+                        <div class="mr-8 mb-2"><span class="text-muted">Explicit Allow:</span> <span class="font-weight-bolder" id="countAllow">@Model.ExplicitAllowCount</span></div>
+                        <div class="mr-8 mb-2"><span class="text-muted">Explicit Deny:</span> <span class="font-weight-bolder" id="countDeny">@Model.ExplicitDenyCount</span></div>
+                        <div class="mb-2"><span class="text-muted">Effective grants:</span> <span class="font-weight-bolder" id="countEffective">@Model.EffectivePermissionCount</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card card-custom">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap align-items-center mb-4">
+                        <input type="text" class="form-control mr-3 mb-2" id="txtOverrideSearch" placeholder="Search module, name, description, or code" style="max-width: 320px;" />
+                        <select class="form-control mr-3 mb-2" id="drpOverrideFilter" style="max-width: 260px;">
+                            <option value="all">All</option>
+                            <option value="inherited">Inherited</option>
+                            <option value="overridden">Overridden</option>
+                            <option value="allow">Explicitly Allowed</option>
+                            <option value="deny">Explicitly Denied</option>
+                            <option value="effective">Effective Grants</option>
+                            <option value="unavailable">Configured but Unavailable</option>
+                        </select>
+                        <button type="button" class="btn btn-light-primary font-weight-bolder mr-2 mb-2" id="btnExpandOverrideModules">Expand All</button>
+                        <button type="button" class="btn btn-light-primary font-weight-bolder mr-2 mb-2" id="btnCollapseOverrideModules">Collapse All</button>
+                        @if (Model.CanReset)
+                        {
+                            <button type="button" class="btn btn-light-danger font-weight-bolder mb-2" id="btnResetAllOverrides">Reset All Overrides</button>
+                        }
+                    </div>
+
+                    @foreach (var module in Model.Modules)
+                    {
+                        <div class="card card-custom gutter-b js-override-module" data-module-key="@module.ModuleKey" data-module-name="@module.DisplayName">
+                            <div class="card-header">
+                                <div class="card-title">
+                                    <button type="button" class="btn btn-link font-weight-bolder js-toggle-override-module" data-module-key="@module.ModuleKey" aria-expanded="true">@module.DisplayName</button>
+                                    <span class="text-muted ml-3 js-module-counts" data-module-key="@module.ModuleKey"></span>
+                                </div>
+                                @if (Model.CanEdit)
+                                {
+                                    <div class="card-toolbar">
+                                        <button type="button" class="btn btn-sm btn-light-primary js-reset-module" data-module-key="@module.ModuleKey">Reset Module Overrides</button>
+                                    </div>
+                                }
+                            </div>
+                            <div class="card-body js-override-module-body" data-module-key="@module.ModuleKey">
+                                <div class="table-responsive">
+                                    <table class="table table-head-custom">
+                                        <thead>
+                                            <tr>
+                                                <th>Permission</th>
+                                                <th>Role Default</th>
+                                                <th>Individual Override</th>
+                                                <th>Effective Access</th>
+                                                <th>Reason</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var permission in module.Permissions)
+                                            {
+                                                <tr class="js-override-row"
+                                                    data-permission-code="@permission.Code"
+                                                    data-permission-name="@permission.DisplayName"
+                                                    data-permission-description="@permission.Description"
+                                                    data-module-key="@permission.ModuleKey"
+                                                    data-module-name="@permission.ModuleName"
+                                                    data-role-granted="@(permission.IsGrantedByRole ? "true" : "false")"
+                                                    data-override-state="@permission.OverrideState"
+                                                    data-effective="@(permission.IsEffective ? "true" : "false")"
+                                                    data-unavailable="@(permission.IsUnavailable ? "true" : "false")">
+                                                    <td>
+                                                        <div class="font-weight-bold">@permission.DisplayName</div>
+                                                        <div class="text-muted font-size-sm">@permission.Description</div>
+                                                        <div class="text-muted font-size-sm">@permission.Code</div>
+                                                    </td>
+                                                    <td class="js-role-default">@(permission.IsGrantedByRole ? "Granted" : "Not Granted")</td>
+                                                    <td>
+                                                        <select class="form-control form-control-sm js-override-state" @(Model.CanEdit ? null : "disabled") aria-label="Override for @permission.DisplayName">
+                                                            @if (permission.OverrideState == "Inherit")
+                                                            {
+                                                                <option value="Inherit" selected>Inherit</option>
+                                                            }
+                                                            else
+                                                            {
+                                                                <option value="Inherit">Inherit</option>
+                                                            }
+                                                            @if (permission.OverrideState == "Allow")
+                                                            {
+                                                                <option value="Allow" selected>Allow</option>
+                                                            }
+                                                            else
+                                                            {
+                                                                <option value="Allow">Allow</option>
+                                                            }
+                                                            @if (permission.OverrideState == "Deny")
+                                                            {
+                                                                <option value="Deny" selected>Deny</option>
+                                                            }
+                                                            else
+                                                            {
+                                                                <option value="Deny">Deny</option>
+                                                            }
+                                                        </select>
+                                                    </td>
+                                                    <td class="js-effective-access">@(permission.IsEffective ? "Granted" : (permission.IsUnavailable ? "Unavailable" : "Not Granted"))</td>
+                                                    <td class="js-override-reason">@permission.Explanation</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="d-flex justify-content-end mt-4">
+                        <button type="button" class="btn btn-primary font-weight-bolder" id="btnSaveOverrides" disabled>Save</button>
+                    </div>
+                </div>
+            </div>
+
+            <script type="application/json" id="employeeOverrideDependencyData">@Html.Raw(Model.DependencyMetadataJson)</script>
+            <input type="hidden" id="overrideEmployeeUserId" value="@Model.EmployeeUserId" />
+            <input type="hidden" id="overrideRoleId" value="@Model.AssignedRoleId" />
+            <input type="hidden" id="overrideAssignmentRowVersion" value="@Model.AssignmentRowVersion" />
+            <input type="hidden" id="overrideRoleRowVersion" value="@Model.RoleRowVersion" />
+            <input type="hidden" id="overrideRevision" value="@Model.OverrideRevision" />
+            <input type="hidden" id="overrideCatalogueVersion" value="@Model.CatalogueVersion" />
+            <input type="hidden" id="overrideOriginalCodes" value="@string.Join(",", Model.OriginalOverrideCodes)" />
+            <input type="hidden" id="overrideCanEdit" value="@(Model.CanEdit ? "true" : "false")" />
+        }
+    </div>
+</div>
+
+@section Scripts {
+    @if (!Model.RetrievalFailed)
+    {
+        <script src="~/js/pages/subusersmaster/employee-permission-overrides.min.js" asp-append-version="true"></script>
+    }
+}

@@ -964,6 +964,90 @@ namespace InsuranceSys.Domain
         }
 
         /// <summary>
+        /// Labels and messages for employee-level permission overrides.
+        /// </summary>
+        public static class EmployeePermissionOverrides
+        {
+            /// <summary>Listing action label and tooltip.</summary>
+            public const string CustomizePermissions = "Customize Permissions";
+
+            /// <summary>Customization page title.</summary>
+            public const string PageTitle = "Customize Employee Permissions";
+
+            /// <summary>Informational banner. Enforcement is a later phase.</summary>
+            public const string CustomizeNotice = "Changes on this page apply to this employee only. The assigned role and colleagues who share that role stay unchanged. Application-wide permission enforcement will be introduced in Phase 11.";
+
+            /// <summary>Shown when the employee cannot be customized because no role is assigned.</summary>
+            public const string UnassignedReadOnly = "This employee has no assigned role. Assign an active role before customizing permissions.";
+
+            /// <summary>Shown when the employee or role is inactive and editing is suppressed.</summary>
+            public const string InactiveReadOnly = "Permission editing is unavailable while the employee or assigned role is inactive. A confirmed reset can still remove stored overrides.";
+
+            /// <summary>Shown after a successful override save.</summary>
+            public const string Saved = "Employee permission overrides saved successfully.";
+
+            /// <summary>Shown after a successful complete reset.</summary>
+            public const string Reset = "Employee permission overrides were reset. The employee now inherits the assigned role.";
+
+            /// <summary>Shown when the submitted overrides match the stored collection.</summary>
+            public const string Unchanged = "No permission override changes were detected.";
+
+            /// <summary>Shown when a save uses a stale assignment, role, override, or catalogue token.</summary>
+            public const string ConcurrencyConflict = "This employee's permission configuration has been changed by another user. Reload the page and try again.";
+
+            /// <summary>Shown when the submitted catalogue version does not match the running catalogue.</summary>
+            public const string CatalogChanged = "The permission catalogue has changed. Please reload the latest permissions before saving.";
+
+            /// <summary>Shown when the save request is missing required values or a complete snapshot.</summary>
+            public const string InvalidRequest = "The permission overrides could not be saved. Please reload the page and try again.";
+
+            /// <summary>Shown when one or more submitted codes or states are not valid.</summary>
+            public const string InvalidSelection = "One or more permission overrides are not valid. Please reload the page and try again.";
+
+            /// <summary>Shown when an explicit Allow is missing prerequisites. {0} lists the missing pairs.</summary>
+            public const string MissingDependencies = "The permission overrides are missing required permissions. {0}";
+
+            /// <summary>One missing prerequisite in a save rejection. {0} dependent name; {1} missing prerequisite name.</summary>
+            public const string MissingDependencyItem = "{0} requires {1}.";
+
+            /// <summary>Shown when every stored override would be removed without confirmation.</summary>
+            public const string ResetAllRequired = "Confirm that you want to remove all permission overrides for this employee.";
+
+            /// <summary>Shown when a save or reset cannot be completed.</summary>
+            public const string SaveFailure = "Unable to save employee permission overrides.";
+
+            /// <summary>Shown when the employee cannot receive override changes.</summary>
+            public const string InvalidTarget = "This employee cannot receive permission override changes.";
+
+            /// <summary>Shown when customization information cannot be retrieved.</summary>
+            public const string RetrievalFailure = "Employee permission overrides could not be loaded. The page does not assume that access is granted or unassigned.";
+
+            /// <summary>Permission source when the employee inherits a role grant.</summary>
+            public const string InheritedAllow = "Inherited from Role";
+
+            /// <summary>Permission source when the role does not grant the permission and no override exists.</summary>
+            public const string InheritedNotGranted = "Not granted by Role";
+
+            /// <summary>Permission source when the employee has an explicit Allow.</summary>
+            public const string ExplicitAllow = "Explicit Allow";
+
+            /// <summary>Permission source when the employee has an explicit Deny.</summary>
+            public const string ExplicitDeny = "Explicit Deny";
+
+            /// <summary>Shown when stored overrides include codes that are no longer in the catalogue.</summary>
+            public const string ObsoleteOverrideWarning = "Some historical permission overrides are no longer available. They are excluded from effective access and stay stored until a confirmed complete reset.";
+
+            /// <summary>Shown when an explicit Allow is missing prerequisites after a role change.</summary>
+            public const string MissingAllowPrerequisiteWarning = "Some explicit Allow overrides are missing required permissions. Those items stay unavailable until the missing prerequisites are allowed or inherited.";
+
+            /// <summary>Reassignment warning. {0} is the current override count.</summary>
+            public const string ReassignmentOverrideWarning = "This employee has {0} permission override(s). Changing the role clears those overrides unless you deliberately retain selected exceptions.";
+
+            /// <summary>Unassignment warning. {0} is the current override count.</summary>
+            public const string UnassignmentOverrideWarning = "Removing the assigned role also removes {0} permission override(s). A later assignment starts with inheritance only.";
+        }
+
+        /// <summary>
         /// Limits and developer-facing validation messages for the centralized permission catalogue.
         /// </summary>
         public static class PermissionCatalog

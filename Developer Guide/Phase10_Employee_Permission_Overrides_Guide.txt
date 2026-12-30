@@ -1,0 +1,1206 @@
+T-124 Employee-level permission overrides
+Phase 10 — Employee-Level Permission Overrides
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the screens as they are implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+20.1 Feature overview
+============================================================
+
+What inheritance means
+- Inherit follows the assigned role.
+- Inherit stores no override row.
+
+What explicit Allow and Deny mean
+- Allow stores IsAllowed = 1 even when the role already grants the permission.
+- Deny stores IsAllowed = 0 even when the role does not grant the permission.
+- Explicit decisions stay stored until an administrator restores Inherit, confirms a reset, or a lifecycle cleanup removes them.
+
+How two employees can share a role and still differ
+- Role grants stay on the role.
+- Overrides belong to one employee.
+- Changing one employee does not change colleagues who share the role.
+
+How dependencies work
+- Provisional grants = (role grants UNION explicit Allows) EXCEPT explicit Denies.
+- A permission is effective only when every required prerequisite is also effective.
+- The application never adds missing prerequisites silently.
+
+How reassignment and reset work
+- Changing or removing a role clears overrides by default after confirmation.
+- Selected exceptions can be retained only when they remain valid on the new role.
+- Reset All restores inheritance after confirmation and Save.
+
+Why these results are not yet enforcement
+- Phase 10 calculates and stores overrides.
+- Application-wide permission enforcement starts in Phase 11.
+- Existing employee business access is unchanged in this phase.
+
+============================================================
+20.2 Prerequisites
+============================================================
+
+- Phases 01 through 09 are already deployed.
+- Required AgencyAdmin account.
+- Required Agent account.
+- Two test agencies.
+- Active and inactive employees.
+- Active and inactive roles.
+- An unassigned employee.
+- Existing tenant deployment order: run 024_AgencyRoles.sql, 025_AgencyRole_GetAll_RowVersion.sql, 026_AgencyRolePermissions.sql, 027_AgencyUserRoles.sql, then 028_AgencyUserPermissionOverrides.sql by hand. Startup does not run these scripts.
+
+Suggested test employees:
+- Rahul Patel — Sales Executive
+- Amit Shah — Sales Executive
+- Priya Joshi — Back Office
+- Neha Sharma — Unassigned
+- Vikram Singh — Inactive employee
+
+Worked comparison:
+- Sales Executive grants Customers.View, Customers.Create, Customers.Edit, Leads.View, and Policies.View.
+- Rahul Patel receives an explicit Allow for Customers.Export after Customers.View is available.
+- Amit Shah receives an explicit Deny for Customers.Edit.
+- Both employees keep the same role. Their effective permissions differ.
+
+============================================================
+20.3 Test cases
+============================================================
+
+Test Case ID: TC-01
+Test Case Name: Open Customize Permissions.
+Preconditions: AgencyAdmin is signed in and an eligible employee exists.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open Manage users and click Customize Permissions for an eligible employee.
+Expected Result: The Customize Employee Permissions page opens as a full page.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-02
+Test Case Name: Verify employee and assigned role information.
+Preconditions: The customization page is open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Inspect the employee card.
+Expected Result: Employee name, username, account status, assigned role, and role status are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-03
+Test Case Name: Verify existing employees initially inherit permissions.
+Preconditions: The employee has no stored overrides.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Inspect Individual Override for every permission.
+Expected Result: Every permission shows Inherit.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-04
+Test Case Name: Explicitly allow an ungranted permission.
+Preconditions: The assigned role does not grant Customers.Export or another ungranted permission whose prerequisites can be satisfied.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Set that permission to Allow, confirm any required prerequisites, and save.
+Expected Result: The override is stored as Allow and the permission becomes effective when prerequisites are met.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-05
+Test Case Name: Explicitly deny a granted permission.
+Preconditions: The assigned role grants Customers.View.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Set Customers.View to Deny and save.
+Expected Result: The override is stored as Deny and Customers.View is not effective.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-06
+Test Case Name: Change Allow to Deny.
+Preconditions: An explicit Allow is stored.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change that permission to Deny and save.
+Expected Result: The stored row changes to Deny and Modified audit fields are written.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-07
+Test Case Name: Change Deny to Allow.
+Preconditions: An explicit Deny is stored.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change that permission to Allow, confirm prerequisites if needed, and save.
+Expected Result: The stored row changes to Allow.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-08
+Test Case Name: Restore Allow to Inherit.
+Preconditions: An explicit Allow is stored.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Set the permission to Inherit and save.
+Expected Result: The override row is removed and the role default applies again.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-09
+Test Case Name: Restore Deny to Inherit.
+Preconditions: An explicit Deny is stored.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Set the permission to Inherit and save.
+Expected Result: The override row is removed and the role default applies again.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-10
+Test Case Name: Save multiple overrides.
+Preconditions: The customization page is open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change several permissions and save once.
+Expected Result: All intended overrides are stored in one change set.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-11
+Test Case Name: Reopen and verify persisted overrides.
+Preconditions: Overrides were saved.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Reopen Customize Permissions.
+Expected Result: The saved Allow and Deny values are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-12
+Test Case Name: Verify unchanged records retain audit information.
+Preconditions: Several overrides exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change one override and save.
+Expected Result: Unchanged override rows keep their original CreatedOn and CreatedByUserId.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-13
+Test Case Name: Verify identical role and override states remain explicitly stored.
+Preconditions: The role already grants Customers.View.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Set Customers.View to Allow and save.
+Expected Result: An Allow row remains stored even though it matches the role.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-14
+Test Case Name: Verify no-change submission.
+Preconditions: The page is open and nothing is changed.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Attempt to save.
+Expected Result: Save stays disabled, or a no-change result writes no rows, timestamps, revision, or audit.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-15
+Test Case Name: Verify duplicate submission prevention.
+Preconditions: Unsaved changes exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Click Save twice quickly.
+Expected Result: Only one save request is processed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-16
+Test Case Name: Assign two employees to the same role.
+Preconditions: Two active employees exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Assign both to Sales Executive.
+Expected Result: Both employees share the same role grants.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-17
+Test Case Name: Grant an additional permission to one employee.
+Preconditions: Two employees share a role.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Allow an extra permission for the first employee only.
+Expected Result: The first employee receives the extra permission after save.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-18
+Test Case Name: Verify the other employee is unaffected.
+Preconditions: TC-17 is complete.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open the second employee's preview.
+Expected Result: The second employee still inherits only the role grants.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-19
+Test Case Name: Deny a permission to one employee.
+Preconditions: Two employees share a role that grants Customers.View.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Deny Customers.View for the first employee.
+Expected Result: The first employee loses Customers.View.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-20
+Test Case Name: Verify the assigned role remains unchanged.
+Preconditions: TC-19 is complete.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open Manage Permissions for the shared role.
+Expected Result: Role grants are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-21
+Test Case Name: Modify inherited role permissions.
+Preconditions: An employee inherits a role.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change the role grants and reopen the employee preview.
+Expected Result: Inherited permissions follow the new role grants.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-22
+Test Case Name: Verify explicit Allow survives role grant removal.
+Preconditions: An employee has an explicit Allow.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Remove that grant from the role.
+Expected Result: The employee remains allowed, subject to prerequisites.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-23
+Test Case Name: Verify explicit Deny survives a new role grant.
+Preconditions: An employee has an explicit Deny.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Add that grant to the role.
+Expected Result: The employee remains denied.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-24
+Test Case Name: Verify inheritance follows role changes.
+Preconditions: An employee has Inherit for a permission.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Grant or revoke that permission on the role.
+Expected Result: The inherited result follows the role.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-25
+Test Case Name: Verify role cloning excludes employee overrides.
+Preconditions: An employee has overrides.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Clone the assigned role.
+Expected Result: The clone copies role grants only. Employee overrides are not copied.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-26
+Test Case Name: Allow a permission with missing prerequisites.
+Preconditions: Customers.Edit is not inherited and Customers.View is missing.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Set Customers.Edit to Allow.
+Expected Result: The page lists the missing prerequisites and asks for confirmation.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-27
+Test Case Name: Confirm prerequisite grants.
+Preconditions: TC-26 confirmation is shown.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Confirm the proposed Allows and save.
+Expected Result: Only required explicit Allows that inheritance does not satisfy are added.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-28
+Test Case Name: Cancel prerequisite grants.
+Preconditions: TC-26 confirmation is shown.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Cancel.
+Expected Result: The previous selection is restored and nothing is saved.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-29
+Test Case Name: Deny a required prerequisite.
+Preconditions: Customers.Edit is inherited.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Deny Customers.View and save.
+Expected Result: Customers.Edit becomes unavailable. No extra dependent Deny rows are stored.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-30
+Test Case Name: Verify dependent inherited permissions become unavailable.
+Preconditions: TC-29 is complete.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Inspect Customers.Edit.
+Expected Result: Effective access is unavailable because the prerequisite is denied.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-31
+Test Case Name: Verify conflicts with existing explicit Allow.
+Preconditions: Customers.Edit is an explicit Allow and Customers.View is inherited.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Deny Customers.View.
+Expected Result: The page shows the conflicting Allow and asks to reset it or cancel.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-32
+Test Case Name: Verify multi-level dependency resolution.
+Preconditions: Policies.EditPremium requires Policies.Edit and Policies.ViewPremium.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Allow Policies.EditPremium.
+Expected Result: All missing ancestors are listed before confirmation.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-33
+Test Case Name: Verify cross-module dependencies.
+Preconditions: A permission depends on another module.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Allow the dependent permission.
+Expected Result: The cross-module prerequisite is included in the confirmation.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-34
+Test Case Name: Verify missing prerequisites after role changes.
+Preconditions: An explicit Allow exists.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Remove a required role grant.
+Expected Result: The Allow stays stored but becomes unavailable. The page warns and does not rewrite the row.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-35
+Test Case Name: Verify server-side rejection of invalid combinations.
+Preconditions: An Allow is missing prerequisites.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Submit the incomplete snapshot.
+Expected Result: The server rejects the save and keeps the user's edits.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-36
+Test Case Name: Verify unrelated permissions remain unchanged.
+Preconditions: Several overrides exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change one permission and save.
+Expected Result: Unrelated overrides and role grants stay the same.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-37
+Test Case Name: Search by module.
+Preconditions: The customization page is open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Search for a module name.
+Expected Result: Matching module permissions are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-38
+Test Case Name: Search by permission description.
+Preconditions: The customization page is open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Search for text from a permission description.
+Expected Result: Matching permissions are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-39
+Test Case Name: Filter overridden permissions.
+Preconditions: Allow and Deny overrides exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Choose Overridden.
+Expected Result: Only Allow and Deny rows are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-40
+Test Case Name: Filter explicitly allowed permissions.
+Preconditions: An Allow override exists.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Choose Explicitly Allowed.
+Expected Result: Only Allow rows are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-41
+Test Case Name: Filter explicitly denied permissions.
+Preconditions: A Deny override exists.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Choose Explicitly Denied.
+Expected Result: Only Deny rows are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-42
+Test Case Name: Filter unavailable configurations.
+Preconditions: A configured permission is missing a prerequisite.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Choose Configured but Unavailable.
+Expected Result: Unavailable rows are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-43
+Test Case Name: Reset one permission.
+Preconditions: An override exists.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Set that permission to Inherit.
+Expected Result: The pending state returns to Inherit. Save is still required.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-44
+Test Case Name: Reset one module.
+Preconditions: A module has overrides.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Click Reset Module Overrides and confirm.
+Expected Result: Only that module returns to Inherit in the pending selection.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-45
+Test Case Name: Reset all overrides.
+Preconditions: Overrides exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Click Reset All Overrides, confirm, then save.
+Expected Result: All stored overrides are removed after save.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-46
+Test Case Name: Cancel Reset All.
+Preconditions: Overrides exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Click Reset All Overrides and cancel.
+Expected Result: Nothing changes.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-47
+Test Case Name: Verify filtered selections remain preserved.
+Preconditions: A filter is active and unsaved changes exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change the filter.
+Expected Result: Hidden pending selections are kept.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-48
+Test Case Name: Verify collapsed selections remain preserved.
+Preconditions: A module is collapsed and unsaved changes exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Expand the module.
+Expected Result: The pending selections are still present.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-49
+Test Case Name: Verify pending change calculations.
+Preconditions: Unsaved changes exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Inspect the live totals.
+Expected Result: Inherited, Allow, Deny, and effective counts match the pending selection.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-50
+Test Case Name: Verify unsaved navigation confirmation.
+Preconditions: Unsaved changes exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Try to leave the page.
+Expected Result: The browser warns before discarding unsaved edits.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-51
+Test Case Name: Attempt customization for an unassigned employee.
+Preconditions: An employee has no assigned role.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open View Permissions, then try Customize Permissions.
+Expected Result: Editing is suppressed and the page explains that a role must be assigned.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-52
+Test Case Name: Deactivate an employee with overrides.
+Preconditions: An employee has overrides.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Deactivate the employee and open the preview.
+Expected Result: Overrides remain stored and effective grants are zero.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-53
+Test Case Name: Reactivate an employee with overrides.
+Preconditions: TC-52 is complete.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Reactivate the employee.
+Expected Result: Effective permissions are recalculated from current role grants and valid overrides.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-54
+Test Case Name: Deactivate an assigned role.
+Preconditions: Employees with overrides are assigned to the role.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Deactivate the role.
+Expected Result: Overrides remain stored and effective grants are zero.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-55
+Test Case Name: Reactivate an assigned role.
+Preconditions: TC-54 is complete.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Reactivate the role.
+Expected Result: Effective permissions are recalculated. No new grants are written.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-56
+Test Case Name: Change employee role and reset overrides.
+Preconditions: An employee has overrides.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change the role and confirm the default clear.
+Expected Result: Overrides are removed and the new role starts with inheritance.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-57
+Test Case Name: Change employee role and retain selected overrides.
+Preconditions: An employee has overrides that remain valid on the new role.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change the role and retain selected codes.
+Expected Result: Only the approved overrides remain.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-58
+Test Case Name: Cancel role reassignment.
+Preconditions: The Edit user form is open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change the role and cancel the confirmation.
+Expected Result: The original role and overrides stay unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-59
+Test Case Name: Reject invalid retained overrides.
+Preconditions: A retained Allow would miss prerequisites on the new role.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Submit the reassignment with that retained code.
+Expected Result: The reassignment is rejected and the original configuration stays.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-60
+Test Case Name: Remove employee role assignment.
+Preconditions: An employee has overrides.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Remove the assigned role and confirm.
+Expected Result: Overrides are removed before the mapping.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-61
+Test Case Name: Verify subsequent assignment starts with inheritance.
+Preconditions: TC-60 is complete.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Assign a role again.
+Expected Result: The employee inherits the new role and has no restored historical overrides.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-62
+Test Case Name: Delete an employee with overrides.
+Preconditions: An employee has overrides.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Delete the employee.
+Expected Result: Overrides and the assignment are removed together.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-63
+Test Case Name: Verify historical audit preservation.
+Preconditions: Override changes were saved earlier.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Delete or unassign the employee.
+Expected Result: Earlier audit rows remain.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-64
+Test Case Name: Verify unrelated employee editing preserves overrides.
+Preconditions: An employee has overrides.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Edit the employee name and save without changing the role.
+Expected Result: Overrides stay unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-65
+Test Case Name: Verify assigned role deletion remains restricted.
+Preconditions: A role still has assignments.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Try to delete the role.
+Expected Result: Deletion is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-66
+Test Case Name: Open customization in two tabs.
+Preconditions: An eligible employee exists.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open Customize Permissions in two tabs.
+Expected Result: Both tabs load the same revision and tokens.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-67
+Test Case Name: Verify stale override changes are rejected.
+Preconditions: Two tabs are open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Save in the first tab, then save in the second.
+Expected Result: The second save is rejected with reload advice.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-68
+Test Case Name: Verify concurrent initial override inserts.
+Preconditions: No overrides exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Save different first overrides from two tabs.
+Expected Result: One save succeeds and the other is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-69
+Test Case Name: Verify reset and modification conflicts.
+Preconditions: Overrides exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Reset in one tab and save a change in the other.
+Expected Result: The later stale write is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-70
+Test Case Name: Verify stale assignment rejection.
+Preconditions: The customization page is open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change the employee role in another tab, then save overrides.
+Expected Result: The save is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-71
+Test Case Name: Verify stale role permission configuration rejection.
+Preconditions: The customization page is open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change the role grants, then save overrides.
+Expected Result: The save is rejected because the role token changed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-72
+Test Case Name: Verify stale catalogue version rejection.
+Preconditions: A page was opened against an older catalogue fingerprint.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Submit that old catalogue version.
+Expected Result: The save is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-73
+Test Case Name: Verify transaction rollback during controlled persistence failure.
+Preconditions: A development fixture can fail the tenant write.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Save overrides while the fixture fails.
+Expected Result: No partial override, revision, or audit write remains.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-74
+Test Case Name: Verify no audit entries after failed operations.
+Preconditions: A save fails validation or persistence.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Inspect AgencyPermissionAuditLog.
+Expected Result: No new override audit rows exist for the failed attempt.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-75
+Test Case Name: Verify malformed collections cannot clear all overrides.
+Preconditions: Overrides exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Submit a missing or truncated override collection.
+Expected Result: The request is rejected and stored overrides remain.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-76
+Test Case Name: Verify AgencyAdmin can customize employees.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open Customize Permissions for an employee of the same agency.
+Expected Result: The page opens.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-77
+Test Case Name: Verify Agent cannot customize their own permissions.
+Preconditions: An Agent is signed in.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open /SubUsers/CustomizePermissions/{id} for their own id.
+Expected Result: Access is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-78
+Test Case Name: Verify Agent cannot customize another employee.
+Preconditions: An Agent is signed in.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open Customize Permissions for another employee.
+Expected Result: Access is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-79
+Test Case Name: Verify SuperAdmin access is rejected.
+Preconditions: SuperAdmin is signed in.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open Customize Permissions.
+Expected Result: Access is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-80
+Test Case Name: Verify anonymous access is rejected.
+Preconditions: No user is signed in.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open Customize Permissions.
+Expected Result: The caller is redirected to sign in.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-81
+Test Case Name: Verify cross-agency employee access is rejected.
+Preconditions: AgencyAdmin of agency A is signed in.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open Customize Permissions for an employee of agency B.
+Expected Result: The employee is treated as not found.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-82
+Test Case Name: Verify matching RoleIds across agencies remain independent.
+Preconditions: Two agencies have roles with the same RoleId values.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Customize an employee in one agency.
+Expected Result: The other agency's employees and overrides are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-83
+Test Case Name: Verify invalid permission identifiers are rejected.
+Preconditions: The customization page is open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Submit an unknown permission code.
+Expected Result: The save is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-84
+Test Case Name: Verify protected administrative permissions cannot be granted.
+Preconditions: The customization page is open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Submit a code that is not an employee-delegable catalogue permission.
+Expected Result: The save is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-85
+Test Case Name: Verify requests missing a valid anti-forgery token are rejected.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. POST SavePermissionOverrides without a valid anti-forgery token.
+Expected Result: The request is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-86
+Test Case Name: Verify Phase 09 preview displays individual overrides.
+Preconditions: An employee has Allow and Deny overrides.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Open View Permissions.
+Expected Result: Role Default, Individual Override, Effective Access, source, and reason are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-87
+Test Case Name: Verify preview and customization produce equivalent effective permissions.
+Preconditions: An employee has overrides.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Compare View Permissions and Customize Permissions.
+Expected Result: Both pages show the same effective grants.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-88
+Test Case Name: Verify summary counts.
+Preconditions: Overrides exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Inspect the customization totals.
+Expected Result: Available, inherited, Allow, Deny, and effective counts match the rows.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-89
+Test Case Name: Verify override audit events and ChangeSetId grouping.
+Preconditions: A multi-permission save succeeded.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Query AgencyPermissionAuditLog.
+Expected Result: Each actual transition is recorded and the rows share one ChangeSetId.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-90
+Test Case Name: Verify no per-permission database queries.
+Preconditions: The customization page is opened.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Inspect the load path.
+Expected Result: Assignment, grants, and overrides are loaded with bounded queries, not one query per permission.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-91
+Test Case Name: Verify no network requests during individual selection changes.
+Preconditions: The customization page is open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Change several dropdowns.
+Expected Result: No save or lookup request is sent until Save.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-92
+Test Case Name: Verify existing role permission persistence.
+Preconditions: Role grants exist.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Save employee overrides, then reopen Manage Permissions.
+Expected Result: Role grants are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-93
+Test Case Name: Verify role dependency behaviour.
+Preconditions: Manage Permissions is open.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Save a role selection that misses a prerequisite.
+Expected Result: Role dependency validation still rejects the save.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-94
+Test Case Name: Verify assignment lifecycle and cleanup recovery.
+Preconditions: Employee deletion cleanup fails after Master delete.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Retry assignment cleanup.
+Expected Result: Overrides and the leftover mapping are removed after the retry succeeds.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-95
+Test Case Name: Verify existing employee business accessibility remains unchanged.
+Preconditions: An Agent can open customers or policies today.
+Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
+Steps:
+1. Sign in as that Agent after Phase 10 is deployed.
+Expected Result: Business screens behave as they did before Phase 10. Enforcement starts in Phase 11.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+20.4 Read-only verification queries
+============================================================
+
+-- Current assignment and override revision
+SELECT UserId, RoleId, OverrideRevision, AssignedOn, ModifiedOn
+FROM dbo.AgencyUserRoles
+WHERE UserId = 0; -- replace 0 with the test employee UserId
+
+-- Role grants
+SELECT RoleId, PermissionCode
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = 0; -- replace 0 with the assigned RoleId
+
+-- Explicit Allows and Denies
+SELECT UserId, PermissionCode, IsAllowed, CreatedByUserId, CreatedOn, ModifiedByUserId, ModifiedOn
+FROM dbo.AgencyUserPermissionOverrides
+WHERE UserId = 0; -- replace 0 with the test employee UserId
+
+-- Employees without overrides
+SELECT assignment.UserId, assignment.RoleId
+FROM dbo.AgencyUserRoles AS assignment
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM dbo.AgencyUserPermissionOverrides AS overrideRow
+    WHERE overrideRow.UserId = assignment.UserId
+);
+
+-- Duplicate override check. This query should return no rows.
+SELECT UserId, PermissionCode, COUNT(*) AS DuplicateCount
+FROM dbo.AgencyUserPermissionOverrides
+GROUP BY UserId, PermissionCode
+HAVING COUNT(*) > 1;
+
+-- Override counts and revision
+SELECT assignment.UserId, assignment.OverrideRevision, COUNT(overrideRow.PermissionCode) AS OverrideCount
+FROM dbo.AgencyUserRoles AS assignment
+LEFT JOIN dbo.AgencyUserPermissionOverrides AS overrideRow ON overrideRow.UserId = assignment.UserId
+GROUP BY assignment.UserId, assignment.OverrideRevision;
+
+-- Recent override audit rows
+SELECT AuditId, ChangeSetId, RoleId, TargetUserId, PermissionCode, ActionType, PreviousValue, NewValue, ChangedByUserId, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE ActionType IN (
+    'EmployeePermissionAllowed',
+    'EmployeePermissionDenied',
+    'EmployeePermissionInherited',
+    'EmployeePermissionOverridesReset'
+)
+ORDER BY ChangedOn DESC, AuditId DESC;
+
+-- Cleanup after unassignment or deletion. This query should return no rows for the removed employee.
+SELECT UserId, PermissionCode
+FROM dbo.AgencyUserPermissionOverrides
+WHERE UserId = 0; -- replace 0 with the removed employee UserId
+
+Before and after example
+- Before: Sales Executive grants Customers.View. Rahul has no override. Effective Customers.View = inherited grant.
+- After Deny: Rahul has Customers.View / IsAllowed = 0. Role grant is unchanged. Effective Customers.View = denied.
+- After role grant removal: Amit still has an explicit Allow for Customers.Export. The role no longer grants Customers.Export. Amit remains allowed if prerequisites stay effective.
+
+============================================================
+20.5 Troubleshooting
+============================================================
+
+Missing overrides
+- Confirm 028_AgencyUserPermissionOverrides.sql ran on the tenant database.
+- Confirm the employee still has an AgencyUserRoles row. Overrides cannot exist without an assignment.
+
+Inheritance looks wrong
+- Inherit means no override row.
+- An explicit Allow or Deny continues after role grant changes.
+
+Dependency conflicts
+- An Allow that misses prerequisites is rejected on save.
+- A Deny of a prerequisite makes dependents unavailable without storing extra Deny rows.
+
+Concurrency
+- Reload after a stale assignment, role, override revision, or catalogue message.
+- Do not retry the old tokens.
+
+Audit discrepancies
+- Failed, cancelled, unchanged, and unauthorized attempts write no audit rows.
+- Successful transitions share one ChangeSetId.
+
+SQL deployment
+- Run 024, 025, 026, 027, then 028. Do not edit historical scripts or the .bak.
+
+JS minification
+- The page loads employee-permission-overrides.min.js.
+- If the source file changes, regenerate the matching .min.js from bundleconfig.json.

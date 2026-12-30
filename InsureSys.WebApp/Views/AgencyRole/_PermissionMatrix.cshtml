@@ -145,6 +145,9 @@ else if (Model.HasDependencyInconsistencies)
                             <option value="all">All Permissions</option>
                             <option value="granted">Granted</option>
                             <option value="not-granted">Not Granted</option>
+                            <option value="inherited">Inherited</option>
+                            <option value="allow">Individually Allowed</option>
+                            <option value="deny">Individually Denied</option>
                             <option value="unavailable">Configured but Unavailable</option>
                         </select>
                     </div>
@@ -293,6 +296,7 @@ else if (Model.HasDependencyInconsistencies)
                                           data-permission-action="@permission.Action"
                                           data-permission-category="@permission.Category"
                                           data-preview-status="@permission.PreviewStatus"
+                                          data-override-state="@permission.OverrideState"
                                           aria-label="@permission.DisplayName: @previewLabel">
                                         <i class="@previewIcon" aria-hidden="true"></i>
                                         <span class="sr-only">@previewLabel</span>
@@ -406,13 +410,16 @@ else if (Model.HasDependencyInconsistencies)
                                                      data-permission-description="@permission.Description"
                                                      data-module-key="@module.ModuleKey"
                                                      data-module-name="@module.DisplayName"
-                                                     data-preview-status="@permission.PreviewStatus">
+                                                     data-preview-status="@permission.PreviewStatus"
+                                                     data-override-state="@permission.OverrideState">
                                                     <span class="@previewClass mr-2"><i class="@previewIcon" aria-hidden="true"></i></span>
                                                     <span class="font-weight-bold">@permission.DisplayName</span>
                                                 </div>
                                                 <div class="text-muted font-size-sm ml-8">@permission.Description</div>
-                                                <div class="text-muted font-size-sm ml-8">Configured = @configuredLabel</div>
+                                                <div class="text-muted font-size-sm ml-8">Role Default = @configuredLabel</div>
+                                                <div class="text-muted font-size-sm ml-8">Individual Override = @permission.OverrideState</div>
                                                 <div class="text-muted font-size-sm ml-8">Effective = @effectiveLabel</div>
+                                                <div class="text-muted font-size-sm ml-8">Source = @permission.PermissionSource</div>
                                                 <div class="text-muted font-size-sm ml-8">@permission.PreviewExplanation</div>
                                             }
                                             else

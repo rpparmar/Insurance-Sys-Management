@@ -59,6 +59,12 @@ const columnsConfig = [
             var viewPermissions = '<a href="/SubUsers/ViewPermissions/' + id + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3" title="View Permissions" aria-label="View Permissions">' +
                 '<i class="flaticon-eye"></i>' +
                 "</a>";
+            var canCustomize = full && (full.CanCustomizePermissions === true || full.CanCustomizePermissions === "True" || full.CanCustomizePermissions === "true");
+            var customizePermissions = canCustomize
+                ? '<a href="/SubUsers/CustomizePermissions/' + id + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3" title="Customize Permissions" aria-label="Customize Permissions">' +
+                    '<i class="flaticon2-shield"></i>' +
+                    "</a>"
+                : "";
 
             if (isAssignmentLookupFailed(full))
                 return '<span class="text-muted">Unavailable</span>';
@@ -67,6 +73,7 @@ const columnsConfig = [
                 '<i class="flaticon-edit"></i>' +
                 "</a>" +
                 viewPermissions +
+                customizePermissions +
                 '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger" title="Delete" ' +
                 'onclick="confirmSubUserDelete(' + id + ')">' +
                 '<i class="flaticon-delete"></i>' +
@@ -149,19 +156,39 @@ function bindAssignedRoleConfirmation() {
         var originalName = encodeSubUserText(globalvar.originalAssignedRoleName || "Unassigned");
         var selectedName = encodeSubUserText($("#drpAssignedRoleId option:selected").text() || "Unassigned");
         var isRemoval = originalId !== "" && selectedId === "";
+        var overrideCount = Number.parseInt(globalvar.overrideCount || "0", 10) || 0;
+        var overrideNote = overrideCount > 0
+            ? (isRemoval
+                ? " This also removes " + overrideCount + " permission override(s). A later assignment starts with inheritance only."
+                : " This employee has " + overrideCount + " permission override(s). The default is to clear them. You can retain selected exceptions after this confirmation.")
+            : "";
 
         Swal.fire({
             title: isRemoval ? "Remove Role?" : "Change Role?",
-            html: isRemoval
+            html: (isRemoval
                 ? "Remove the assigned role <strong>" + originalName + "</strong> from <strong>" + employeeName + "</strong>? A role can be assigned later."
-                : "Change the assigned role for <strong>" + employeeName + "</strong> from <strong>" + originalName + "</strong> to <strong>" + selectedName + "</strong>?",
+                : "Change the assigned role for <strong>" + employeeName + "</strong> from <strong>" + originalName + "</strong> to <strong>" + selectedName + "</strong>?") + overrideNote,
             icon: "warning",
             showCancelButton: true,
-            confirmButtonText: isRemoval ? "Yes, Remove Role" : "Yes, Change Role",
+            showDenyButton: !isRemoval && overrideCount > 0,
+            confirmButtonText: isRemoval ? "Yes, Remove Role" : "Yes, Change Role and Clear Overrides",
+            denyButtonText: "Retain selected overrides",
             cancelButtonText: "Cancel"
         }).then(function (result) {
+            if (result.isDenied) {
+                var retained = window.prompt("Enter the permission codes to retain, separated by commas.", String(globalvar.storedOverrideCodes || ""));
+                if (retained == null)
+                    return;
+                $("#ClearOverrides").val("false");
+                $("#RetainedOverrideCodes").val(retained);
+                $form.data("assignment-confirmed", true);
+                $form.trigger("submit");
+                return;
+            }
             if (!result.value)
                 return;
+            $("#ClearOverrides").val("true");
+            $("#RetainedOverrideCodes").val("");
             $form.data("assignment-confirmed", true);
             $form.trigger("submit");
         });

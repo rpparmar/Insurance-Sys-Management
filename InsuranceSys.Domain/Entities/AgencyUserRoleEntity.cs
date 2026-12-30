@@ -28,6 +28,9 @@ namespace InsuranceSys.Domain.Entities
         /// <summary>When the assignment was last replaced. Null until the first replacement.</summary>
         public DateTime? ModifiedOn { get; set; }
 
+        /// <summary>Collection revision for the employee's override set. Advanced once per actual override change.</summary>
+        public long OverrideRevision { get; set; }
+
         /// <summary>SQL Server rowversion token for optimistic concurrency.</summary>
         [Timestamp]
         public byte[] RowVersion { get; set; } = [];

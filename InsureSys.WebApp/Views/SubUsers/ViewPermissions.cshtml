@@ -104,6 +104,12 @@
                         <a asp-controller="SubUsers" asp-action="AddEditSubUser" asp-route-id="@Model.EmployeeUserId" class="btn btn-light-primary font-weight-bolder mr-2 mb-2">
                             Edit Employee
                         </a>
+                        @if (Model.CanCustomize)
+                        {
+                            <a asp-controller="SubUsers" asp-action="CustomizePermissions" asp-route-id="@Model.EmployeeUserId" class="btn btn-light-primary font-weight-bolder mr-2 mb-2" title="@Constants.EmployeePermissionOverrides.CustomizePermissions">
+                                @Constants.EmployeePermissionOverrides.CustomizePermissions
+                            </a>
+                        }
                         @if (Model.HasManageableRole && Model.AssignedRoleId is > 0)
                         {
                             <a asp-controller="AgencyRole"
@@ -145,8 +151,20 @@
                             <span class="font-weight-bolder">@Model.TotalPermissions</span>
                         </div>
                         <div class="mr-8 mb-2">
-                            <span class="text-muted">Granted Permissions:</span>
+                            <span class="text-muted">Effective Grants:</span>
                             <span class="font-weight-bolder">@Model.EffectivePermissionCount</span>
+                        </div>
+                        <div class="mr-8 mb-2">
+                            <span class="text-muted">Inherited:</span>
+                            <span class="font-weight-bolder">@Model.InheritedCount</span>
+                        </div>
+                        <div class="mr-8 mb-2">
+                            <span class="text-muted">Explicit Allow:</span>
+                            <span class="font-weight-bolder">@Model.ExplicitAllowCount</span>
+                        </div>
+                        <div class="mr-8 mb-2">
+                            <span class="text-muted">Explicit Deny:</span>
+                            <span class="font-weight-bolder">@Model.ExplicitDenyCount</span>
                         </div>
                         <div class="mr-8 mb-2">
                             <span class="text-muted">Not Granted / Unavailable Permissions:</span>

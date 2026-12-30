@@ -79,6 +79,9 @@
                                     @Html.HiddenFor(m => m.OriginalAssignedRoleId)
                                     @Html.HiddenFor(m => m.OriginallyAssigned)
                                     @Html.HiddenFor(m => m.AssignmentRowVersion)
+                                    @Html.HiddenFor(m => m.OverrideRevision)
+                                    @Html.HiddenFor(m => m.ClearOverrides)
+                                    @Html.HiddenFor(m => m.RetainedOverrideCodes)
                                     @if (Model.AssignmentLookupFailed)
                                     {
                                         <div class="alert alert-custom alert-light-warning fade show mb-5" role="alert">
@@ -145,7 +148,9 @@
             originalAssignedRoleId: "@(Model.OriginalAssignedRoleId?.ToString() ?? "")",
             originalAssignedRoleName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AssignedRoleName ?? "")),
             employeeDisplayName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(((Model.FirstName ?? "") + " " + (Model.LastName ?? "")).Trim())),
-            assignmentLookupFailed: '@Model.AssignmentLookupFailed'
+            assignmentLookupFailed: '@Model.AssignmentLookupFailed',
+            overrideCount: "@Model.OverrideCount",
+            storedOverrideCodes: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(string.Join(",", Model.StoredOverrideSummaries.Select(item => item.Split(':')[0]))))
         }
     </script>          
     <script src="~/js/pages/subusersmaster/_subusers.min.js" asp-append-version="true"></script>
