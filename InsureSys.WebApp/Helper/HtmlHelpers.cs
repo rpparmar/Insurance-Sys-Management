@@ -48,6 +48,46 @@ namespace Insurancesys.web.Helper
             return formGroupRow;
         }
 
+        /// <summary>
+        /// Renders a labeled textarea using the same two-column layout as <see cref="SimpleFormTextBox"/>.
+        /// Validation is always emitted so optional fields can still show maxlength errors.
+        /// </summary>
+        public static IHtmlContent SimpleFormTextArea(this IHtmlHelper htmlHelper, string label, string forExpression, bool isRequired = false, string placeholder = "", int maxlength = 0, int rows = 4)
+        {
+            var labelContent = new TagBuilder("label");
+            labelContent.InnerHtml.Append(label);
+            labelContent.AddCssClass("col-form-label");
+            if (isRequired)
+                labelContent.AddCssClass("required");
+
+            var textareaAttributes = new Dictionary<string, object>
+            {
+                { "class", "form-control maximum-length-setup" },
+                { "rows", rows },
+                { "placeholder", placeholder }
+            };
+            if (maxlength > 0)
+                textareaAttributes["maxlength"] = maxlength;
+
+            var textarea = htmlHelper.TextArea(forExpression, textareaAttributes);
+
+            var inputColumn = new TagBuilder("div");
+            inputColumn.AddCssClass("col-md-8 col-xs-12");
+            inputColumn.InnerHtml.AppendHtml(textarea);
+            inputColumn.InnerHtml.AppendHtml(htmlHelper.ValidationMessage(forExpression, null, new { @class = "text-danger" }));
+
+            var labelColumn = new TagBuilder("div");
+            labelColumn.AddCssClass("col-md-4 col-xs-12 text-md-right");
+            labelColumn.InnerHtml.AppendHtml(labelContent);
+
+            var formGroupRow = new TagBuilder("div");
+            formGroupRow.AddCssClass("form-group row");
+            formGroupRow.InnerHtml.AppendHtml(labelColumn);
+            formGroupRow.InnerHtml.AppendHtml(inputColumn);
+
+            return formGroupRow;
+        }
+
         public static IHtmlContent SimpleFormDropdown(this IHtmlHelper htmlHelper, string label, string forExpression, IEnumerable<SelectListItem> selectList, bool isRequired = false, string placeholder = "Select", bool isRegExpression = false)
         {
             var labelContent = new TagBuilder("label");
