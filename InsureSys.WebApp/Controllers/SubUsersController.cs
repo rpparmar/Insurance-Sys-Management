@@ -608,6 +608,9 @@ namespace Insurancesys.web.Controllers
             if (postedRoleId is null && originalRoleId is null)
                 return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.Unchanged, model.UserId);
 
+            if (model.OriginallyAssigned && model.OverrideRevision is null)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.ConcurrencyConflict, model.UserId);
+
             if (postedRoleId is null && originalRoleId is > 0)
             {
                 return await _assignmentService.RemoveForEmployeeAsync(
