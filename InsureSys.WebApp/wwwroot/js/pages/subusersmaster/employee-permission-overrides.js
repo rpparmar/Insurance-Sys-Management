@@ -273,7 +273,7 @@
             overrideRevision: Number($("#overrideRevision").val() || 0),
             catalogueVersion: $("#overrideCatalogueVersion").val(),
             overrides: overrides,
-            originalOverrideCodes: originalCodes,
+            expectedOverrideCodes: originalCodes,
             restoredToInherit: restored,
             confirmResetAll: !!confirmResetAll
         };

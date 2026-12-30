@@ -11,10 +11,13 @@
             <div class="d-flex align-items-baseline mr-5">
                 <ul class="breadcrumb breadcrumb-transparent breadcrumb-dot font-weight-bold p-0 my-2 font-size-sm">
                     <li class="breadcrumb-item">
-                        <a asp-controller="SubUsers" asp-action="SubUsersList" class="text-muted">Sub Users</a>
+                        <a href="" class="text-muted">My Activities</a>
                     </li>
                     <li class="breadcrumb-item">
-                        <h5 class="text-dark font-weight-bold my-2 mr-5">Customize Permissions</h5>
+                        <a asp-controller="SubUsers" asp-action="SubUsersList" class="text-muted">Manage users</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <h5 class="text-dark font-weight-bold my-2 mr-5">Customize Employee Permissions</h5>
                     </li>
                 </ul>
             </div>
@@ -23,7 +26,8 @@
                     View Permissions
                 </a>
                 <a asp-controller="SubUsers" asp-action="SubUsersList" class="btn btn-light-primary font-weight-bolder">
-                    Back to Sub Users
+                    <i class="flaticon2-left-arrow-1 icon-sm"></i>
+                    Back to Manage users
                 </a>
             </div>
         </div>

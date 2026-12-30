@@ -900,7 +900,7 @@ namespace InsuranceSys.Domain
             public const string PageTitle = "Employee Permissions";
 
             /// <summary>Informational banner. Enforcement is a later phase.</summary>
-            public const string PreviewNotice = "This preview shows permissions calculated from the employee's current role configuration. Application-wide permission enforcement has not yet been enabled.";
+            public const string PreviewNotice = "This preview shows permissions calculated from the employee's current role configuration and any stored individual overrides. Application-wide permission enforcement has not yet been enabled.";
 
             /// <summary>Permission source label when grants come from the assigned role.</summary>
             public const string InheritedFromRole = "Inherited from Role";

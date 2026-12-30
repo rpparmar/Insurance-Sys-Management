@@ -51,7 +51,7 @@ const columnsConfig = [
     {
         title: "Actions",
         bSortable: false,
-        width: "220px",
+        width: "280px",
         defaultContent: "",
         className: "text-center",
         render: function (data, type, full) {
@@ -59,12 +59,9 @@ const columnsConfig = [
             var viewPermissions = '<a href="/SubUsers/ViewPermissions/' + id + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3" title="View Permissions" aria-label="View Permissions">' +
                 '<i class="flaticon-eye"></i>' +
                 "</a>";
-            var canCustomize = full && (full.CanCustomizePermissions === true || full.CanCustomizePermissions === "True" || full.CanCustomizePermissions === "true");
-            var customizePermissions = canCustomize
-                ? '<a href="/SubUsers/CustomizePermissions/' + id + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3" title="Customize Permissions" aria-label="Customize Permissions">' +
-                    '<i class="flaticon2-shield"></i>' +
-                    "</a>"
-                : "";
+            var customizePermissions = '<a href="/SubUsers/CustomizePermissions/' + id + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3" title="Customize Permissions" aria-label="Customize Permissions">' +
+                '<i class="flaticon2-shield"></i>' +
+                "</a>";
 
             if (isAssignmentLookupFailed(full))
                 return '<span class="text-muted">Unavailable</span>';

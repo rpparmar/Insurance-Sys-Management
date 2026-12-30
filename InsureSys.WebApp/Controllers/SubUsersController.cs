@@ -373,7 +373,7 @@ namespace Insurancesys.web.Controllers
                 || request.EmployeeUserId <= 0
                 || request.RoleId <= 0
                 || request.Overrides is null
-                || request.OriginalOverrideCodes is null
+                || request.ExpectedOverrideCodes is null
                 || request.RestoredToInherit is null
                 || !TryDecodeRowVersion(request.AssignmentRowVersion, out var assignmentToken)
                 || !TryDecodeRowVersion(request.RoleRowVersion, out var roleToken))
@@ -396,7 +396,7 @@ namespace Insurancesys.web.Controllers
                     OverrideRevision = request.OverrideRevision,
                     CatalogueVersion = request.CatalogueVersion,
                     Overrides = changes,
-                    OriginalOverrideCodes = request.OriginalOverrideCodes,
+                    OriginalOverrideCodes = request.ExpectedOverrideCodes,
                     RestoredToInherit = request.RestoredToInherit,
                     ConfirmResetAll = request.ConfirmResetAll,
                     ActorUserId = actorUserId
@@ -769,7 +769,7 @@ namespace Insurancesys.web.Controllers
                 ExplicitAllowCount = permissions.ExplicitAllowPermissions.Count,
                 ExplicitDenyCount = permissions.ExplicitDenyPermissions.Count,
                 InheritedCount = permissions.PermissionDetails.Count(detail => detail.OverrideState == InsuranceSys.Domain.Enums.EmployeePermissionOverrideState.Inherit),
-                CanCustomize = permissions.AssignedRoleId is > 0,
+                CanCustomize = permissions.EmployeeIsActive && permissions.AssignedRoleIsActive && permissions.AssignedRoleId is > 0,
                 EffectivePermissionCount = permissions.EffectivePermissions.Count,
                 UnavailablePermissionCount = PermissionCatalog.AllPermissions.Count - permissions.EffectivePermissions.Count,
                 AccessibleModuleCount = accessibleModuleCount,

@@ -982,11 +982,11 @@ Status: PASS / FAIL / NOT EXECUTED
 Remarks: ____________________
 
 Test Case ID: TC-84
-Test Case Name: Verify protected administrative permissions cannot be granted.
+Test Case Name: Verify unknown catalogue codes cannot be granted.
 Preconditions: The customization page is open.
 Test Data: Use the sample employees and roles in section 20.2 unless the case names other data.
 Steps:
-1. Submit a code that is not an employee-delegable catalogue permission.
+1. Submit an unknown catalogue code.
 Expected Result: The save is rejected.
 Actual Result: ____________________
 Status: PASS / FAIL / NOT EXECUTED
@@ -1116,6 +1116,13 @@ Remarks: ____________________
 ============================================================
 20.4 Read-only verification queries
 ============================================================
+
+SQL grants alone do not reproduce every effective decision. The catalogue, overrides, and dependency rules live in application code.
+
+-- Master employee membership. Do not select password fields.
+SELECT UserId, AgencyId, Username, FirstName, LastName, Role, IsActive, IsDeleted, IsSubUser
+FROM dbo.AgencyUsers
+WHERE UserId = 0; -- replace 0 with the test employee UserId
 
 -- Current assignment and override revision
 SELECT UserId, RoleId, OverrideRevision, AssignedOn, ModifiedOn

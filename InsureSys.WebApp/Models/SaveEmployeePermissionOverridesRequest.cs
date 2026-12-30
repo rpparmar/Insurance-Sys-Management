@@ -28,7 +28,7 @@ namespace Insurancesys.web.Models
         public List<SaveEmployeePermissionOverrideItemRequest>? Overrides { get; set; }
 
         /// <summary>Recognized override codes stored when the page was opened.</summary>
-        public List<string>? OriginalOverrideCodes { get; set; }
+        public List<string>? ExpectedOverrideCodes { get; set; }
 
         /// <summary>Recognized codes restored to Inherit.</summary>
         public List<string>? RestoredToInherit { get; set; }
