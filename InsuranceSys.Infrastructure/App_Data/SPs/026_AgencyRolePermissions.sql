@@ -29,39 +29,85 @@ BEGIN
 END
 GO
 
-IF OBJECT_ID(N'dbo.AgencyRolePermissions', N'U') IS NOT NULL
+IF OBJECT_ID(N'dbo.AgencyPermissionAuditLog', N'U') IS NULL
 BEGIN
-    IF COL_LENGTH(N'dbo.AgencyRolePermissions', N'RoleId') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyRolePermissions', N'PermissionCode') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyRolePermissions', N'GrantedByUserId') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyRolePermissions', N'GrantedOn') IS NULL
-    BEGIN
-        RAISERROR(N'dbo.AgencyRolePermissions exists but is missing a required column. Review the table before re-running 026_AgencyRolePermissions.sql.', 16, 1);
-        RETURN;
-    END
+    CREATE TABLE dbo.AgencyPermissionAuditLog
+    (
+        AuditId bigint IDENTITY(1,1) NOT NULL,
+        ChangeSetId uniqueidentifier NOT NULL,
+        RoleId int NULL,
+        TargetUserId int NULL,
+        PermissionCode varchar(120) COLLATE Latin1_General_CI_AS NULL,
+        ActionType varchar(50) NOT NULL,
+        PreviousValue nvarchar(500) NULL,
+        NewValue nvarchar(500) NULL,
+        ChangedByUserId int NOT NULL,
+        ChangedOn datetime2(7) NOT NULL CONSTRAINT DF_AgencyPermissionAuditLog_ChangedOn DEFAULT (GETUTCDATE()),
+        CONSTRAINT PK_AgencyPermissionAuditLog PRIMARY KEY CLUSTERED (AuditId ASC)
+    );
 
-    IF NOT EXISTS (
+    CREATE NONCLUSTERED INDEX IX_AgencyPermissionAuditLog_RoleId_ChangedOn
+        ON dbo.AgencyPermissionAuditLog (RoleId ASC, ChangedOn ASC);
+END
+GO
+
+DECLARE @RequiredColumns TABLE
+(
+    TableName sysname NOT NULL,
+    ColumnName sysname NOT NULL
+);
+
+INSERT INTO @RequiredColumns (TableName, ColumnName)
+VALUES
+    (N'dbo.AgencyRolePermissions', N'RoleId'),
+    (N'dbo.AgencyRolePermissions', N'PermissionCode'),
+    (N'dbo.AgencyRolePermissions', N'GrantedByUserId'),
+    (N'dbo.AgencyRolePermissions', N'GrantedOn'),
+    (N'dbo.AgencyPermissionAuditLog', N'AuditId'),
+    (N'dbo.AgencyPermissionAuditLog', N'ChangeSetId'),
+    (N'dbo.AgencyPermissionAuditLog', N'RoleId'),
+    (N'dbo.AgencyPermissionAuditLog', N'TargetUserId'),
+    (N'dbo.AgencyPermissionAuditLog', N'PermissionCode'),
+    (N'dbo.AgencyPermissionAuditLog', N'ActionType'),
+    (N'dbo.AgencyPermissionAuditLog', N'PreviousValue'),
+    (N'dbo.AgencyPermissionAuditLog', N'NewValue'),
+    (N'dbo.AgencyPermissionAuditLog', N'ChangedByUserId'),
+    (N'dbo.AgencyPermissionAuditLog', N'ChangedOn');
+
+IF EXISTS (
+    SELECT 1
+    FROM @RequiredColumns AS required
+    WHERE OBJECT_ID(required.TableName, N'U') IS NOT NULL
+        AND COL_LENGTH(required.TableName, required.ColumnName) IS NULL
+)
+BEGIN
+    RAISERROR(N'026_AgencyRolePermissions.sql found an existing permission table that is missing a required column. The script will not drop or recreate tables.', 16, 1);
+    RETURN;
+END
+
+IF OBJECT_ID(N'dbo.AgencyRolePermissions', N'U') IS NOT NULL
+    AND NOT EXISTS (
         SELECT 1
         FROM sys.key_constraints
         WHERE name = N'PK_AgencyRolePermissions'
             AND parent_object_id = OBJECT_ID(N'dbo.AgencyRolePermissions')
     )
-    BEGIN
-        RAISERROR(N'dbo.AgencyRolePermissions exists without PK_AgencyRolePermissions. Review the table before re-running 026_AgencyRolePermissions.sql.', 16, 1);
-        RETURN;
-    END
+BEGIN
+    RAISERROR(N'dbo.AgencyRolePermissions exists without PK_AgencyRolePermissions. Review the table before re-running 026_AgencyRolePermissions.sql.', 16, 1);
+    RETURN;
+END
 
-    IF EXISTS (
-        SELECT 1
-        FROM sys.columns
-        WHERE object_id = OBJECT_ID(N'dbo.AgencyRolePermissions')
-            AND name = N'PermissionCode'
-            AND collation_name NOT LIKE N'%_CI_%'
-    )
-    BEGIN
-        RAISERROR(N'dbo.AgencyRolePermissions.PermissionCode is not case-insensitive. Review the table before re-running 026_AgencyRolePermissions.sql.', 16, 1);
-        RETURN;
-    END
+IF EXISTS (
+    SELECT 1
+    FROM sys.columns
+    WHERE object_id IN (OBJECT_ID(N'dbo.AgencyRolePermissions'), OBJECT_ID(N'dbo.AgencyPermissionAuditLog'))
+        AND name = N'PermissionCode'
+        AND collation_name IS NOT NULL
+        AND collation_name NOT LIKE N'%_CI_%'
+)
+BEGIN
+    RAISERROR(N'PermissionCode is not case-insensitive on an existing permission table. Review the table before re-running 026_AgencyRolePermissions.sql.', 16, 1);
+    RETURN;
 END
 GO
 
@@ -104,60 +150,6 @@ IF OBJECT_ID(N'dbo.AgencyRolePermissions', N'U') IS NOT NULL
 BEGIN
     ALTER TABLE dbo.AgencyRolePermissions
         ADD CONSTRAINT DF_AgencyRolePermissions_GrantedOn DEFAULT (GETUTCDATE()) FOR GrantedOn;
-END
-GO
-
-IF OBJECT_ID(N'dbo.AgencyPermissionAuditLog', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.AgencyPermissionAuditLog
-    (
-        AuditId bigint IDENTITY(1,1) NOT NULL,
-        ChangeSetId uniqueidentifier NOT NULL,
-        RoleId int NULL,
-        TargetUserId int NULL,
-        PermissionCode varchar(120) COLLATE Latin1_General_CI_AS NULL,
-        ActionType varchar(50) NOT NULL,
-        PreviousValue nvarchar(500) NULL,
-        NewValue nvarchar(500) NULL,
-        ChangedByUserId int NOT NULL,
-        ChangedOn datetime2(7) NOT NULL CONSTRAINT DF_AgencyPermissionAuditLog_ChangedOn DEFAULT (GETUTCDATE()),
-        CONSTRAINT PK_AgencyPermissionAuditLog PRIMARY KEY CLUSTERED (AuditId ASC)
-    );
-
-    CREATE NONCLUSTERED INDEX IX_AgencyPermissionAuditLog_RoleId_ChangedOn
-        ON dbo.AgencyPermissionAuditLog (RoleId ASC, ChangedOn ASC);
-END
-GO
-
-IF OBJECT_ID(N'dbo.AgencyPermissionAuditLog', N'U') IS NOT NULL
-BEGIN
-    IF COL_LENGTH(N'dbo.AgencyPermissionAuditLog', N'AuditId') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyPermissionAuditLog', N'ChangeSetId') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyPermissionAuditLog', N'RoleId') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyPermissionAuditLog', N'TargetUserId') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyPermissionAuditLog', N'PermissionCode') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyPermissionAuditLog', N'ActionType') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyPermissionAuditLog', N'PreviousValue') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyPermissionAuditLog', N'NewValue') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyPermissionAuditLog', N'ChangedByUserId') IS NULL
-        OR COL_LENGTH(N'dbo.AgencyPermissionAuditLog', N'ChangedOn') IS NULL
-    BEGIN
-        RAISERROR(N'dbo.AgencyPermissionAuditLog exists but is missing a required column. Review the table before re-running 026_AgencyRolePermissions.sql.', 16, 1);
-        RETURN;
-    END
-
-    IF EXISTS (
-        SELECT 1
-        FROM sys.columns
-        WHERE object_id = OBJECT_ID(N'dbo.AgencyPermissionAuditLog')
-            AND name = N'PermissionCode'
-            AND collation_name IS NOT NULL
-            AND collation_name NOT LIKE N'%_CI_%'
-    )
-    BEGIN
-        RAISERROR(N'dbo.AgencyPermissionAuditLog.PermissionCode is not case-insensitive. Review the table before re-running 026_AgencyRolePermissions.sql.', 16, 1);
-        RETURN;
-    END
 END
 GO
 
