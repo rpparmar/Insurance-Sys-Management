@@ -1,4 +1,5 @@
 @using Insurancesys.web.Helper
+@using InsuranceSys.Domain.Permissions
 @{
     string _userName = User.GetDisplayName();
     string _userRole = User.GetRoleName();
@@ -152,7 +153,7 @@
                                     <div class="menu-submenu">
                                         <i class="menu-arrow"></i>
                                         <ul class="menu-subnav">
-                                            <li class="menu-item @SetActiveClassOnLink("Company", "CompanyList,AddEditCompany")" aria-haspopup="true">
+                                            <li class="menu-item @SetActiveClassOnLink("Company", "CompanyList,AddEditCompany")" aria-haspopup="true" ins-permission="@Permissions.Companies.View">
                                                 <a asp-controller="Company" asp-action="CompanyList" class="menu-link">
                                                     <i class="menu-bullet menu-bullet-dot"><span></span></i>
                                                     <span class="menu-text">Manage Company</span>
@@ -266,6 +267,35 @@
                                     </a>
                                 </li>
                                 <!--end::Other-->
+                            }
+                            else
+                            {
+                                <!--begin::Agent Company Master pilot-->
+                                <li class="menu-section" ins-permission="@Permissions.Companies.View">
+                                    <h4 class="menu-text">Masters</h4>
+                                    <i class="menu-icon ki ki-bold-more-hor icon-md"></i>
+                                </li>
+                                <li class="menu-item menu-item-submenu" aria-haspopup="true" data-menu-toggle="hover" ins-permission="@Permissions.Companies.View">
+                                    <a href="javascript:;" class="menu-link menu-toggle">
+                                        <span class="svg-icon menu-icon">
+                                            <span class="fas fa-list"></span>
+                                        </span>
+                                        <span class="menu-text">Masters</span>
+                                        <i class="menu-arrow"></i>
+                                    </a>
+                                    <div class="menu-submenu">
+                                        <i class="menu-arrow"></i>
+                                        <ul class="menu-subnav">
+                                            <li class="menu-item @SetActiveClassOnLink("Company", "CompanyList,AddEditCompany")" aria-haspopup="true" ins-permission="@Permissions.Companies.View">
+                                                <a asp-controller="Company" asp-action="CompanyList" class="menu-link">
+                                                    <i class="menu-bullet menu-bullet-dot"><span></span></i>
+                                                    <span class="menu-text">Manage Company</span>
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </li>
+                                <!--end::Agent Company Master pilot-->
                             }
                         </ul>
                         <!--end::Menu Nav-->
