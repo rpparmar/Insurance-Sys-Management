@@ -44,6 +44,17 @@
     }
   },
   {
+    "outputFileName": "wwwroot/js/_gridPermissionBridge.min.js",
+    "inputFiles": [
+      "wwwroot/js/_gridPermissionBridge.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
     "outputFileName": "wwwroot/js/_layout.min.js",
     "inputFiles": [
       "wwwroot/js/_layout.js"

@@ -6,7 +6,8 @@
 	scrollY = '50vh',
 	scrollX = true,
 	loadingHostSelector = null,
-	order = null
+	order = null,
+	permissionGrid = false
 }) {
 	const $loadingHost = loadingHostSelector ? $(loadingHostSelector) : $();
 
@@ -61,9 +62,42 @@
 					url: sSource,
 					data: aoData,
 					async: false,
-					success: fnCallback,
+					success: function (json) {
+						if (permissionGrid === true) {
+							if (!window.InsGridPermissions || !json || !Array.isArray(json.data)) {
+								if (window.InsGridPermissions) {
+									window.InsGridPermissions.handleFailure(tableId, { status: 0, responseText: "" }, {
+										loadingHostSelector: loadingHostSelector,
+										clearRowsOnForbidden: true,
+										viewLost: true
+									});
+								} else {
+									$(tableId).trigger('processing.dt', [false]);
+									setListingHostLoading(false);
+								}
+								$(tableId).show();
+								return;
+							}
+						}
+						fnCallback(json);
+					},
 					error: function (xhr, status, error) {
 						console.error("DataTable load error:", status, error);
+						if (permissionGrid === true) {
+							if (window.InsGridPermissions) {
+								window.InsGridPermissions.handleFailure(tableId, xhr, {
+									loadingHostSelector: loadingHostSelector,
+									clearRowsOnForbidden: true,
+									viewLost: true
+								});
+							} else {
+								$(tableId).trigger('processing.dt', [false]);
+								setListingHostLoading(false);
+							}
+							$(tableId).show();
+							return;
+						}
+
 						// Hide spinner
 						$(tableId).trigger('processing.dt', [false]);
 						setListingHostLoading(false);
@@ -82,6 +116,20 @@
 			}
 			catch (err) {
 				console.error("Unexpected error:", err);
+				if (permissionGrid === true) {
+					if (window.InsGridPermissions) {
+						window.InsGridPermissions.handleFailure(tableId, { status: 0 }, {
+							loadingHostSelector: loadingHostSelector,
+							clearRowsOnForbidden: true,
+							viewLost: true
+						});
+					} else {
+						$(tableId).trigger('processing.dt', [false]);
+						setListingHostLoading(false);
+					}
+					$(tableId).show();
+					return;
+				}
 				$(tableId).trigger('processing.dt', [false]);
 				setListingHostLoading(false);
 				toastr.error(err);
