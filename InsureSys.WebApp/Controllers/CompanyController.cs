@@ -71,11 +71,9 @@ public class CompanyController : Controller
     {
         if (!TryResolveFormIntent(id, out var isEdit, out var companyId))
         {
-            var viewDecision = await _permissionOperationAuthorizer
-                .AuthorizeAsync(Permissions.Companies.View, HttpContext.RequestAborted)
-                .ConfigureAwait(false);
-            if (!viewDecision.IsAllowed)
-                return await DenyPermissionAsync(viewDecision).ConfigureAwait(false);
+            var editDecision = await AuthorizeCreateOrEditAsync(isEdit: true).ConfigureAwait(false);
+            if (!editDecision.IsAllowed)
+                return await DenyPermissionAsync(editDecision).ConfigureAwait(false);
 
             SetTempDataForNoRecord();
             ClearOriginalCompanyName();
@@ -209,10 +207,16 @@ public class CompanyController : Controller
     /// Remote duplicate-name check for the add or edit form. The session edit context selects Create or Edit.
     /// </summary>
     [AcceptVerbs("Get", "Post")]
-    public async Task<IActionResult> IsCompanyExist(string CompanyName = "")
+    public async Task<IActionResult> IsCompanyExist(string CompanyName = "", int CompanyID = 0)
     {
         var originalCompanyName = HttpContext.Session.GetString(CompanyMasterConstants.OriginalCompanyNameSessionKey) ?? string.Empty;
         var isEdit = !string.IsNullOrEmpty(originalCompanyName);
+        if (!isEdit && CompanyID > 0)
+        {
+            var existingCompany = await LoadEligibleCompanyAsync(CompanyID).ConfigureAwait(false);
+            isEdit = existingCompany != null;
+        }
+
         var operationDecision = await AuthorizeCreateOrEditAsync(isEdit).ConfigureAwait(false);
         if (!operationDecision.IsAllowed)
             return await DenyPermissionAsync(operationDecision).ConfigureAwait(false);
@@ -232,7 +236,7 @@ public class CompanyController : Controller
 
     /// <summary>
     /// Selects create or edit from the validated route identifier.
-    /// An empty identifier is a create. A positive integer is an edit. Any other value is rejected.
+    /// An empty identifier is a create. A positive integer is an edit. Any other value is a failed edit, not a create.
     /// </summary>
     private static bool TryResolveFormIntent(string? id, out bool isEdit, out int companyId)
     {

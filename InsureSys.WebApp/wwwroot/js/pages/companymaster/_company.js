@@ -41,7 +41,7 @@
                 isDeleteEligible: function () { return true; },
                 edit: function (currentRow) {
                     var companyId = parseInt(currentRow.CompanyID, 10);
-                    return InsGridPermissions.buildEditLink("/Companies/Edit/" + companyId, "Edit");
+                    return InsGridPermissions.buildEditLink("/Companies/Edit/" + encodeURIComponent(companyId), "Edit");
                 },
                 delete: function (currentRow) {
                     var companyId = parseInt(currentRow.CompanyID, 10);
