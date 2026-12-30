@@ -1211,3 +1211,284 @@ SQL deployment
 JS minification
 - The page loads employee-permission-overrides.min.js.
 - If the source file changes, regenerate the matching .min.js from bundleconfig.json.
+
+============================================================
+20.6 Phase 10.1 — Concurrency verification
+============================================================
+
+This section does not replace TC-01 through TC-95. Those cases stay as written.
+Phase 10.1 adds concurrency checks for Customize Permissions and Edit Sub User.
+Leave every Actual Result blank until a tester runs the case.
+Source inspection and a successful build are not a passed runtime concurrency test.
+
+Token meanings
+- Assignment RowVersion is the SQL Server rowversion of dbo.AgencyUserRoles.
+  Any UPDATE of that row, including an OverrideRevision increment, produces a new token.
+- OverrideRevision is the application version of the employee's override collection.
+  It starts at 0 and advances once per committed collection change on a surviving assignment.
+- Child override RowVersion protects one dbo.AgencyUserPermissionOverrides row.
+- Shared role RowVersion protects dbo.AgencyRoles. Override-only edits leave it unchanged.
+
+Worked example
+Start at revision 4 with assignment token A and shared role token R.
+Save three decisions together. Expect revision 5, a different assignment token B, and unchanged R.
+The next edit in the same tab must submit B and 5.
+After that edit commits, expect revision 6 and token C.
+A stale request with A and 4 must fail.
+A current no-change submission with C and 6 must leave them unchanged.
+The letters are illustrative opaque values.
+
+Prerequisites
+- Two agencies.
+- One AgencyAdmin in each agency.
+- Two employees who share one role.
+- A second role for reassignment.
+- Eligible catalogue permissions, including one permission with a prerequisite.
+- Non-production tenant databases only.
+- Existing tenant scripts 024, 025, 026, 027, and 028 applied by hand.
+
+Cleanup
+- Reset test overrides or restore the original role after the cases.
+- Do not run write scripts from this guide.
+- Use the employee's tenant database only.
+
+Browser Base64 tokens and SQL hex tokens are the same eight bytes.
+Compare them as bytes, not as display text.
+Example read of one assignment token:
+SELECT UserId, RoleId, OverrideRevision, AssignedByUserId, AssignedOn, ModifiedByUserId, ModifiedOn,
+       CONVERT(varchar(18), RowVersion, 1) AS AssignmentRowVersionHex
+FROM dbo.AgencyUserRoles
+WHERE UserId = 0; -- replace 0 with the test employee UserId
+
+Test Case ID: 10.1-01
+Test Case Name: Capture the baseline and confirm reads write nothing.
+Preconditions: An eligible employee is assigned a role.
+Test Data: Use one test employee UserId.
+Steps:
+1. Record assignment, role, revision, explicit rows, and audit rows with the queries in this section.
+2. Open View Permissions.
+3. Open Customize Permissions.
+4. Repeat the queries.
+Expected Result: Preview and customization write no assignment, override, revision, token, timestamp, or audit change.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-02
+Test Case Name: Save multiple decisions together.
+Preconditions: Customize Permissions is open for an eligible employee.
+Test Data: Change at least three permissions in one Save.
+Steps:
+1. Record revision, assignment token, role token, and assignment audit fields.
+2. Change three permissions and click Save, then Yes, Save.
+3. Query the assignment, overrides, shared role, and audit rows.
+Expected Result: One revision increment, a fresh assignment token, unchanged AssignedByUserId, AssignedOn, ModifiedByUserId, and ModifiedOn, unchanged shared role token, and one audit ChangeSetId.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-03
+Test Case Name: Save a second edit in the same tab without a manual refresh.
+Preconditions: 10.1-02 succeeded in the current tab.
+Test Data: Make one additional permission change.
+Steps:
+1. Without reloading, change another permission and save.
+2. Compare the second request tokens with the first success response and the database.
+Expected Result: The second save succeeds. No false conflict appears.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-04
+Test Case Name: Persist a decision that does not change effective access, then restore Inherit.
+Preconditions: The role already grants Customers.View.
+Test Data: Set Customers.View to Allow, save, then restore Inherit.
+Steps:
+1. Save Allow for a permission the role already grants.
+2. Confirm the override row exists and revision advanced once.
+3. Restore that permission to Inherit and save.
+4. Inspect untouched override rows.
+Expected Result: The explicit Allow is stored even though effective access stays granted. Inherit removes only that row. Unaffected rows keep their original audit data.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-05
+Test Case Name: Reset, then save again in the same tab.
+Preconditions: The employee has stored overrides.
+Test Data: Use Reset All Overrides, then one new Allow or Deny.
+Steps:
+1. Click Reset All Overrides and cancel. Confirm nothing is written.
+2. Confirm Reset All Overrides, then Save.
+3. Without reloading, save one new decision.
+Expected Result: Cancellation writes nothing. Reset and the later save each return fresh tokens. The later save succeeds in the same tab.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-06
+Test Case Name: Unchanged Save and already-empty Reset write nothing.
+Preconditions: One employee has overrides and another eligible employee has none.
+Test Data: Current tokens and revision.
+Steps:
+1. Open Customize Permissions and leave every value unchanged. Confirm Save stays disabled.
+2. If a valid unchanged POST can be submitted with a test fixture, submit the current snapshot.
+3. For an employee with no overrides, confirm Reset All Overrides is unavailable or an empty confirmed reset writes nothing.
+Expected Result: No assignment UPDATE, child write, revision increment, timestamp, token, or audit insert.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-07
+Test Case Name: Reject a stale second tab and accept a later fresh edit.
+Preconditions: Two tabs have Customize Permissions open for the same employee.
+Test Data: Different permission changes in each tab.
+Steps:
+1. Save in tab A.
+2. Save a different change in tab B.
+3. Reload tab B and save a deliberate fresh edit.
+Expected Result: Tab B is rejected and told to reload. Tab A remains saved. No extra audit rows are written for the rejected save. After reload, tab B can save.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-08
+Test Case Name: Two sessions add different first overrides from the same snapshot.
+Preconditions: The employee has zero overrides.
+Test Data: Two browsers or sessions with the same original tokens.
+Steps:
+1. Open Customize Permissions in two sessions.
+2. Save different first decisions.
+3. Repeat with overlapping requests if a concurrency fixture is available.
+Expected Result: Exactly one original submission commits. A sequential stale-tab check is not the same as an overlapping transaction test.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-09
+Test Case Name: Race Reset against Save in both orders.
+Preconditions: The employee has stored overrides and two sessions share the original snapshot.
+Test Data: One Reset All and one different Save.
+Steps:
+1. Commit Reset first, then submit the stale Save.
+2. Restore overrides, then commit Save first and submit the stale Reset.
+Expected Result: The stale operation is rejected. The winner remains intact.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-10
+Test Case Name: Reject a save after role grants, role status, or catalogue version change.
+Preconditions: Customize Permissions is open.
+Test Data: One grant change, one role deactivation, and one stale catalogue version.
+Steps:
+1. Change the role grants in another tab, then save overrides.
+2. Reopen customization, deactivate the role, then save.
+3. Submit a stale catalogue version with a test fixture if needed.
+Expected Result: Each stale submission fails. A fresh preview reflects current eligibility.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-11
+Test Case Name: Reassignment rejects an old customization editor.
+Preconditions: Customize Permissions is open.
+Test Data: Default cleanup, reviewed retention, and unassign then reassign the same role.
+Steps:
+1. Reassign with default cleanup. Save from the old customization tab.
+2. Reassign with reviewed retention. Save from an editor opened before that reassignment.
+3. Unassign and reassign the same RoleId. Save from the old editor.
+Expected Result: Each old editor is rejected. Retention keeps only the reviewed codes. Reassignment to the same RoleId still invalidates the old token.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-12
+Test Case Name: A stale Edit Sub User form cannot clear newer overrides.
+Preconditions: Edit Sub User is open.
+Test Data: Save overrides in another tab, then change or remove the role on the stale edit form.
+Steps:
+1. Open Edit Sub User and record the posted assignment token and OverrideRevision.
+2. Save new overrides from Customize Permissions.
+3. On the stale Edit form, change or remove the role and save.
+4. Repeat with an unrelated profile edit that does not change Assigned Role.
+5. Delete an employee and retry leftover mapping cleanup if needed.
+Expected Result: The stale replacement or removal is rejected and newer overrides remain. An unrelated profile edit still saves and does not rewrite the assignment. Cleanup retry remains idempotent.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-13
+Test Case Name: Reject missing, malformed, or incomplete concurrency payloads.
+Preconditions: AgencyAdmin can POST SavePermissionOverrides and ResetPermissionOverrides.
+Test Data: Missing revision, revision 0, malformed tokens, incomplete collections, missing reset confirmation, and a duplicate submit.
+Steps:
+1. POST a save with OverrideRevision omitted.
+2. POST a save with OverrideRevision 0 when the stored revision is 0 and the rest of the snapshot is valid.
+3. POST malformed tokens, an incomplete override collection, and a reset without confirmation.
+4. Double-click Save on a dirty page.
+Expected Result: A missing revision is rejected and is not treated as zero. Revision 0 remains valid for a new assignment. Invalid payloads write nothing. The page does not send a second save while the first is in flight.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-14
+Test Case Name: Roll back a failure after the revision update and before commit.
+Preconditions: An isolated development fixture can fail the tenant write. Do not add a production failure switch.
+Test Data: One valid override save.
+Steps:
+1. Record assignment token, revision, child rows, and audit history.
+2. Save while the fixture fails after the revision update and before commit.
+3. Repeat the queries.
+Expected Result: The original assignment token, revision, child rows, and audit history remain intact.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: 10.1-15
+Test Case Name: Confirm isolation, authorization, preview, and unchanged business access.
+Preconditions: Two employees share a role. A second agency exists.
+Test Data: Direct URLs and POSTs for Customize Permissions, Save, and Reset.
+Steps:
+1. Save overrides for one employee. Confirm the colleague, shared role, and second agency are unchanged.
+2. Open the direct URLs and POST as Agent, SuperAdmin, and anonymous.
+3. POST without an anti-forgery token.
+4. Open View Permissions and compare it with the saved decisions.
+5. Sign in as the Agent and open a business screen that was already available.
+Expected Result: Other employees, the shared role, and the other agency stay unchanged. Unauthorized callers are rejected. Phase 09 preview agrees with saved decisions. Business access is unchanged until Phase 11.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Phase 10.1 read-only queries
+Replace 0 with the test employee UserId or RoleId. Use the employee's tenant database.
+
+-- Assignment token, revision, and assignment audit fields
+SELECT UserId, RoleId, OverrideRevision, AssignedByUserId, AssignedOn, ModifiedByUserId, ModifiedOn,
+       CONVERT(varchar(18), RowVersion, 1) AS AssignmentRowVersionHex
+FROM dbo.AgencyUserRoles
+WHERE UserId = 0;
+
+-- Shared role token
+SELECT RoleId, RoleName, IsActive, IsDeleted,
+       CONVERT(varchar(18), RowVersion, 1) AS RoleRowVersionHex
+FROM dbo.AgencyRoles
+WHERE RoleId = 0;
+
+-- Explicit override rows and child tokens
+SELECT UserId, PermissionCode, IsAllowed, CreatedByUserId, CreatedOn, ModifiedByUserId, ModifiedOn,
+       CONVERT(varchar(18), RowVersion, 1) AS OverrideRowVersionHex
+FROM dbo.AgencyUserPermissionOverrides
+WHERE UserId = 0
+ORDER BY PermissionCode;
+
+-- Audit events for one employee, grouped by change set
+SELECT ChangeSetId, AuditId, RoleId, TargetUserId, PermissionCode, ActionType, PreviousValue, NewValue, ChangedByUserId, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE TargetUserId = 0
+ORDER BY ChangedOn, ChangeSetId, AuditId;
+
+Compare before and after values from these queries.
+A successful override save changes AssignmentRowVersionHex and OverrideRevision.
+It does not change AssignedOn, ModifiedOn, or RoleRowVersionHex.
+A no-change save leaves every queried value unchanged.

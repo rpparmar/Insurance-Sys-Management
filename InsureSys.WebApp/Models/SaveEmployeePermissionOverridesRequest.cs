@@ -18,8 +18,8 @@ namespace Insurancesys.web.Models
         /// <summary>Original role token as Base64.</summary>
         public string? RoleRowVersion { get; set; }
 
-        /// <summary>Original override collection revision.</summary>
-        public long OverrideRevision { get; set; }
+        /// <summary>Original override collection revision. Null means the browser omitted the value.</summary>
+        public long? OverrideRevision { get; set; }
 
         /// <summary>Catalogue fingerprint from the opened page.</summary>
         public string? CatalogueVersion { get; set; }

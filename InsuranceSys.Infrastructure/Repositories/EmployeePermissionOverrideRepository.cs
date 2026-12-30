@@ -148,6 +148,11 @@ namespace InsuranceSys.Infrastructure.Repositories
             IReadOnlyCollection<string> obsoleteCodesToPreserve,
             bool isReset)
         {
+            // Lock the editor's original role before the assignment so this path matches Phase 08.
+            var role = await LockRoleAsync(context, dto.RoleId).ConfigureAwait(false);
+            if (role == null || role.IsDeleted)
+                return new EmployeePermissionOverrideResult(EmployeePermissionOverrideStatus.InactiveRole);
+
             var assignment = await LockAssignmentAsync(context, dto.EmployeeUserId).ConfigureAwait(false);
             if (assignment == null)
                 return new EmployeePermissionOverrideResult(EmployeePermissionOverrideStatus.MissingAssignment);
@@ -161,10 +166,6 @@ namespace InsuranceSys.Infrastructure.Repositories
                         ? EmployeePermissionOverrideStatus.StaleOverride
                         : EmployeePermissionOverrideStatus.StaleAssignment);
             }
-
-            var role = await LockRoleAsync(context, assignment.RoleId).ConfigureAwait(false);
-            if (role == null || role.IsDeleted)
-                return new EmployeePermissionOverrideResult(EmployeePermissionOverrideStatus.InactiveRole);
 
             if (!role.RowVersion.AsSpan().SequenceEqual(dto.RoleRowVersion))
                 return new EmployeePermissionOverrideResult(EmployeePermissionOverrideStatus.StaleRole);

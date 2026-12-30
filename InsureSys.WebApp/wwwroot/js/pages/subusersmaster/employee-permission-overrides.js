@@ -9,6 +9,7 @@
     var dirty = false;
     var saving = false;
     var pendingResetAll = false;
+    var reloadRequired = false;
 
     function encodeText(value) {
         return String(value == null ? "" : value)
@@ -163,7 +164,7 @@
             if ((baseline.get(code) || "Inherit") !== state)
                 dirty = true;
         });
-        $("#btnSaveOverrides").prop("disabled", saving || !dirty || $("#overrideCanEdit").val() !== "true" && !pendingResetAll);
+        $("#btnSaveOverrides").prop("disabled", reloadRequired || saving || !dirty || $("#overrideCanEdit").val() !== "true" && !pendingResetAll);
     }
 
     function applyFilters() {
@@ -270,7 +271,7 @@
             roleId: Number($("#overrideRoleId").val() || 0),
             assignmentRowVersion: $("#overrideAssignmentRowVersion").val(),
             roleRowVersion: $("#overrideRoleRowVersion").val(),
-            overrideRevision: Number($("#overrideRevision").val() || 0),
+            overrideRevision: $("#overrideRevision").val() === "" ? null : Number($("#overrideRevision").val()),
             catalogueVersion: $("#overrideCatalogueVersion").val(),
             overrides: overrides,
             expectedOverrideCodes: originalCodes,
@@ -279,29 +280,38 @@
         };
     }
 
+    function requireReload(message) {
+        reloadRequired = true;
+        toastr.error(message || "This employee's permission configuration has been changed by another user. Reload the page and try again.");
+        updateDirty();
+    }
+
+    function hasCompleteSuccessState(response) {
+        return !!(response
+            && response.assignmentRowVersion
+            && response.roleRowVersion
+            && typeof response.overrideRevision === "number"
+            && Array.isArray(response.originalOverrideCodes)
+            && Array.isArray(response.permissions));
+    }
+
     function synchronize(response) {
-        if (response.assignmentRowVersion)
-            $("#overrideAssignmentRowVersion").val(response.assignmentRowVersion);
-        if (response.roleRowVersion)
-            $("#overrideRoleRowVersion").val(response.roleRowVersion);
-        if (typeof response.overrideRevision === "number")
-            $("#overrideRevision").val(response.overrideRevision);
-        if (response.originalOverrideCodes)
-            $("#overrideOriginalCodes").val(response.originalOverrideCodes.join(","));
-        if (response.permissions) {
-            response.permissions.forEach(function (item) {
-                applyState(item.permissionCode, item.overrideState || "Inherit");
-                var $row = $('.js-override-row[data-permission-code="' + item.permissionCode + '"]');
-                $row.attr("data-role-granted", item.isGrantedByRole ? "true" : "false");
-            });
-        }
+        $("#overrideAssignmentRowVersion").val(response.assignmentRowVersion);
+        $("#overrideRoleRowVersion").val(response.roleRowVersion);
+        $("#overrideRevision").val(response.overrideRevision);
+        $("#overrideOriginalCodes").val(response.originalOverrideCodes.join(","));
+        response.permissions.forEach(function (item) {
+            applyState(item.permissionCode, item.overrideState || "Inherit");
+            var $row = $('.js-override-row[data-permission-code="' + item.permissionCode + '"]');
+            $row.attr("data-role-granted", item.isGrantedByRole ? "true" : "false");
+        });
         pendingResetAll = false;
         readRows();
         recalculate();
     }
 
     function postOverrides(url, payload) {
-        if (saving)
+        if (saving || reloadRequired)
             return;
         saving = true;
         updateDirty();
@@ -315,6 +325,10 @@
             success: function (response) {
                 saving = false;
                 if (response && response.success) {
+                    if (!hasCompleteSuccessState(response)) {
+                        requireReload("The overrides were saved, but the page could not refresh the latest tokens. Reload the page before saving again.");
+                        return;
+                    }
                     toastr.success(response.message || "Saved.");
                     synchronize(response);
                     return;
@@ -327,6 +341,10 @@
                 var message = xhr.responseJSON && xhr.responseJSON.message
                     ? xhr.responseJSON.message
                     : "Unable to save employee permission overrides.";
+                if (xhr.status === 409) {
+                    requireReload(message);
+                    return;
+                }
                 toastr.error(message);
                 updateDirty();
             }
@@ -339,7 +357,7 @@
         recalculate();
 
         $(".js-override-state").on("change", function () {
-            if (saving)
+            if (saving || reloadRequired)
                 return;
             var $row = $(this).closest(".js-override-row");
             confirmAllow(String($row.attr("data-permission-code") || ""), String($(this).val() || "Inherit"));
@@ -406,7 +424,7 @@
         });
 
         $("#btnSaveOverrides").on("click", function () {
-            if (saving || !dirty)
+            if (saving || reloadRequired || !dirty)
                 return;
             var payload = buildPayload(pendingResetAll || (originalCodes.length > 0 && payloadIsEmpty()));
             Swal.fire({
