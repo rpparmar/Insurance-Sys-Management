@@ -1,0 +1,772 @@
+T-132 Authorization verification and regression testing
+Phase 11G — Authorization Verification and Regression Testing
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It records the Phase 11G source assessment. It does not claim that any runtime test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+26.1 Feature overview
+============================================================
+
+What this phase adds
+- A source assessment of the integrated Phase 11A through Phase 11F implementation.
+- A reconciled Company Master endpoint matrix, including conventional aliases.
+- Numbered regression cases for Phase 10.1 concurrency, cache freshness, server authorization, and the Company Master pilot.
+- A reusable checklist for a later module review.
+
+What changed on screen
+- Nothing. Phase 11G does not change a menu, page, grid, or form.
+- Company Master remains the only enforced business screen.
+
+What intentionally stays unchanged
+- Company Master enforcement from Phase 11F.
+- Country, State, Insurance Type, and Lead Status stay SuperAdmin and AgencyAdmin.
+- Customers, leads, policies, documents, reminders, dashboard, settings, import, roles, employees, and overrides keep their previous access.
+- Lead and policy insurer dropdowns stay on their existing lookup endpoints.
+- PermissionCache stays Enabled false and Provider Disabled.
+- Login, logout, password change, and onboarding stay on their previous routes.
+- No other catalogue module is enforced.
+
+============================================================
+26.2 Prerequisites
+============================================================
+
+- Phases 01 through 11F are already on permission-management-phase11F.
+- Required AgencyAdmin account.
+- Required Agent accounts.
+- Two test agencies.
+- Existing tenant deployment order still ends with 028_AgencyUserPermissionOverrides.sql.
+- Phase 11G needs no new SQL script, EF migration, or .bak change.
+- Leave PermissionCache Enabled false and Provider Disabled unless you are repeating a cache case.
+- Do not start this work against production data.
+- Do not start the web application from this guide unless you are executing a later browser case.
+- There is no test project. Do not add one for this assessment.
+
+Suggested synthetic accounts:
+- Agency A AgencyAdmin
+- Agency B AgencyAdmin
+- Agency A / Rahul Patel — Sales Executive
+- Agency A / Amit Shah — Sales Executive, same role as Rahul, different override
+- Agency A / Priya Joshi — Back Office, second role
+- Agency A / Neha Sharma — Unassigned
+- Agency B / a role whose local RoleId matches Agency A Sales Executive
+
+Worked comparison:
+- Company Reviewer grants Companies.View only.
+- Rahul Patel receives an explicit Allow for Companies.Edit after Companies.View is available.
+- Amit Shah stays at Inherit, then later receives an explicit Deny for Companies.Edit after the shared role also grants Edit.
+- Priya Joshi receives Companies.View only.
+- Both Sales Executive employees keep the same role. Their effective permissions differ.
+
+============================================================
+26.3 Developer setup
+============================================================
+
+Build from the repository root when you are ready to compile:
+
+dotnet build InsureSys.WebApp/Insurancesys.web.sln
+
+This assessment did not run that build. Leave the build result blank until you run it.
+There is no diagnostic page. Production Company Master stays on /Companies.
+
+Registration and files inspected
+- InsureSys.WebApp/Program.cs RegisterDependency() registers ICurrentUserPermissionService, IPageGridCapabilityProjector, PermissionOperationAuthorizer, and the permission cache stores.
+- CompanyController.cs allows cookie AgencyAdmin and Agent. SuperAdmin is excluded.
+- RequirePermission protects CompanyList, GetData, and Delete.
+- PermissionOperationAuthorizer protects AddEditCompany, SaveCompany, and IsCompanyExist.
+- Views/Masters/Company/CompanyList.cshtml projects Edit and Delete and loads the grid bridge.
+- Views/Masters/Company/AddEditCompany.cshtml gates submit buttons.
+- Views/Shared/_Layout.cshtml shows Manage Company to an eligible Agent with Companies.View.
+- Views/Account/AccessDenied.cshtml uses _Layout.
+- wwwroot/js/pages/companymaster/_company.js uses InsGridPermissions and permissionGrid: true.
+- InsuranceSys.Application/CurrentUserPermissionService.cs is the current-user decision service.
+- InsuranceSys.Infrastructure/Repositories/EmployeePermissionOverrideRepository.cs locks the role, then the assignment, and compares OverrideRevision.
+- SubUsersController rejects a missing OverrideRevision. A missing revision is not treated as zero.
+
+Exact catalogue constants
+- Permissions.Companies.View equals Companies.View
+- Permissions.Companies.Create equals Companies.Create
+- Permissions.Companies.Edit equals Companies.Edit
+- Permissions.Companies.Delete equals Companies.Delete
+- Create, Edit, and Delete each require Companies.View.
+- Inspect PermissionCatalog.Modules and PermissionCatalog.AllPermissions for the live module and permission lists. Do not hard-code those counts.
+
+Safe fixture setup
+- Use the real permission management UI in a disposable agency.
+- Create a tenant role named Company Reviewer with View only.
+- Assign it to two employees.
+- Give the first an individual Allow for Edit, keeping View inherited.
+- Leave the second at Inherit.
+- Do not copy production users, grants, or connection values into this guide.
+- There is no permanent test endpoint and no hidden privilege switch.
+
+Cleanup
+- Restore role grants and overrides on the synthetic accounts.
+- Soft-delete disposable companies created for the exercise.
+- Recycle the process after a local Memory cache experiment.
+
+Rollback
+- Revert the Phase 11G branch to permission-management-phase11F.
+- Company Master rollback remains the Phase 11F rule: restore the previous restricted CompanyController and menu.
+- Do not disable a server guard while leaving Agent routes open.
+- If Memory cache was enabled locally, set PermissionCache Enabled false and Provider Disabled, then recycle the process.
+- No tenant script needs to be undone.
+
+============================================================
+26.4 Reconciled Company Master endpoint matrix
+============================================================
+
+| Verb | Attribute route | Conventional alias | Method | Intent | Current guard | Catalogue constant | Resource check | Allowed result | Denied result | Callers | Matching UI |
+| GET | /Companies | /Company/CompanyList | CompanyList | View listing | AgencyAdmin, Agent | Companies.View | Tenant cookie session | CompanyList view | Challenge, AccessDenied, or 503 | Sidebar, direct URL | Manage Company menu |
+| POST | none | /Company/GetData | GetData | View grid, totals, rows | AgencyAdmin, Agent | Companies.View | Tenant connection | DataTables JSON | 401, 403, or 503 JSON | CompanyList grid | Search, sort, page |
+| GET | /Companies/Add | /Company/AddEditCompany | AddEditCompany | Open add form | AgencyAdmin, Agent | Companies.Create | None | Add form | Challenge, AccessDenied, or 503 | Add Company | Add Company button |
+| GET | /Companies/Edit/{id} | /Company/AddEditCompany/{id} | AddEditCompany | Open edit form | AgencyAdmin, Agent | Companies.Edit | LoadEligibleCompanyAsync; legacy null AgencyID allowed | Edit form | Challenge, AccessDenied, listing redirect, or 503 | Grid Edit | Edit icon |
+| POST | none | /Company/SaveCompany | SaveCompany | Create or update | AgencyAdmin, Agent | Companies.Create or Companies.Edit | Existing row for edit; AgencyID preserved | Redirect after write | 403 or AccessDenied; no write | Add/Edit form | Save or Update buttons |
+| DELETE | none | /Company/Delete | Delete | Soft delete | AgencyAdmin, Agent | Companies.Delete | LoadEligibleCompanyAsync | JSON true or false | 401, 403, or 503 JSON | Grid Delete | Delete icon |
+| GET/POST | none | /Company/IsCompanyExist | IsCompanyExist | Duplicate name check | AgencyAdmin, Agent | Companies.Create or Companies.Edit | Session edit context or loaded company | JSON true or message | 401, 403, or 503 JSON | Remote validation | Company Name field |
+
+Create-versus-edit classification
+- An empty add route is create. A positive edit id is edit. Any other id is a failed edit, not a create.
+- A failed edit authorizes Companies.Edit before the not-found redirect.
+- SaveCompany rejects CompanyID less than 0, CompanyID 0 with IsEditMode true, and a positive CompanyID with IsEditMode false.
+- A positive CompanyID is edit only after LoadEligibleCompanyAsync finds that non-deleted company.
+- A conflicting save authorizes Companies.View, returns the form, and does not write.
+
+Menu rule
+- Non-Agent users keep the full Masters section. Manage Company uses ins-permission for Companies.View.
+- An Agent sees Masters and Manage Company only with Companies.View.
+- Country, State, Insurance Type, and Lead Status stay hidden from Agent.
+
+Grid opt-in
+- Only CompanyList.cshtml loads _gridPermissionBridge.min.js.
+- Only _company.js passes permissionGrid: true.
+- Edit and Delete are projected independently. GetData does not add permission flags.
+
+Anti-forgery
+- SaveCompany and Delete require ValidateAntiForgeryToken.
+- CompanyList emits the token used by InsGridPermissions.deleteRow.
+- AddEditCompany posts through the form tag helper, which emits the token.
+- GetData is a read and does not become a write.
+
+Unavailable capabilities
+- No live UpdateStatus action. Commented GET /Company/UpdateStatus in _company.js is not a live route.
+- No Company Master API controller.
+- Mapping_Company_InsuranceType is written by Insurance Type administration, not by Company Master.
+
+Shared lookups that stay outside Company Master administration
+- InsuranceTypeController company dropdown
+- Lead POST /Lead/GetCompaniesByPolicyType
+- Customer policy company select list
+- Customer import FindActiveIdByNameAsync
+- Dashboard sales-by-company queries
+
+============================================================
+26.5 Permission review
+============================================================
+
+| Surface | Existing access boundary | Catalogue constant | Server check | UI behaviour | Denied result |
+| Company listing and grid | AgencyAdmin, Agent | Companies.View | RequirePermission View | Menu and page for eligible View | No page, rows, or totals |
+| Add form and insert | AgencyAdmin, Agent | Companies.Create | Authorizer Create | Add link and create submit | Form and insert refused |
+| Edit form, update, active flag | AgencyAdmin, Agent | Companies.Edit | Authorizer Edit | Edit icon and update submit | Form and update refused |
+| Soft delete | AgencyAdmin, Agent | Companies.Delete | RequirePermission Delete | Delete icon | Delete refused; row stays |
+| Duplicate-name check | AgencyAdmin, Agent | Create or Edit | Authorizer from session context | Remote validation on the form | Check refused |
+| Lead and policy insurer dropdowns | Existing Lead, Customer, Agent rules | None for Company Master | Unchanged | Unchanged | Unchanged |
+| Other masters | SuperAdmin, AgencyAdmin | Later modules | Unchanged | Hidden from Agent | Unchanged |
+| Role and override administration | AgencyAdmin | Protected administration | Unchanged | Unchanged | Unchanged |
+| SuperAdmin Company Master | Excluded | None | Class authorize filter | SuperAdmin layout has no Company menu | No tenant Company Master flow |
+
+No new permission code was added.
+
+Source inspection of the Phase 11F points named in the task prompt
+- Conventional aliases still reach the same CompanyController actions because Program.cs keeps MapControllerRoute.
+- A malformed or non-positive edit id requires Companies.Edit before the not-found redirect.
+- SaveCompany rejects a conflicting CompanyID and IsEditMode pair and does not fall back from a failed edit to create.
+- LoadEligibleCompanyAsync rejects a missing, deleted, or other-agency company. The form is not returned for that miss.
+- GetData is behind RequirePermission View, so a denied caller does not receive rows or totals.
+- CompanyList is the only list page that loads the grid bridge and permissionGrid: true.
+- _Layout hides the sibling masters from Agent and shows Manage Company to an Agent only with Companies.View.
+- AccessDenied uses _Layout. CurrentUserPermissionService returns NoTenantAccess for SuperAdmin without a tenant lookup. A denied or unavailable decision suppresses the Company menu item.
+- PreviewNotice and CustomizeNotice name Company Master only.
+
+No proven in-scope defect required a production code change.
+
+============================================================
+26.6 Source evidence record
+============================================================
+
+Evidence class for every row below is source inspection. Observed runtime result is pending.
+
+| Operation | Principal | Tenant | Expected permission | Expected UI | Expected HTTP | Source |
+| CompanyList | AgencyAdmin or eligible Agent | Current agency | Companies.View | Manage Company and listing | Listing view, or denial | CompanyController.CompanyList |
+| GetData | AgencyAdmin or eligible Agent | Current agency | Companies.View | Grid rows after View | DataTables JSON, or 401/403/503 | CompanyController.GetData |
+| Add form | AgencyAdmin or eligible Agent | Current agency | Companies.Create | Add Company and create submit | Add form, or denial | CompanyController.AddEditCompany |
+| Edit form | AgencyAdmin or eligible Agent | Current agency | Companies.Edit | Edit icon and update submit | Edit form, listing redirect, or denial | CompanyController.AddEditCompany |
+| Save create | AgencyAdmin or eligible Agent | Current agency | Companies.Create | Create submit | Redirect after insert, or denial | CompanyController.SaveCompany |
+| Save edit | AgencyAdmin or eligible Agent | Current agency | Companies.Edit | Update submit and Is Active | Redirect after update, or denial | CompanyController.SaveCompany |
+| Delete | AgencyAdmin or eligible Agent | Current agency | Companies.Delete | Delete icon | JSON true or false, or 401/403/503 | CompanyController.Delete |
+| IsCompanyExist | AgencyAdmin or eligible Agent | Current agency | Create or Edit | Remote name check | JSON true or message, or denial | CompanyController.IsCompanyExist |
+| Preview | AgencyAdmin | Current agency | Administration, not a catalogue business grant | View Permissions | Preview page | SubUsersController.ViewPermissions |
+| Customize, save, reset | AgencyAdmin | Current agency | Administration | Customize Permissions | Editor or JSON result | SubUsersController |
+| Roles | AgencyAdmin | Current agency | Administration | Access Management | Role pages | AgencyRoleController |
+| SuperAdmin Company Master | SuperAdmin | None | No tenant access | No Company menu | Authorize filter rejects | CompanyController class attribute |
+| Access Denied | Any signed-in or anonymous caller | None for SuperAdmin | Presentation only | Denial page | Access Denied view | AccountController.AccessDenied |
+
+Cache state for the supported path is Disabled. AgencyAdmin of the current agency receives every registered catalogue business code without an employee assignment. An Agent uses IEmployeePermissionResolver with the signed-in agency id and user id only.
+
+============================================================
+26.7 Read-only tenant checks
+============================================================
+
+Use these read-only statements on the disposable tenant database. Do not run them against production.
+Confirm the column names against 001_TenentDB_Schema.sql before use.
+Do not mix Master and tenant writes.
+
+SELECT UserId, RoleId, AssignedByUserId, AssignedOn, ModifiedByUserId, ModifiedOn, OverrideRevision, CONVERT(varchar(18), RowVersion, 1) AS AssignmentRowVersionHex
+FROM dbo.AgencyUserRoles
+WHERE UserId = @UserId;
+
+SELECT UserId, PermissionCode, IsAllowed, CreatedByUserId, CreatedOn, ModifiedByUserId, ModifiedOn, CONVERT(varchar(18), RowVersion, 1) AS OverrideRowVersionHex
+FROM dbo.AgencyUserPermissionOverrides
+WHERE UserId = @UserId;
+
+SELECT RoleId, PermissionCode, GrantedByUserId, GrantedOn
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = @RoleId;
+
+SELECT RoleId, RoleName, IsActive, IsDeleted, CONVERT(varchar(18), RowVersion, 1) AS RoleRowVersionHex
+FROM dbo.AgencyRoles
+WHERE RoleId = @RoleId;
+
+SELECT AuditId, ChangeSetId, RoleId, TargetUserId, PermissionCode, ActionType, PreviousValue, NewValue, ChangedByUserId, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE TargetUserId = @UserId OR RoleId = @RoleId
+ORDER BY ChangedOn, AuditId;
+
+SELECT CompanyID, CompanyName, IsActive, IsDeleted, AgencyID, CreatedOn, UpdatedOn
+FROM dbo.CompanyMaster
+WHERE CompanyID = @CompanyID;
+
+SELECT MappingId, InsuranceTypeId, CompanyID, IsActive, AgencyID
+FROM dbo.Mapping_Company_InsuranceType
+WHERE CompanyID = @CompanyID;
+
+Compare the rows before and after a rejected write. A denied Create, Edit, or Delete must leave CompanyName, IsActive, IsDeleted, AgencyID, and mapping rows unchanged.
+
+============================================================
+26.8 Numbered cases
+============================================================
+
+Test Case ID: 11G-TC-01
+Test Case Name: Three override changes in one editor advance one revision and return refreshed tokens.
+Check type: Source review of the write path, then a later browser and isolated SQL check
+Preconditions: An eligible employee is assigned a role. The editor is open.
+Test Data: Three actual Allow or Deny changes in one save.
+Steps:
+1. Record assignment token, OverrideRevision, assignment audit fields, role token, and audit rows.
+2. Save three actual override changes.
+3. Save a second change in the same tab using the refreshed tokens.
+Expected Result: One revision advance, a new assignment token, unchanged assignment audit fields, unchanged shared role token, and grouped audit. The second save succeeds with the refreshed tokens.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-02
+Test Case Name: Reset, no-op save, empty reset, and a missing revision.
+Check type: Source review, then a later browser check
+Preconditions: The employee has a nonempty override collection.
+Test Data: Reset, then a current no-op save, then an empty reset. Also post a save with OverrideRevision omitted.
+Steps:
+1. Reset the nonempty collection.
+2. Save again without a manual reload.
+3. Repeat a current no-op and an empty reset.
+4. Post a save with no OverrideRevision.
+Expected Result: Reset writes once. A current no-op and empty reset write nothing. A missing revision is rejected and is not treated as zero.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-03
+Test Case Name: Two tabs with one original snapshot reject the stale save and stale reset.
+Check type: Later browser check
+Preconditions: Two editor tabs share one original snapshot.
+Test Data: One winning save, then a stale save and a stale reset from the other tab.
+Steps:
+1. Open two tabs on the same employee editor.
+2. Save in the first tab.
+3. Save and reset from the second tab without reload.
+Expected Result: The stale save and stale reset are rejected. No extra audit or partial rows.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-04
+Test Case Name: Competing first inserts and a delayed load spanning a commit.
+Check type: Later isolated SQL fixture
+Preconditions: An employee has an empty override collection.
+Test Data: Two first inserts, and one load that starts before a commit and finishes after it.
+Steps:
+1. Distinguish sequential requests from concurrent transactions.
+2. Run competing first inserts.
+3. Run a delayed load that spans a commit.
+4. Read the database-generated assignment token.
+Expected Result: One consistent collection remains. Tokens come from the database. Sequential and concurrent outcomes are recorded separately.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-05
+Test Case Name: Stale Edit Sub User, reassignment retention, removal, and recreation.
+Check type: Source review, then a later browser check
+Preconditions: An employee has an assignment and overrides.
+Test Data: A stale Edit Sub User form, a reviewed retention reassignment, unassignment, and a later assignment of the same role.
+Steps:
+1. Open Edit Sub User and keep the original tokens.
+2. Change the assignment from another session.
+3. Submit the stale form.
+4. Reassign with reviewed retention, then remove and recreate the mapping.
+Expected Result: The stale form cannot clear newer overrides. A former token does not confer access. A later assignment starts with inheritance unless retention was reviewed.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-06
+Test Case Name: Rollback and Master-first deletion with failed tenant cleanup.
+Check type: Later isolated fixture
+Preconditions: An employee has overrides and audit history.
+Test Data: A controlled rollback, then a Master deletion whose tenant cleanup fails, then a retry.
+Steps:
+1. Force a rolled-back override write if a disposable fixture can do so safely.
+2. Delete the employee in Master and fail tenant cleanup.
+3. Retry cleanup.
+Expected Result: Rollback writes nothing. The deleted employee stays denied. Retry does not duplicate side effects. Original audit history stays.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-07
+Test Case Name: Cache disabled, cold, warm, and expired results agree for the same users.
+Check type: Source review of the default, then a later isolated fixture
+Preconditions: PermissionCache defaults remain Enabled false and Provider Disabled.
+Test Data: Disabled, cold Memory, warm Memory, and expired Memory for the same users.
+Steps:
+1. Confirm the deployment defaults.
+2. Compare disabled, cold, warm, and expired results.
+3. Confirm role and override entries stay separate.
+Expected Result: Disabled mode remains the supported path. Version matching holds. Role and override entries stay separate.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-08
+Test Case Name: A shared role grant change reaches both employees on the next request.
+Check type: Later browser check
+Preconditions: Two employees share one role. Memory reuse may be enabled locally.
+Test Data: Warm the shared role, then change its grants.
+Steps:
+1. Warm the shared role for both employees.
+2. Change the role grants.
+3. Repeat each employee's next request.
+Expected Result: Both see the new inherited results, respecting individual exceptions.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-09
+Test Case Name: One employee's override change does not change the other employee or the shared role.
+Check type: Later browser check
+Preconditions: Two employees share one role.
+Test Data: Allow or Deny on the first employee, then reset.
+Steps:
+1. Change one employee's explicit decision.
+2. Read the other employee's effective permissions and the shared role.
+3. Reset the first employee.
+Expected Result: The other employee and the shared role stay unchanged.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-10
+Test Case Name: Eligibility revocation at agency, employee, assignment, and role level.
+Check type: Later browser check
+Preconditions: An eligible Agent has Companies.View and an open session.
+Test Data: Deactivate the agency, employee, assignment, and role one at a time, then restore.
+Steps:
+1. Revoke one eligibility level.
+2. Repeat a Company Master request in the existing session.
+3. Restore and repeat.
+4. Repeat for the other levels.
+Expected Result: An existing session cannot continue using a warm grant after a committed revocation.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-11
+Test Case Name: Missed eviction, stale fill, provider failure, unavailable storage, and restart.
+Check type: Later isolated fixture
+Preconditions: A disposable cache fixture is available, or the check stays manual.
+Test Data: Missed eviction, stale fill, provider failure, unavailable authoritative storage, and process restart.
+Steps:
+1. Simulate each failure in isolation.
+2. Repeat the same request with cache disabled.
+Expected Result: Stale grants stay blocked. The authoritative path still works with cache disabled.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-12
+Test Case Name: Tenant separation for matching local ids, catalogue changes, and namespace rotation.
+Check type: Later isolated fixture
+Preconditions: Two agencies can have matching local RoleId or UserId values.
+Test Data: Matching local ids, a catalogue version change, and TenantGeneration rotation.
+Steps:
+1. Resolve both agencies with matching local ids.
+2. Change the catalogue version or rotate TenantGeneration.
+3. Record whether a second process was available.
+Expected Result: One agency cannot read the other agency's snapshot. Multi-server coverage stays unclaimed unless later evidence exists.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-13
+Test Case Name: Policy names match the catalogue and prerequisites.
+Check type: Source review, then a later isolated check
+Preconditions: PermissionCatalog and RequirePermission policies are registered at startup.
+Test Data: Unknown, malformed, empty, and protected codes.
+Steps:
+1. Compare registered policy names with PermissionCatalog.
+2. Attempt unknown, malformed, empty, and protected capabilities.
+Expected Result: Those capabilities cannot authorize. Explicit role boundaries stay in place.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-14
+Test Case Name: Challenge, denial, Access Denied, and DataTables 401/403/503.
+Check type: Source review, then a later browser and independent request check
+Preconditions: Company Master endpoints are opted in.
+Test Data: Anonymous, denied, and unavailable Company Master requests, including GetData.
+Steps:
+1. Request a protected page while anonymous.
+2. Request as a signed-in caller without the permission.
+3. Repeat GetData as XHR or DataTables.
+4. Open Access Denied.
+Expected Result: Challenge, Access Denied, or 401/403/503 as designed. No login HTML in protected data results, no success on failure, and no repeated redirect.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-15
+Test Case Name: Bearer API, public endpoints, login, logout, password change, and onboarding stay unchanged.
+Check type: Source review, then a later browser check
+Preconditions: Existing account and onboarding routes are available.
+Test Data: Login, logout, change password, onboarding, and an existing bearer API fixture.
+Steps:
+1. Sign in and sign out.
+2. Change a password.
+3. Open onboarding as SuperAdmin.
+4. Call an existing bearer endpoint if a fixture exists.
+Expected Result: Those routes keep their current behaviour. No new permission API is added for coverage.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-16
+Test Case Name: Preview, policy decision, Razor HTML, projected flags, and the Company action menu agree.
+Check type: Source review, then a later browser check
+Preconditions: One AgencyAdmin and one Agent with a known effective set.
+Test Data: Preview of the Agent, then the Agent's own Company Master page.
+Steps:
+1. Open the AgencyAdmin preview for the Agent.
+2. Sign in as the Agent and open Company Master.
+3. Compare preview, menu, Add, Edit, Delete, and projected flags.
+Expected Result: The same current user sees matching decisions. An AgencyAdmin preview never changes the authenticated subject.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-17
+Test Case Name: Hidden controls, encoding, malformed grid options, redraw, mobile menu, and shared grids.
+Check type: Source review, then a later browser check
+Preconditions: CompanyList is opted in. Other grids are not.
+Test Data: Missing or malformed capability attributes, a redraw, a mobile aside, and an unrelated grid.
+Steps:
+1. Inspect a View-only Company Master page for omitted Edit and Delete markup.
+2. Reload the grid after search, sort, and page.
+3. Open the mobile aside.
+4. Open an unrelated list page.
+Expected Result: Denied actions stay omitted. Malformed options fail closed. Shared grids keep their previous actions.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-18
+Test Case Name: Anti-forgery rejection stays distinct from a permission denial.
+Check type: Later independent server request
+Preconditions: One Agent has Delete. Another Agent has View only.
+Test Data: DELETE /Company/Delete and POST /Company/SaveCompany with and without the token, using otherwise valid inputs.
+Steps:
+1. Send a valid permission request with no anti-forgery token.
+2. Send a valid token request that lacks the business permission.
+Expected Result: Anti-forgery failure stays distinct from a permission denial. A validation error is not treated as an authorization pass.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-19
+Test Case Name: Every Company Master method and URL under each permission combination.
+Check type: Later browser and independent server request
+Preconditions: Synthetic Agents exist for no View, View only, View plus Create, View plus Edit, View plus Delete, and full valid access. One AgencyAdmin exists.
+Test Data: Every row in the reconciled matrix, including conventional aliases.
+Steps:
+1. Sign in as each principal.
+2. Request every inventoried method and URL.
+3. Record each result separately.
+Expected Result: Each combination matches the matrix. Report each result separately.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-20
+Test Case Name: Create-versus-edit dispatch, Is Active, IsCompanyExist, and alternative handlers.
+Check type: Source review, then a later browser and independent request check
+Preconditions: Create-only and Edit-only Agents exist. One company id is known.
+Test Data: /Companies/Edit/abc, /Companies/Edit/0, conflicting SaveCompany payloads, a missing CompanyID, IsCompanyExist, and the Is Active checkbox.
+Steps:
+1. Request malformed edit URLs.
+2. POST conflicting create and edit payloads.
+3. Change Is Active on an edit form.
+4. Call IsCompanyExist from add and edit contexts.
+Expected Result: Malformed or conflicting identifiers are rejected. A failed edit does not create. Denied requests return no protected content or business side effects.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-21
+Test Case Name: Two same-role employees after a live role or override change.
+Check type: Later browser check
+Preconditions: Two employees share one role and are already signed in.
+Test Data: A role grant change and an override change while the forms stay open.
+Steps:
+1. Open Company Master as both employees.
+2. Change the role and one override.
+3. Submit a stale form.
+4. Restore access and retry without signing in again.
+Expected Result: The stale form is denied. Restored access works on a fresh request.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-22
+Test Case Name: Company menu, list behaviour, and denied redraw.
+Check type: Later browser check
+Preconditions: One Agent has Companies.View. Sibling masters stay hidden from Agent.
+Test Data: Company list search, sort, paging, and a revoked View during redraw.
+Steps:
+1. Open the Agent menu with only Company Master available.
+2. Search, sort, and page the company list.
+3. Revoke View and redraw.
+Expected Result: The menu shows Manage Company only with View. List behaviour stays intact. A denied redraw does not fabricate an empty success dataset.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-23
+Test Case Name: Cross-agency isolation and administration boundaries.
+Check type: Later isolated fixture with two agencies
+Preconditions: Agency A and Agency B each have an AgencyAdmin and companies.
+Test Data: Agency A Agent with Edit, Agency B company id, Roles, Sub Users, Settings, and SuperAdmin.
+Steps:
+1. Use independent agency sessions.
+2. Request the other agency's company id.
+3. Open Roles, Sub Users, and Settings as an Agent.
+4. Open Company Master as SuperAdmin.
+Expected Result: The other agency stays unchanged. An employee cannot open Roles, Sub Users, or Settings. SuperAdmin uses no tenant connection.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-24
+Test Case Name: Insurer dropdowns, other masters, and the employee notice.
+Check type: Source review, then a later browser check
+Preconditions: Lead, policy, and other master screens are available.
+Test Data: Lead and policy insurer lists, Country, State, Insurance Type, Lead Status, and the preview notice.
+Steps:
+1. Open lead or policy forms that load insurers.
+2. Open the other masters as AgencyAdmin and as Agent.
+3. Read PreviewNotice and CustomizeNotice.
+Expected Result: Insurer dropdowns still work without Company Master administration rights. Other modules keep prior behaviour. The notice describes only the Company Master pilot.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-25
+Test Case Name: Authorization reads do not scale per row or button.
+Check type: Source review of the request snapshot, then a later measured check
+Preconditions: CompanyList projects Edit and Delete once per request.
+Test Data: A cold request, a warm request, repeated Razor checks, and two grid page sizes.
+Steps:
+1. Record the expected source path: one current-user snapshot per request.
+2. Later measure resolver calls, Master reads, tenant version reads, role and override loads, and cache hits.
+3. Compare two page sizes.
+Expected Result: Authorization reads do not scale per row or button. Measured values stay blank until that later check.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-26
+Test Case Name: Cache bounds, sanitized logs, and permission audit.
+Check type: Source review, then a later isolated fixture
+Preconditions: PermissionCache Capacity and AbsoluteExpirationMinutes keep their defaults.
+Test Data: Cache growth, expiry, obsolete generation, and a denied Company Master request.
+Steps:
+1. Review cache sizing defaults and invalidation writers.
+2. Review authorization logs for secrets, tokens, personal information, or grant dumps.
+3. Later exercise expiry and obsolete-generation disposal if a fixture exists.
+Expected Result: Cache growth stays bounded. Logs stay sanitized. Permission audit remains the administration trail.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11G-TC-27
+Test Case Name: Build, generated assets, configuration switching, fallback, and rollback instructions.
+Check type: Later build by the developer
+Preconditions: The solution file is InsureSys.WebApp/Insurancesys.web.sln.
+Test Data: The approved build command, bundleconfig outputs, PermissionCache defaults, and the rollback notes in this guide.
+Steps:
+1. Run dotnet build InsureSys.WebApp/Insurancesys.web.sln.
+2. Confirm generated .min.js files were not hand-edited.
+3. Confirm PermissionCache remains Enabled false and Provider Disabled.
+4. Read the rollback notes.
+Expected Result: The build result is recorded by the developer. This assessment did not run the build and did not deploy.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Outstanding earlier cases, still not rewritten as passed
+- 10.1-01 through 10.1-15
+- 11A-TC-01 through 11A-TC-08
+- 11B-TC-01 through 11B-TC-12
+- 11C-TC-01 through 11C-TC-10
+- 11D-TC-01 through 11D-TC-09
+- 11E-TC-01 through 11E-TC-09
+- 11F-TC-01 through 11F-TC-15
+
+============================================================
+26.9 Dated assessment
+============================================================
+
+Assessment date: 30 December 2026
+Evidence available here: source inspection of permission-management-phase11F at c5f3e17
+Build: not run
+Runtime, browser, cache, concurrency, and SQL: not run
+
+| Case | Evidence | Status | Open finding | Remaining manual step |
+| 11G-TC-01 | Source inspection only | NOT EXECUTED | Runtime concurrency unproven | Run the editor save on a disposable tenant |
+| 11G-TC-02 | Source inspection only | NOT EXECUTED | Runtime reset and missing revision unproven | Run reset, no-op, and omitted revision |
+| 11G-TC-03 | Source inspection only | NOT EXECUTED | Two-tab stale write unproven | Run the two-tab check |
+| 11G-TC-04 | Source inspection only | NOT EXECUTED | Concurrent first insert unproven | Use disposable SQL Server evidence |
+| 11G-TC-05 | Source inspection only | NOT EXECUTED | Stale Edit Sub User unproven | Run reassignment and recreation |
+| 11G-TC-06 | Source inspection only | NOT EXECUTED | Rollback and cleanup retry unproven | Run the isolated deletion fixture |
+| 11G-TC-07 | Source inspection of defaults | NOT EXECUTED | Cache mode agreement unproven | Compare disabled, cold, warm, expired |
+| 11G-TC-08 | Source inspection only | NOT EXECUTED | Shared role freshness unproven | Change grants for two warm employees |
+| 11G-TC-09 | Source inspection only | NOT EXECUTED | Override isolation unproven | Change and reset one employee |
+| 11G-TC-10 | Source inspection only | NOT EXECUTED | Warm-grant revocation unproven | Revoke each eligibility level |
+| 11G-TC-11 | Source inspection only | NOT EXECUTED | Failure-path freshness unproven | Simulate cache and storage faults |
+| 11G-TC-12 | Source inspection only | NOT EXECUTED | Cross-tenant cache isolation unproven | Use two agencies and matching local ids |
+| 11G-TC-13 | Source inspection only | NOT EXECUTED | Policy registration runtime unproven | Exercise unknown and protected codes |
+| 11G-TC-14 | Source inspection only | NOT EXECUTED | Challenge and DataTables responses unproven | Send anonymous, denied, and unavailable requests |
+| 11G-TC-15 | Source inspection only | NOT EXECUTED | Account and API regression unproven | Exercise login, logout, password, onboarding |
+| 11G-TC-16 | Source inspection only | NOT EXECUTED | Preview versus live UI unproven | Compare preview and the Agent session |
+| 11G-TC-17 | Source inspection only | NOT EXECUTED | Grid redraw and shared grids unproven | Exercise redraw, mobile menu, other grids |
+| 11G-TC-18 | Source inspection only | NOT EXECUTED | Anti-forgery versus permission unproven | Post with and without the token |
+| 11G-TC-19 | Source inspection only | NOT EXECUTED | Full Company Master matrix unproven | Run every URL for each permission combination |
+| 11G-TC-20 | Source inspection only | NOT EXECUTED | Dispatch and uniqueness runtime unproven | Exercise malformed ids and IsCompanyExist |
+| 11G-TC-21 | Source inspection only | NOT EXECUTED | Stale form after revocation unproven | Change grants while sessions stay open |
+| 11G-TC-22 | Source inspection only | NOT EXECUTED | Menu and denied redraw unproven | Exercise list behaviour and revoked View |
+| 11G-TC-23 | Source inspection only | NOT EXECUTED | Cross-agency runtime unproven | Use two agency sessions |
+| 11G-TC-24 | Source inspection only | NOT EXECUTED | Unrelated module regression unproven | Open insurer dropdowns and other masters |
+| 11G-TC-25 | Source inspection only | NOT EXECUTED | Measured authorization cost unproven | Measure cold, warm, and two page sizes |
+| 11G-TC-26 | Source inspection only | NOT EXECUTED | Cache bounds and log review unproven | Review logs and exercise expiry |
+| 11G-TC-27 | Source inspection only | NOT EXECUTED | Build result blank | Developer runs the approved build |
+
+Totals: 27 cases. PASS 0. FAIL 0. NOT EXECUTED 27.
+
+Open findings
+- No proven in-scope source defect required a production code change.
+- Runtime evidence is missing for every numbered case.
+- Earlier 10.1 and 11A through 11F cases remain NOT EXECUTED.
+
+============================================================
+26.10 Recommendations
+============================================================
+
+Company Master pilot
+- Source inspection found the Phase 11F server checks, menu rule, and grid opt-in in place.
+- Release of the pilot stays pending until the Company Master runtime cases are executed.
+- A source review is not permission to deploy.
+- Any unauthorized disclosure or mutation, cross-tenant access, stale Allow after a committed revocation, missing server guard, or partial write blocks the pilot.
+
+Shared permission caching
+- PermissionCache remains Enabled false and Provider Disabled.
+- The cache-disabled path is the supported path and is assessed independently of Memory activation.
+- Activating Memory reuse stays pending until the Phase 11B freshness cases are executed.
+- Rollback of a local Memory experiment is to disable shared reuse and recycle the process while keeping authoritative checks.
+
+Planning another module
+- Do not start another module from this assessment.
+- Use the checklist below only after the Company Master runtime cases have evidence.
+- Future modules stay outside current coverage.
+
+Pilot verdict
+- Conditional. The development assessment is complete as a source review. Runtime readiness is pending. This is not permission to deploy.
+
+============================================================
+26.11 Future permission review checklist
+============================================================
+
+Use this checklist before a later module is opted in. Do not treat it as current coverage.
+
+1. Catalogue registration and prerequisites: every new or reused code exists in PermissionCatalog, and dependent actions require their prerequisites.
+2. Role and individual overrides: role grants, Allow, Deny, and Inherit still calculate through EmployeePermissionCalculator.
+3. URL and HTTP method mapping: every attribute route, conventional alias, and verb is inventoried.
+4. UI and data exposure: menus, buttons, hidden fields, and JSON omit protected content the caller cannot use.
+5. Server enforcement: every endpoint decides for itself. A hidden control is not the guard.
+6. Current tenant and resource boundaries: identity and agency come from the authenticated server context. Object ownership stays checked.
+7. Cache changes: Disabled remains the supported path until freshness cases pass. Keys stay tenant-bound.
+8. Lifecycle invalidation: role, assignment, override, employee, and agency changes evict or version the matching snapshots.
+9. Audit: permission administration writes stay grouped and free of secrets.
+10. Tests: source review, build, isolated fixture, and browser checks are recorded separately. Unrun cases stay NOT EXECUTED.
+11. Rollback: restore the last restricted implementation. Do not leave a newly opened role without the server guard.
+12. Documentation: Architecture.md and the module guide name the actual files, outstanding cases, and the fact that later modules are out of current coverage.
+
+============================================================
+26.12 Troubleshooting
+============================================================
+
+- An Agent cannot see Manage Company: confirm Companies.View is effective, including the View prerequisite.
+- A denied GetData returns login HTML: the endpoint is not being treated as opted in. Check RequirePermission on GetData.
+- Access Denied fails to render: confirm _Layout can hide Company items without throwing when the lookup is unavailable.
+- A stale override save succeeds: stop and treat that as a release blocker. Do not weaken the revision check.
+- Cache results disagree with Disabled mode: leave Memory off and use the authoritative path.
+
+============================================================
+26.13 Handoff
+============================================================
+
+Implemented access changes
+- None. Company Master enforcement remains the Phase 11F behaviour.
+
+Source findings
+- No proven in-scope defect required a production correction.
+- Company Master remains the only live module under the new access framework.
+- Disabled cache mode remains the supported path.
+- JavaScript calls the same server decision and does not copy EffectivePermissions into a second calculator.
+
+Pending demonstration
+- Every runtime check in this guide, and every earlier 10.1 and 11A through 11F case.
+
+Result
+- Ready for the next development step as a documented assessment.
+- Conditional for any release decision, because critical runtime evidence is missing.
+- Not permission to deploy.
