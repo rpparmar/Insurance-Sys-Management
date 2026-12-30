@@ -11,6 +11,7 @@ namespace Insurancesys.web.TagHelpers;
 /// Absent attributes leave the original markup unchanged.
 /// </summary>
 [HtmlTargetElement(Attributes = PermissionPresentationConstants.PermissionAttributeName)]
+[HtmlTargetElement(Attributes = PermissionPresentationConstants.PermissionAllAttributeName)]
 [HtmlTargetElement(Attributes = PermissionPresentationConstants.PermissionAnyAttributeName)]
 public sealed class PermissionTagHelper : TagHelper
 {
@@ -31,6 +32,10 @@ public sealed class PermissionTagHelper : TagHelper
     [HtmlAttributeName(PermissionPresentationConstants.PermissionAttributeName)]
     public string? Permission { get; set; }
 
+    /// <summary>Catalogue permissions that must all be allowed to keep the element.</summary>
+    [HtmlAttributeName(PermissionPresentationConstants.PermissionAllAttributeName)]
+    public IEnumerable<string>? AllPermissions { get; set; }
+
     /// <summary>Catalogue permissions that keep a presentational group when any one is allowed.</summary>
     [HtmlAttributeName(PermissionPresentationConstants.PermissionAnyAttributeName)]
     public IEnumerable<string>? AnyPermissions { get; set; }
@@ -50,12 +55,15 @@ public sealed class PermissionTagHelper : TagHelper
 
         var hasSingleAttribute = context.AllAttributes.ContainsName(
             PermissionPresentationConstants.PermissionAttributeName);
+        var hasAllAttribute = context.AllAttributes.ContainsName(
+            PermissionPresentationConstants.PermissionAllAttributeName);
         var hasAnyAttribute = context.AllAttributes.ContainsName(
             PermissionPresentationConstants.PermissionAnyAttributeName);
 
         var cancellationToken = CurrentViewContext?.HttpContext.RequestAborted ?? CancellationToken.None;
         var isAllowed = await IsAllowedAsync(
             hasSingleAttribute,
+            hasAllAttribute,
             hasAnyAttribute,
             cancellationToken).ConfigureAwait(false);
 
@@ -65,11 +73,13 @@ public sealed class PermissionTagHelper : TagHelper
 
     private async Task<bool> IsAllowedAsync(
         bool hasSingleAttribute,
+        bool hasAllAttribute,
         bool hasAnyAttribute,
         CancellationToken cancellationToken)
     {
         if (PermissionTagHelperSpecification.TryGetSingleCode(
             hasSingleAttribute,
+            hasAllAttribute,
             hasAnyAttribute,
             Permission,
             out var permissionCode))
@@ -80,14 +90,26 @@ public sealed class PermissionTagHelper : TagHelper
             return decision.IsAllowed;
         }
 
-        if (PermissionTagHelperSpecification.TryGetAnyCodes(
-            hasSingleAttribute,
+        if (PermissionTagHelperSpecification.TryGetCodeList(
+            hasAllAttribute,
+            hasSingleAttribute || hasAnyAttribute,
+            AllPermissions,
+            out var requiredCodes))
+        {
+            var decision = await _permissionService
+                .CheckAllAsync(requiredCodes, cancellationToken)
+                .ConfigureAwait(false);
+            return decision.IsAllowed;
+        }
+
+        if (PermissionTagHelperSpecification.TryGetCodeList(
             hasAnyAttribute,
+            hasSingleAttribute || hasAllAttribute,
             AnyPermissions,
-            out var permissionCodes))
+            out var presentationCodes))
         {
             return await _permissionService
-                .HasAnyForPresentationAsync(permissionCodes, cancellationToken)
+                .HasAnyForPresentationAsync(presentationCodes, cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -97,6 +119,7 @@ public sealed class PermissionTagHelper : TagHelper
     private static void RemoveControlAttributes(TagHelperOutput output)
     {
         output.Attributes.RemoveAll(PermissionPresentationConstants.PermissionAttributeName);
+        output.Attributes.RemoveAll(PermissionPresentationConstants.PermissionAllAttributeName);
         output.Attributes.RemoveAll(PermissionPresentationConstants.PermissionAnyAttributeName);
     }
 }

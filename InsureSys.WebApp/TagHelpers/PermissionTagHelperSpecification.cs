@@ -12,29 +12,30 @@ internal static class PermissionTagHelperSpecification
     /// </summary>
     public static bool TryGetSingleCode(
         bool hasSingleAttribute,
+        bool hasAllAttribute,
         bool hasAnyAttribute,
         string? permissionCode,
         out string normalizedCode)
     {
         normalizedCode = string.Empty;
-        if (!hasSingleAttribute || hasAnyAttribute)
+        if (!hasSingleAttribute || hasAllAttribute || hasAnyAttribute)
             return false;
 
         return TryNormalizeRegisteredCode(permissionCode, out normalizedCode);
     }
 
     /// <summary>
-    /// Accepts a non-empty list of registered catalogue codes.
+    /// Accepts a non-empty list of registered catalogue codes for an all-of or any-of check.
     /// Any blank or unknown entry fails the whole list.
     /// </summary>
-    public static bool TryGetAnyCodes(
-        bool hasSingleAttribute,
-        bool hasAnyAttribute,
+    public static bool TryGetCodeList(
+        bool hasExpectedAttribute,
+        bool hasConflictingAttribute,
         IEnumerable<string>? permissionCodes,
         out IReadOnlyList<string> normalizedCodes)
     {
         normalizedCodes = [];
-        if (!hasAnyAttribute || hasSingleAttribute || permissionCodes == null)
+        if (!hasExpectedAttribute || hasConflictingAttribute || permissionCodes == null)
             return false;
 
         var acceptedCodes = new List<string>();
