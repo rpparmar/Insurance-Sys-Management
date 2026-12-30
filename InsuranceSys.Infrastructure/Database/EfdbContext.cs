@@ -32,9 +32,27 @@ namespace InsuranceSys.Infrastructure.Database
         public DbSet<AgencyCommunicationSettingsEntity> EFAgencyCommunicationSettings { get; set; }
         public DbSet<AgencyMessageTemplateEntity> EFAgencyMessageTemplates { get; set; }
         public DbSet<DocumentFileEntity> EFDocumentFiles { get; set; }
+        public DbSet<AgencyRoleEntity> EFAgencyRoles { get; set; }
         
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {            
+            modelBuilder.Entity<AgencyRoleEntity>(entity =>
+            {
+                entity.ToTable("AgencyRoles", t => t.HasCheckConstraint("CK_AgencyRoles_RoleName_NotBlank", "LEN(LTRIM(RTRIM([RoleName]))) > 0"));
+                entity.HasKey(e => e.RoleId);
+                entity.Property(e => e.RoleId).UseIdentityColumn();
+                entity.Property(e => e.RoleName).HasMaxLength(100).IsRequired();
+                entity.Property(e => e.Description).HasMaxLength(500);
+                entity.Property(e => e.IsActive).HasDefaultValue(true);
+                entity.Property(e => e.IsDeleted).HasDefaultValue(false);
+                entity.Property(e => e.CreatedOn).HasColumnType("datetime2(7)").HasDefaultValueSql("GETUTCDATE()");
+                entity.Property(e => e.ModifiedOn).HasColumnType("datetime2(7)");
+                entity.Property(e => e.RowVersion).IsRowVersion();
+                entity.HasIndex(e => e.RoleName)
+                    .IsUnique()
+                    .HasFilter("[IsDeleted] = 0")
+                    .HasDatabaseName("UX_AgencyRoles_RoleName_NotDeleted");
+            });
             modelBuilder.Entity<LeadEntity>(entity =>
             {
                 entity.ToTable("LeadManagement");

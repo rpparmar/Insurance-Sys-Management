@@ -280,6 +280,7 @@ namespace Insurancesys.web
 
             // Existing tenant-scoped services
             builder.Services.AddScoped<ICompanyService, CompanyRepository>();
+            builder.Services.AddScoped<IAgencyRoleService, AgencyRoleRepository>();
             builder.Services.AddScoped<ILeadService, LeadRepository>();
             builder.Services.AddScoped<ILoginService, LoginRepository>();
             builder.Services.AddScoped<IInsuranceTypeService, InsuranceTypeRepository>();

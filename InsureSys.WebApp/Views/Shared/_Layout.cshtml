@@ -188,6 +188,32 @@
                                 </li>
                                 <!--end::Masters-->
 
+                                @if (User.IsInRole("AgencyAdmin"))
+                                {
+                                    <!--begin::Access Management-->
+                                    <li class="menu-item menu-item-submenu @SetOpenClassOnSubmenu("AgencyRole")" aria-haspopup="true" data-menu-toggle="hover">
+                                        <a href="javascript:;" class="menu-link menu-toggle">
+                                            <span class="svg-icon menu-icon">
+                                                <span class="fas fa-user-shield"></span>
+                                            </span>
+                                            <span class="menu-text">Access Management</span>
+                                            <i class="menu-arrow"></i>
+                                        </a>
+                                        <div class="menu-submenu">
+                                            <i class="menu-arrow"></i>
+                                            <ul class="menu-subnav">
+                                                <li class="menu-item @SetActiveClassOnLink("AgencyRole", "ListOfRoles")" aria-haspopup="true">
+                                                    <a asp-controller="AgencyRole" asp-action="ListOfRoles" class="menu-link">
+                                                        <i class="menu-bullet menu-bullet-dot"><span></span></i>
+                                                        <span class="menu-text">Roles</span>
+                                                    </a>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </li>
+                                    <!--end::Access Management-->
+                                }
+
                                 <!--begin::Configuration-->
                                 <li class="menu-section">
                                     <h4 class="menu-text">Configuration</h4>
@@ -395,6 +421,14 @@
                     return "menu-item-active";
             }
             return "menu-item";
+        }
+
+        string SetOpenClassOnSubmenu(string controller)
+        {
+            var currentController = Convert.ToString(ViewContext.RouteData.Values["controller"]);
+            if (string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase))
+                return "menu-item-open menu-item-here";
+            return "";
         }
     }
     @await Html.PartialAsync("_LayoutFooterScriptsPartial")

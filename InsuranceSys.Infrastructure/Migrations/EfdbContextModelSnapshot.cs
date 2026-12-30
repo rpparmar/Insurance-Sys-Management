@@ -184,6 +184,66 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.ToTable("AgencyMessageTemplates", (string)null);
                 });
 
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.AgencyRoleEntity", b =>
+                {
+                    b.Property<int>("RoleId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RoleId"));
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedOn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int?>("ModifiedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("RoleName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("RoleId");
+
+                    b.HasIndex("RoleName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AgencyRoles_RoleName_NotDeleted")
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("AgencyRoles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AgencyRoles_RoleName_NotBlank", "LEN(LTRIM(RTRIM([RoleName]))) > 0");
+                        });
+                });
+
             modelBuilder.Entity("InsuranceSys.Domain.Entities.AppLogEntity", b =>
                 {
                     b.Property<long>("Id")
