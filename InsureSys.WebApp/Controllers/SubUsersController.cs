@@ -24,6 +24,7 @@ namespace Insurancesys.web.Controllers
         private readonly ISubUsersService _subUsersService;
         private readonly IAgencyUserRoleAssignmentService _assignmentService;
         private readonly IEmployeePermissionResolver _permissionResolver;
+        private readonly IEmployeePermissionOverrideService _overrideService;
         private readonly ILogger<SubUsersController> _logger;
 
         /// <summary>
@@ -33,11 +34,13 @@ namespace Insurancesys.web.Controllers
             ISubUsersService subUsersService,
             IAgencyUserRoleAssignmentService assignmentService,
             IEmployeePermissionResolver permissionResolver,
+            IEmployeePermissionOverrideService overrideService,
             ILogger<SubUsersController> logger)
         {
             _subUsersService = subUsersService;
             _assignmentService = assignmentService;
             _permissionResolver = permissionResolver;
+            _overrideService = overrideService;
             _logger = logger;
         }
 
@@ -313,6 +316,138 @@ namespace Insurancesys.web.Controllers
         }
 
         /// <summary>
+        /// Opens employee permission customization for one Agent sub user of the signed-in agency.
+        /// </summary>
+        [HttpGet("SubUsers/CustomizePermissions/{id:int}")]
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public async Task<IActionResult> CustomizePermissions(int id, CancellationToken cancellationToken)
+        {
+            if (!TryGetCaller(out var agencyId, out _))
+            {
+                SetTempDataForNoRecord();
+                return RedirectToAction(nameof(SubUsersList));
+            }
+
+            if (id <= 0)
+            {
+                SetTempDataForNoRecord();
+                return RedirectToAction(nameof(SubUsersList));
+            }
+
+            try
+            {
+                var configuration = await _overrideService.GetEmployeeOverridesAsync(agencyId, id, cancellationToken);
+                if (configuration == null)
+                {
+                    SetTempDataForNoRecord();
+                    return RedirectToAction(nameof(SubUsersList));
+                }
+
+                return View("CustomizePermissions", BuildCustomizeViewModel(configuration));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Employee permission customization failed for agency {AgencyId} employee {UserId}.", agencyId, id);
+                return View("CustomizePermissions", new EmployeePermissionCustomizeViewModel
+                {
+                    EmployeeUserId = id,
+                    RetrievalFailed = true,
+                    RetrievalFailureMessage = Constants.EmployeePermissionOverrides.RetrievalFailure
+                });
+            }
+        }
+
+        /// <summary>
+        /// Saves the complete intended override snapshot for one employee.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SavePermissionOverrides(
+            [FromBody] SaveEmployeePermissionOverridesRequest? request,
+            CancellationToken cancellationToken)
+        {
+            if (!TryGetCaller(out var agencyId, out var actorUserId))
+                return JsonOverrideSave(false, Constants.EmployeePermissionOverrides.InvalidTarget, StatusCodes.Status403Forbidden);
+
+            if (request is null
+                || request.EmployeeUserId <= 0
+                || request.RoleId <= 0
+                || request.Overrides is null
+                || request.ExpectedOverrideCodes is null
+                || request.RestoredToInherit is null
+                || !TryDecodeRowVersion(request.AssignmentRowVersion, out var assignmentToken)
+                || !TryDecodeRowVersion(request.RoleRowVersion, out var roleToken))
+            {
+                return JsonOverrideSave(false, Constants.EmployeePermissionOverrides.InvalidRequest, StatusCodes.Status400BadRequest);
+            }
+
+            if (!TryMapOverrideChanges(request.Overrides, out var changes))
+                return JsonOverrideSave(false, Constants.EmployeePermissionOverrides.InvalidSelection, StatusCodes.Status400BadRequest);
+
+            var result = await _overrideService.SaveEmployeeOverridesAsync(
+                agencyId,
+                actorUserId,
+                new SaveEmployeePermissionOverridesDto
+                {
+                    EmployeeUserId = request.EmployeeUserId,
+                    RoleId = request.RoleId,
+                    AssignmentRowVersion = assignmentToken!,
+                    RoleRowVersion = roleToken!,
+                    OverrideRevision = request.OverrideRevision,
+                    CatalogueVersion = request.CatalogueVersion,
+                    Overrides = changes,
+                    OriginalOverrideCodes = request.ExpectedOverrideCodes,
+                    RestoredToInherit = request.RestoredToInherit,
+                    ConfirmResetAll = request.ConfirmResetAll,
+                    ActorUserId = actorUserId
+                },
+                cancellationToken);
+
+            return MapOverrideSaveResult(result);
+        }
+
+        /// <summary>
+        /// Removes every stored override after an explicit reset confirmation.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetPermissionOverrides(
+            [FromBody] SaveEmployeePermissionOverridesRequest? request,
+            CancellationToken cancellationToken)
+        {
+            if (!TryGetCaller(out var agencyId, out var actorUserId))
+                return JsonOverrideSave(false, Constants.EmployeePermissionOverrides.InvalidTarget, StatusCodes.Status403Forbidden);
+
+            if (request is null
+                || request.EmployeeUserId <= 0
+                || request.RoleId <= 0
+                || !request.ConfirmResetAll
+                || !TryDecodeRowVersion(request.AssignmentRowVersion, out var assignmentToken)
+                || !TryDecodeRowVersion(request.RoleRowVersion, out var roleToken))
+            {
+                return JsonOverrideSave(false, Constants.EmployeePermissionOverrides.InvalidRequest, StatusCodes.Status400BadRequest);
+            }
+
+            var result = await _overrideService.ResetEmployeeOverridesAsync(
+                agencyId,
+                actorUserId,
+                new SaveEmployeePermissionOverridesDto
+                {
+                    EmployeeUserId = request.EmployeeUserId,
+                    RoleId = request.RoleId,
+                    AssignmentRowVersion = assignmentToken!,
+                    RoleRowVersion = roleToken!,
+                    OverrideRevision = request.OverrideRevision,
+                    CatalogueVersion = request.CatalogueVersion,
+                    ConfirmResetAll = true,
+                    ActorUserId = actorUserId
+                },
+                cancellationToken);
+
+            return MapOverrideSaveResult(result);
+        }
+
+        /// <summary>
         /// Remote username uniqueness check used by the Add and Edit forms.
         /// </summary>
         [AcceptVerbs("Get", "Post")]
@@ -499,7 +634,10 @@ namespace Insurancesys.web.Controllers
                     RoleId = postedRoleId!.Value,
                     ActorUserId = actorUserId,
                     OriginalRowVersion = originalToken,
-                    OriginallyAssigned = current != null
+                    OriginallyAssigned = current != null,
+                    OriginalOverrideRevision = model.OverrideRevision ?? current?.OverrideRevision,
+                    ClearOverrides = model.ClearOverrides,
+                    RetainedOverrideCodes = ParseRetainedOverrideCodes(model.RetainedOverrideCodes)
                 });
         }
 
@@ -547,6 +685,17 @@ namespace Insurancesys.web.Controllers
                     model.AssignmentRowVersion = form.CurrentAssignment == null
                         ? null
                         : Convert.ToBase64String(form.CurrentAssignment.RowVersion);
+                    model.OverrideRevision = form.CurrentAssignment?.OverrideRevision;
+                    if (userId is > 0)
+                    {
+                        model.OverrideCount = await _overrideService.CountOverridesAsync(userId.Value);
+                        var stored = await _overrideService.GetEmployeeOverridesAsync(
+                            GetAgencyIdOrDefault(),
+                            userId.Value);
+                        model.StoredOverrideSummaries = stored?.Overrides
+                            .Select(item => item.PermissionCode + ":" + item.State)
+                            .ToArray() ?? [];
+                    }
                 }
                 else if (form.CurrentAssignment != null)
                 {
@@ -617,6 +766,10 @@ namespace Insurancesys.web.Controllers
                 PermissionSource = permissionSource,
                 TotalPermissions = PermissionCatalog.AllPermissions.Count,
                 ConfiguredPermissionCount = permissions.ConfiguredRolePermissions.Count,
+                ExplicitAllowCount = permissions.ExplicitAllowPermissions.Count,
+                ExplicitDenyCount = permissions.ExplicitDenyPermissions.Count,
+                InheritedCount = permissions.PermissionDetails.Count(detail => detail.OverrideState == InsuranceSys.Domain.Enums.EmployeePermissionOverrideState.Inherit),
+                CanCustomize = permissions.EmployeeIsActive && permissions.AssignedRoleIsActive && permissions.AssignedRoleId is > 0,
                 EffectivePermissionCount = permissions.EffectivePermissions.Count,
                 UnavailablePermissionCount = PermissionCatalog.AllPermissions.Count - permissions.EffectivePermissions.Count,
                 AccessibleModuleCount = accessibleModuleCount,
@@ -667,8 +820,183 @@ namespace Insurancesys.web.Controllers
                     EmployeePermissionAvailability.Unavailable => "unavailable",
                     _ => "not-granted"
                 },
-                PreviewExplanation = detail?.Explanation ?? string.Empty
+                PreviewExplanation = detail?.Explanation ?? string.Empty,
+                OverrideState = detail?.OverrideState.ToString() ?? "Inherit",
+                PermissionSource = detail?.PermissionSource ?? string.Empty
             };
+        }
+
+        /// <summary>
+        /// Builds the customization ViewModel from the loaded configuration and catalogue metadata.
+        /// </summary>
+        private static EmployeePermissionCustomizeViewModel BuildCustomizeViewModel(EmployeePermissionConfigurationDto configuration)
+        {
+            var detailsByCode = configuration.Permissions.PermissionDetails.ToDictionary(
+                detail => detail.PermissionCode,
+                StringComparer.OrdinalIgnoreCase);
+
+            var modules = PermissionCatalog.Modules
+                .Select(module => new EmployeePermissionCustomizeModuleViewModel
+                {
+                    ModuleKey = module.ModuleKey,
+                    DisplayName = module.DisplayName,
+                    Permissions = module.Permissions
+                        .Select(permission =>
+                        {
+                            detailsByCode.TryGetValue(permission.Code, out var detail);
+                            return new EmployeePermissionCustomizeItemViewModel
+                            {
+                                Code = permission.Code,
+                                DisplayName = permission.DisplayName,
+                                Description = permission.Description,
+                                ModuleKey = module.ModuleKey,
+                                ModuleName = module.DisplayName,
+                                IsGrantedByRole = detail?.IsGrantedByRole ?? false,
+                                OverrideState = (detail?.OverrideState ?? InsuranceSys.Domain.Enums.EmployeePermissionOverrideState.Inherit).ToString(),
+                                IsEffective = detail?.IsEffective ?? false,
+                                PermissionSource = detail?.PermissionSource ?? string.Empty,
+                                Explanation = detail?.Explanation ?? string.Empty,
+                                IsUnavailable = detail?.Availability == EmployeePermissionAvailability.Unavailable
+                            };
+                        })
+                        .ToArray()
+                })
+                .ToArray();
+
+            var metadata = new
+            {
+                requiredPermissions = PermissionDependencyResolver.GetRequiredPermissionMap(),
+                permissions = PermissionCatalog.AllPermissions.ToDictionary(
+                    permission => permission.Code,
+                    permission => new
+                    {
+                        displayName = permission.DisplayName,
+                        moduleKey = permission.ModuleKey,
+                        moduleName = PermissionCatalog.TryGetModule(permission.ModuleKey, out var module) ? module.DisplayName : permission.ModuleKey
+                    },
+                    StringComparer.OrdinalIgnoreCase)
+            };
+
+            return new EmployeePermissionCustomizeViewModel
+            {
+                EmployeeUserId = configuration.UserId,
+                EmployeeDisplayName = configuration.EmployeeDisplayName,
+                Username = configuration.Username,
+                EmployeeIsActive = configuration.EmployeeIsActive,
+                AssignedRoleId = configuration.AssignedRoleId ?? 0,
+                AssignedRoleName = configuration.AssignedRoleName,
+                AssignedRoleIsActive = configuration.AssignedRoleIsActive,
+                CanEdit = configuration.CanEdit,
+                CanReset = configuration.CanReset,
+                AssignmentRowVersion = configuration.AssignmentRowVersion.Length == 0
+                    ? string.Empty
+                    : Convert.ToBase64String(configuration.AssignmentRowVersion),
+                RoleRowVersion = configuration.RoleRowVersion.Length == 0
+                    ? string.Empty
+                    : Convert.ToBase64String(configuration.RoleRowVersion),
+                OverrideRevision = configuration.OverrideRevision,
+                CatalogueVersion = configuration.CatalogueVersion,
+                OriginalOverrideCodes = configuration.Overrides
+                    .Where(item => !item.IsObsolete)
+                    .Select(item => item.PermissionCode)
+                    .ToArray(),
+                ObsoleteOverrideCodes = configuration.Permissions.ObsoleteOverrideCodes,
+                ConfigurationWarnings = configuration.Permissions.ResolutionWarnings,
+                TotalPermissions = PermissionCatalog.AllPermissions.Count,
+                InheritedCount = configuration.Permissions.PermissionDetails.Count(detail =>
+                    detail.OverrideState == InsuranceSys.Domain.Enums.EmployeePermissionOverrideState.Inherit),
+                ExplicitAllowCount = configuration.Permissions.ExplicitAllowPermissions.Count,
+                ExplicitDenyCount = configuration.Permissions.ExplicitDenyPermissions.Count,
+                EffectivePermissionCount = configuration.Permissions.EffectivePermissions.Count,
+                Modules = modules,
+                DependencyMetadataJson = System.Text.Json.JsonSerializer.Serialize(metadata)
+            };
+        }
+
+        /// <summary>Maps posted Allow and Deny items. Inherit is omitted from the explicit set.</summary>
+        private static bool TryMapOverrideChanges(
+            IReadOnlyList<SaveEmployeePermissionOverrideItemRequest> items,
+            out List<EmployeePermissionOverrideChangeDto> changes)
+        {
+            changes = [];
+            foreach (var item in items)
+            {
+                if (!Enum.TryParse<InsuranceSys.Domain.Enums.EmployeePermissionOverrideState>(item.State, ignoreCase: true, out var state)
+                    || state is not (InsuranceSys.Domain.Enums.EmployeePermissionOverrideState.Allow or InsuranceSys.Domain.Enums.EmployeePermissionOverrideState.Deny))
+                {
+                    return false;
+                }
+
+                changes.Add(new EmployeePermissionOverrideChangeDto
+                {
+                    PermissionCode = item.PermissionCode,
+                    State = state
+                });
+            }
+
+            return true;
+        }
+
+        /// <summary>Returns a safe JSON result for an override save or reset.</summary>
+        private IActionResult MapOverrideSaveResult(EmployeePermissionOverrideResult result)
+        {
+            if (result.Succeeded)
+            {
+                return Json(new
+                {
+                    success = true,
+                    message = result.Message,
+                    overrideRevision = result.OverrideRevision,
+                    assignmentRowVersion = result.AssignmentRowVersion.Length == 0 ? null : Convert.ToBase64String(result.AssignmentRowVersion),
+                    roleRowVersion = result.RoleRowVersion.Length == 0 ? null : Convert.ToBase64String(result.RoleRowVersion),
+                    allowedCount = result.AllowedCount,
+                    deniedCount = result.DeniedCount,
+                    inheritedCount = result.InheritedCount,
+                    originalOverrideCodes = result.Permissions?.PermissionDetails
+                        .Where(detail => detail.OverrideState != InsuranceSys.Domain.Enums.EmployeePermissionOverrideState.Inherit)
+                        .Select(detail => detail.PermissionCode)
+                        .ToArray() ?? [],
+                    permissions = result.Permissions?.PermissionDetails.Select(detail => new
+                    {
+                        permissionCode = detail.PermissionCode,
+                        overrideState = detail.OverrideState.ToString(),
+                        isGrantedByRole = detail.IsGrantedByRole,
+                        isEffective = detail.IsEffective,
+                        permissionSource = detail.PermissionSource,
+                        explanation = detail.Explanation,
+                        isUnavailable = detail.Availability == EmployeePermissionAvailability.Unavailable
+                    })
+                });
+            }
+
+            var statusCode = result.Status is EmployeePermissionOverrideStatus.StaleAssignment
+                or EmployeePermissionOverrideStatus.StaleRole
+                or EmployeePermissionOverrideStatus.StaleOverride
+                or EmployeePermissionOverrideStatus.StaleCatalogue
+                ? StatusCodes.Status409Conflict
+                : StatusCodes.Status400BadRequest;
+
+            return JsonOverrideSave(false, result.Message ?? Constants.EmployeePermissionOverrides.SaveFailure, statusCode);
+        }
+
+        private IActionResult JsonOverrideSave(bool success, string message, int statusCode)
+        {
+            Response.StatusCode = statusCode;
+            return Json(new { success, message });
+        }
+
+        private static IReadOnlyList<string> ParseRetainedOverrideCodes(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return [];
+
+            return value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        }
+
+        private static bool TryDecodeRowVersion(string? value, out byte[]? rowVersion)
+        {
+            rowVersion = TryDecodeRowVersion(value);
+            return rowVersion is { Length: Constants.AgencyRoles.RowVersionLength };
         }
 
         /// <summary>

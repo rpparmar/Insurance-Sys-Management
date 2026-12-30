@@ -284,6 +284,8 @@ namespace Insurancesys.web
             builder.Services.AddScoped<IAgencyRolePermissionService, AgencyRolePermissionRepository>();
             builder.Services.AddScoped<IAgencyUserRoleService, AgencyUserRoleRepository>();
             builder.Services.AddScoped<IAgencyUserRoleAssignmentService, AgencyUserRoleAssignmentService>();
+            builder.Services.AddScoped<IEmployeePermissionOverrideStore, EmployeePermissionOverrideRepository>();
+            builder.Services.AddScoped<IEmployeePermissionOverrideService, EmployeePermissionOverrideService>();
             builder.Services.AddScoped<IEmployeePermissionResolver, EmployeePermissionResolver>();
             builder.Services.AddScoped<ILeadService, LeadRepository>();
             builder.Services.AddScoped<ILoginService, LoginRepository>();

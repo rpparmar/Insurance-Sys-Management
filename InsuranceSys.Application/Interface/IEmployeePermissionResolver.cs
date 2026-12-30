@@ -18,6 +18,11 @@ namespace InsuranceSys.Application.Interface
             int agencyId,
             int employeeUserId,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Drops the request-scoped result for one employee after a committed override or assignment change.
+        /// </summary>
+        void Invalidate(int agencyId, int employeeUserId);
         #endregion
     }
 }

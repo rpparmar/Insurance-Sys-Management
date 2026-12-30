@@ -19,5 +19,14 @@ namespace InsuranceSys.Application.DTO
 
         /// <summary>True when the form originally showed an assignment.</summary>
         public bool OriginallyAssigned { get; set; }
+
+        /// <summary>Original override collection revision when a mapping already exists.</summary>
+        public long? OriginalOverrideRevision { get; set; }
+
+        /// <summary>True when reassignment or removal should delete every stored override. This is the default.</summary>
+        public bool ClearOverrides { get; set; } = true;
+
+        /// <summary>Canonical codes of overrides to keep when ClearOverrides is false.</summary>
+        public IReadOnlyList<string>? RetainedOverrideCodes { get; set; }
     }
 }

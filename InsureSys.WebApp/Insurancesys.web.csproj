@@ -87,6 +87,7 @@
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\agencyrole\role-permissions.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\agencyrole\clone-role.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\subusersmaster\employee-permission-preview.min.js" Exclude="@(Content)" />
+      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\subusersmaster\employee-permission-overrides.min.js" Exclude="@(Content)" />
     </ItemGroup>
   </Target>
 </Project>

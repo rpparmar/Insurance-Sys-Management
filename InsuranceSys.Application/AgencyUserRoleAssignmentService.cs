@@ -12,16 +12,22 @@ namespace InsuranceSys.Application
     {
         private readonly ISubUsersService _subUsersService;
         private readonly IAgencyUserRoleService _agencyUserRoleService;
+        private readonly IAgencyRolePermissionService _agencyRolePermissionService;
+        private readonly IEmployeePermissionOverrideStore _overrideStore;
 
         /// <summary>
         /// Creates the orchestrator with the Master employee service and the tenant assignment service.
         /// </summary>
         public AgencyUserRoleAssignmentService(
             ISubUsersService subUsersService,
-            IAgencyUserRoleService agencyUserRoleService)
+            IAgencyUserRoleService agencyUserRoleService,
+            IAgencyRolePermissionService agencyRolePermissionService,
+            IEmployeePermissionOverrideStore overrideStore)
         {
             _subUsersService = subUsersService;
             _agencyUserRoleService = agencyUserRoleService;
+            _agencyRolePermissionService = agencyRolePermissionService;
+            _overrideStore = overrideStore;
         }
 
         #region Public Methods
@@ -51,6 +57,10 @@ namespace InsuranceSys.Application
                 return eligibility;
 
             dto.ActorUserId = actorUserId;
+            var retentionError = await ValidateRetainedOverridesAsync(dto).ConfigureAwait(false);
+            if (retentionError != null)
+                return retentionError;
+
             return await _agencyUserRoleService.AssignRoleAsync(dto).ConfigureAwait(false);
         }
 
@@ -189,6 +199,7 @@ namespace InsuranceSys.Application
                     row["AssignedRoleDisplay"] = assignment.RoleIsActive && !assignment.RoleIsDeleted
                         ? assignment.RoleName
                         : assignment.RoleName + DomainConstants.SubUserMapping.InactiveLabelSuffix;
+                    row["CanCustomizePermissions"] = !assignment.RoleIsDeleted;
                 }
                 else
                 {
@@ -196,6 +207,7 @@ namespace InsuranceSys.Application
                     row["AssignedRoleName"] = DomainConstants.AgencyUserRoles.UnassignedLabel;
                     row["AssignedRoleIsActive"] = true;
                     row["AssignedRoleDisplay"] = DomainConstants.AgencyUserRoles.UnassignedLabel;
+                    row["CanCustomizePermissions"] = false;
                 }
             }
         }
@@ -266,6 +278,43 @@ namespace InsuranceSys.Application
             return int.TryParse(Convert.ToString(value), out var userId) ? userId : 0;
         }
 
+        /// <summary>
+        /// Rejects retained overrides that are unknown or missing prerequisites on the new role.
+        /// </summary>
+        private async Task<AgencyUserRoleAssignmentResult?> ValidateRetainedOverridesAsync(AgencyUserRoleAssignmentDto dto)
+        {
+            if (dto.ClearOverrides || dto.RetainedOverrideCodes == null || dto.RetainedOverrideCodes.Count == 0)
+                return null;
+
+            var stored = await _overrideStore.GetOverridesAsync(dto.UserId).ConfigureAwait(false);
+            var storedByCode = stored.ToDictionary(item => item.PermissionCode, StringComparer.OrdinalIgnoreCase);
+            var intended = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var code in dto.RetainedOverrideCodes)
+            {
+                if (!InsuranceSys.Domain.Permissions.PermissionCatalog.TryGetPermission(code, out var definition)
+                    || !storedByCode.TryGetValue(definition.Code, out var current)
+                    || !intended.TryAdd(definition.Code, current.State == InsuranceSys.Domain.Enums.EmployeePermissionOverrideState.Allow))
+                {
+                    return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.InvalidRequest, dto.UserId);
+                }
+            }
+
+            var rolePermissions = await _agencyRolePermissionService.GetRolePermissionsAsync(dto.RoleId).ConfigureAwait(false);
+            var grants = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var code in rolePermissions?.GrantedPermissionCodes ?? [])
+            {
+                if (InsuranceSys.Domain.Permissions.PermissionCatalog.TryGetPermission(code, out var definition))
+                    grants.Add(definition.Code);
+            }
+
+            var missing = EmployeePermissionCalculator.FindUnresolvedAllowDependencies(grants, intended);
+            if (missing.Count > 0)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.InvalidRequest, dto.UserId);
+
+            return null;
+        }
+
         /// <summary>Marks a grid row so the listing does not treat a lookup failure as Unassigned.</summary>
         private static void MarkLookupFailed(Dictionary<string, object> row)
         {
@@ -274,6 +323,7 @@ namespace InsuranceSys.Application
             row["AssignedRoleName"] = DomainConstants.AgencyUserRoles.UnavailableLabel;
             row["AssignedRoleIsActive"] = false;
             row["AssignedRoleDisplay"] = DomainConstants.AgencyUserRoles.UnavailableLabel;
+            row["CanCustomizePermissions"] = false;
         }
         #endregion
     }
