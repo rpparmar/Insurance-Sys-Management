@@ -98,26 +98,23 @@
         $("#permissionSearchEmpty").toggleClass("d-none", !searchActive || matchingCodes.size > 0);
     }
 
-    function setAdvancedExpanded($button, isExpanded) {
-        var targetSelector = $button.attr("data-target");
-        var $panel = targetSelector ? $(targetSelector) : $();
-        if (!$panel.length)
-            return;
+    function matrixDisplay() {
+        return window.PermissionMatrixDisplay || null;
+    }
 
-        $panel.toggleClass("d-none", !isExpanded);
-        $button.attr("aria-expanded", isExpanded ? "true" : "false");
-        $button.find(".js-permission-advanced-icon")
-            .toggleClass("fa-chevron-down", !isExpanded)
-            .toggleClass("fa-chevron-up", isExpanded);
+    function setAdvancedExpanded($button, isExpanded) {
+        var display = matrixDisplay();
+        if (display)
+            display.setAdvancedExpanded($button, isExpanded);
     }
 
     function setAllAdvanced(isExpanded) {
-        $(".js-permission-advanced").each(function () {
-            var $button = $(this);
-            var moduleKey = $button.attr("data-module-key");
-            if (searchActive && $('.permission-module-row[data-module-key="' + moduleKey + '"]').hasClass("d-none"))
-                return;
-            setAdvancedExpanded($button, isExpanded);
+        var display = matrixDisplay();
+        if (!display)
+            return;
+
+        display.setAllAdvanced(isExpanded, function (moduleKey) {
+            return !searchActive || !$('.permission-module-row[data-module-key="' + moduleKey + '"]').hasClass("d-none");
         });
     }
 

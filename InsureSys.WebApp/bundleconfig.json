@@ -253,6 +253,17 @@
     }
   },
   {
+    "outputFileName": "wwwroot/js/pages/agencyrole/permission-matrix-display.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/agencyrole/permission-matrix-display.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
+  },
+  {
     "outputFileName": "wwwroot/js/pages/agencyrole/role-permissions.min.js",
     "inputFiles": [
       "wwwroot/js/pages/agencyrole/role-permissions.js"
