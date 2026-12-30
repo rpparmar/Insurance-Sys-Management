@@ -1,0 +1,394 @@
+T-127 Cache invalidation and versioning
+Phase 11B — Cache Invalidation and Versioning
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the cache freshness path as it is implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+22.1 Feature overview
+============================================================
+
+What this phase adds
+- Authoritative freshness checks before any shared permission snapshot is reused.
+- Targeted eviction after committed role, assignment, override, employee, and agency writes.
+- Opt-in Memory reuse. Disabled remains the default.
+
+What stays unchanged on screen
+- View Permissions, Customize Permissions, role permission pages, and employee business screens look and behave as in Phase 11A.
+- No new menu item, route, diagnostic page, or permission check is added.
+- Existing employee business access is unchanged. Enforcement is not part of this phase.
+
+What stays off until you opt in
+- appsettings.json still has PermissionCache Enabled false and Provider Disabled.
+- A disabled cache still calculates the same decisions from Master and tenant storage.
+- Setting Enabled to true without Provider Memory does not activate reuse.
+
+How a later request sees a revocation
+- The next resolve reloads Master membership and the current assignment versions.
+- Older cache keys include the previous RowVersion or OverrideRevision, so they cannot satisfy the new lookup.
+- Physical eviction is best-effort. A failed eviction does not keep the old grant alive.
+
+How an in-flight request is handled
+- A request that already loaded membership and versions may finish with that snapshot.
+- The next request must observe the committed state.
+- This phase does not claim cross-database or cross-process atomicity.
+
+============================================================
+22.2 Prerequisites
+============================================================
+
+- Phases 01 through 11A are already deployed.
+- Required AgencyAdmin account.
+- Required Agent accounts.
+- Two test agencies.
+- Existing tenant deployment order still ends with 028_AgencyUserPermissionOverrides.sql.
+- Phase 11B needs no new SQL script, EF migration, or .bak change.
+- Do not start this work against production data.
+
+Suggested synthetic accounts:
+- Agency A AgencyAdmin
+- Agency B AgencyAdmin
+- Agency A / Rahul Patel — Sales Executive
+- Agency A / Amit Shah — Sales Executive, same role as Rahul, different override
+- Agency A / Priya Joshi — Back Office, second role
+- Agency A / Neha Sharma — Unassigned
+- Agency B / a role whose local RoleId matches Agency A Sales Executive
+
+Worked comparison:
+- Sales Executive grants Customers.View, Customers.Create, Customers.Edit, Leads.View, and Policies.View.
+- Rahul Patel receives an explicit Allow for Customers.Export after Customers.View is available.
+- Amit Shah receives an explicit Deny for Customers.Edit.
+- Both employees keep the same role. Their effective permissions differ.
+
+============================================================
+22.3 Developer setup
+============================================================
+
+Default configuration lives in InsureSys.WebApp/appsettings.json:
+
+PermissionCache
+- Enabled: false
+- Provider: Disabled
+- Capacity: 2000
+- AbsoluteExpirationMinutes: 5
+
+Safe local Memory activation
+1. Leave the committed appsettings.json values unchanged.
+2. In a local user secret, environment variable, or uncommitted override, set PermissionCache:Enabled to true and PermissionCache:Provider to Memory.
+3. Restart the process. Options are read at startup.
+4. Recycle the process to drop the dedicated cache.
+
+Supported Provider values are Memory and Disabled.
+An unknown provider is treated as Disabled.
+
+Build from the repository:
+
+dotnet build InsureSys.WebApp/Insurancesys.web.sln
+
+The solution file is not at the repository root.
+
+Do not start the web application for the isolated source checks.
+Do not connect the isolated checks to a live database.
+
+============================================================
+22.4 What changed for developers
+============================================================
+
+Live path
+- InsuranceSys.Application/EmployeePermissionResolver.cs
+- Master membership is still loaded first.
+- Tenant routing is verified through ITenantConnectionResolver.GetVerifiedTenantRoutingIdentityAsync.
+- GetAssignedRoleAsync is the authoritative assignment projection.
+- Shared grant and override snapshots are reused only when Memory reuse is on and the current versions match.
+
+Invalidation
+- InsuranceSys.Application/Interface/IPermissionCacheInvalidator.cs
+- InsuranceSys.Infrastructure/Caching/PermissionCacheInvalidator.cs
+
+Writers that notify the invalidator after commit
+- AgencyRolePermissionRepository.SaveRolePermissionsAsync
+- AgencyRoleRepository.UpdateAsync, SetActiveAsync, SoftDeleteAsync
+- AgencyUserRoleAssignmentService assign, remove, cleanup, and stale-mapping paths
+- EmployeePermissionOverrideService save and reset
+- SubUsersController delete and SetActive
+- AgencyOnboardingRepository.DeactivateAgencyAsync
+
+Clone Role does not evict the source role.
+
+============================================================
+22.5 Observable developer checks
+============================================================
+
+These checks do not need a diagnostic page.
+
+1. Confirm appsettings.json still has PermissionCache Enabled false and Provider Disabled.
+2. Confirm EmployeePermissionResolver now takes IPermissionCacheCoordinator and ITenantConnectionResolver.
+3. Confirm a resolve verifies tenant routing before tenant permission reads.
+4. Confirm GetEmployeeOverridesAsync still loads editor tokens from authoritative storage.
+5. Confirm TenantConnectionCache still uses tenant_conn_{agencyId}.
+6. Confirm no new controller action, view, or menu item was added.
+7. Confirm cache keys now include format version 2 and the tenant routing fingerprint.
+
+============================================================
+22.6 Safe fixture setup and cleanup
+============================================================
+
+Use two disposable agencies and the synthetic employees in section 22.2.
+Create roles and overrides through the existing AgencyAdmin screens if a browser check is run later.
+Do not insert grants or overrides with ad-hoc SQL for this phase.
+Do not add a permanent test endpoint or a hidden privilege switch.
+
+Cleanup
+- Restore Inherit or reset overrides created for the check.
+- Leave roles and employees in the state required by later phases, or remove only the disposable test agencies if your environment allows that.
+- Restart is not required to clear the permission cache while Provider is Disabled.
+- If Memory mode was enabled locally, recycle that process.
+
+Rollback
+- Revert the Phase 11B code.
+- Restore PermissionCache to Enabled false and Provider Disabled.
+- No database rollback is required.
+- Tenant connection caching lifecycle is unchanged except for the new binding verification on permission resolve.
+
+============================================================
+22.7 Troubleshooting
+============================================================
+
+Preview or editor results changed while the cache is Disabled
+- Compare with Phase 11A before investigating Memory reuse. Disabled mode must keep the same decisions.
+
+A developer set Enabled to true and expected fewer queries, but Provider is still Disabled
+- Reuse requires both Enabled true and Provider Memory, plus a process restart.
+
+The next request still shows a revoked grant
+- Confirm the write committed and that the assignment or role RowVersion changed. Then confirm the next resolve reloads GetAssignedRoleAsync.
+
+Preview shows unavailable after an agency remapping
+- Tenant binding verification failed closed. Confirm the Master registration and recycle the process after rotating PermissionCache:TenantGeneration.
+
+A cache eviction warning appears after a successful save
+- The write succeeded. The next request still uses the new versions. Recycle the process if you need to drop leftover keys immediately.
+
+============================================================
+22.8 Test cases
+============================================================
+
+Test Case ID: 11B-TC-01
+Test Case Name: Compare Memory off, cold, warm, and expired results, including overrides and prerequisites.
+Check type: Later browser check, plus source review
+Preconditions: Phase 11B source is present. Disabled remains the default.
+Test Data: Rahul Patel with an explicit Allow. Amit Shah with an explicit Deny. One permission whose prerequisite is missing.
+Steps:
+1. With Provider Disabled, open View Permissions for Rahul and Amit and record effective permissions.
+2. Enable Memory locally, restart, and open the same pages twice.
+3. Wait past AbsoluteExpirationMinutes or recycle between the cold and later reads if expiry is under test.
+4. Confirm a missing prerequisite still leaves the dependent permission unavailable.
+Expected Result: Disabled, cold, warm, and expired results match. Overrides and prerequisites stay intact.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11B-TC-02
+Test Case Name: Revoke and restore a shared grant for two employees who share a role.
+Check type: Later browser check
+Preconditions: Memory mode is enabled locally. Rahul and Amit share Sales Executive.
+Test Data: Customers.Edit granted to Sales Executive.
+Steps:
+1. Warm View Permissions for Rahul and Amit.
+2. Remove Customers.Edit from Sales Executive and save.
+3. Open View Permissions for both employees without signing in again.
+4. Restore Customers.Edit and open both pages again.
+Expected Result: Both employees lose Customers.Edit on the next request. Restoring the grant returns it. Amit's Deny remains independent.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11B-TC-03
+Test Case Name: Change one employee's Allow to Deny and confirm colleague and role tokens stay unchanged.
+Check type: Later browser check
+Preconditions: Memory mode is enabled locally.
+Test Data: Rahul has Allow Customers.Export. Amit has Deny Customers.Edit.
+Steps:
+1. Record Rahul's assignment token, OverrideRevision, Amit's tokens, and the shared role token.
+2. Change Rahul's Customers.Export from Allow to Deny and save.
+3. Reload Customize Permissions for Rahul and Amit.
+4. Reset Rahul to Inherit.
+Expected Result: Rahul's assignment token and OverrideRevision change. Amit and the role token stay unchanged. Reset restores inherited access.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11B-TC-04
+Test Case Name: Reassign with cleanup or retention, then unassign and recreate the same role.
+Check type: Later browser check
+Preconditions: Memory mode is enabled locally. Rahul has at least one override.
+Test Data: Sales Executive and Back Office.
+Steps:
+1. Reassign Rahul to Back Office and clear overrides.
+2. Confirm the old Allow or Deny does not appear.
+3. Reassign another employee and retain a reviewed valid override.
+4. Unassign Rahul, then assign Sales Executive again.
+Expected Result: Old decisions do not reappear after cleanup or recreation. A retained decision appears only when it was reviewed and remains valid.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11B-TC-05
+Test Case Name: Deactivate and reactivate the role, employee, and agency separately.
+Check type: Later browser and source review
+Preconditions: Memory mode is enabled locally.
+Test Data: Sales Executive, Rahul Patel, Agency A.
+Steps:
+1. Deactivate Sales Executive and open Rahul's preview.
+2. Reactivate the role and open the preview again.
+3. Deactivate Rahul, then reactivate him.
+4. Review agency deactivation and membership removal in source, including cleanup retry.
+Expected Result: Inactive role or employee produces zero effective grants. Reactivation restores the current calculation. A deleted or removed membership cannot reuse an old snapshot.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11B-TC-06
+Test Case Name: Master deletion succeeds and tenant cleanup fails.
+Check type: Isolated fixture or later manual check
+Preconditions: Use a disposable employee. Do not use production data.
+Test Data: One assigned Agent in Agency A.
+Steps:
+1. Soft-delete the Master employee.
+2. Force or simulate tenant cleanup failure.
+3. Attempt to resolve that employee.
+4. Run Retry Assignment Cleanup.
+Expected Result: The deleted employee is not found. Cleanup retry is idempotent. Old assignment rows do not restore access.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11B-TC-07
+Test Case Name: No-op, stale, cancelled, and rolled-back operations publish no new generation or audit.
+Check type: Source review, with a later browser check
+Preconditions: Phase 11B source is present.
+Test Data: An unchanged override save. A stale role token. A cancelled editor.
+Steps:
+1. Confirm override NoChanges does not call AfterEmployeeOverridesCommittedAsync.
+2. Confirm assignment Unchanged does not evict employee keys.
+3. Confirm role NoChanges does not evict role grants.
+4. Confirm a concurrency conflict writes no audit row.
+Expected Result: Unchanged, stale, cancelled, and rolled-back operations leave cache identity and audit unchanged.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11B-TC-08
+Test Case Name: An old load finishes after a committed change.
+Check type: Source review, with a later isolated fixture
+Preconditions: Resolver hydration compares the assignment before and after the grant and override reads.
+Test Data: One employee whose role grants change during a delayed load.
+Steps:
+1. Confirm the resolver reloads GetAssignedRoleAsync after hydration.
+2. Confirm a changed projection discards the mixed result and retries.
+3. Confirm a publish uses only the versions that were loaded.
+4. Confirm the next request keys off the new versions even if eviction failed.
+Expected Result: The next request resolves the new state. Old data is never stored under a newer key.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11B-TC-09
+Test Case Name: Cache unavailable with storage available, then storage unavailable with a warm Allow.
+Check type: Source review, with a later isolated fixture
+Preconditions: Memory store can return Unavailable. Authoritative reads can fail independently.
+Test Data: One employee with a warm Allow.
+Steps:
+1. Confirm a cache Unavailable or Miss falls back to GetRolePermissionsAsync and GetOverridesAsync.
+2. Confirm a failed storage read throws and preview shows unavailable.
+3. Confirm a warm cached Allow is not used after storage failure.
+Expected Result: Only the first case may resolve successfully from storage. The second case denies protected work.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11B-TC-10
+Test Case Name: Overlapping local ids, catalogue version changes, and tenant namespace rotation.
+Check type: Source review, with a later isolated fixture
+Preconditions: PermissionCacheKeyFactory includes agency id, catalogue version, format version, and routing identity.
+Test Data: Agency A and Agency B with the same local RoleId. Two catalogue versions. Two TenantGeneration values.
+Steps:
+1. Build role-grant keys for both agencies with the same local RoleId.
+2. Change PermissionCatalog.Version and rebuild the key.
+3. Change TenantGeneration and rebuild the key.
+4. Confirm a remapped database produces a different routing fingerprint.
+Expected Result: The keys differ. Old generations cannot satisfy a new lookup.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11B-TC-11
+Test Case Name: Repeated resolver calls, query counts, memory bounds, and no per-employee fan-out on role edits.
+Check type: Source review
+Preconditions: Phase 11B source is present.
+Test Data: Two employees who share one role.
+Steps:
+1. Confirm a second ResolveAsync in the same request reuses the request memo.
+2. Confirm a warm Memory request still reads membership, tenant binding, and assignment versions.
+3. Confirm a role grant save evicts one role key and does not enumerate employees.
+4. Confirm MemoryPermissionCacheStore still uses SizeLimit and absolute expiry.
+Expected Result: Warm reuse skips grant and override reads only. Role edits do not fan out per employee.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11B-TC-12
+Test Case Name: Independent cache instances against the same store.
+Check type: Source review
+Preconditions: MemoryPermissionCacheStore is process-local.
+Test Data: Two application processes, if a later environment provides them.
+Steps:
+1. Confirm Memory mode stores snapshots in the local process only.
+2. Confirm versioned keys, not process notifications, are the cross-request safeguard.
+3. Record whether a multi-server test was executed or only simulated.
+Expected Result: The guide distinguishes a source review from an executed multi-server test. Memory mode is not claimed as a distributed cache.
+Actual Result:
+Status:
+Remarks:
+
+============================================================
+22.9 Measurement procedure
+============================================================
+
+Do not invent benchmark numbers.
+
+Query counts
+- Disabled cold preview: 1 Master membership read, 1 tenant-binding read, 2 assignment reads, 1 role-grant read, 1 override read.
+- Memory warm preview: 1 Master membership read, 1 tenant-binding read, 2 assignment reads, then cache hits for grants and overrides.
+- Repeated preview for the same employee in the same request: 0 extra permission reads.
+- Customize Permissions still loads editor tokens through GetEmployeeOverridesAsync.
+
+Memory
+- Record process working set or GC.GetTotalMemory before and after publishing a known number of snapshots in an isolated MemoryPermissionCacheStore.
+- Count entries separately from bytes.
+- Treat eviction as a miss.
+
+Counters
+- MemoryPermissionCacheStore exposes HitCount, MissCount, and SetCount.
+- Do not log employee ids or permission lists with those counters.
+
+============================================================
+22.10 Permission review
+============================================================
+
+This is an infrastructure phase. It adds no new business endpoint, menu item, control, data field, or background operation.
+Existing AgencyAdmin preview, editor, role, and employee screens keep their current access boundary.
+SuperAdmin still has no tenant access. AgencyAdmin management stays limited to the signed-in agency.
+No new catalogue permission was added.
+
+============================================================
+22.11 Handoff to Phase 11C
+============================================================
+
+Supported modes are Disabled and Memory.
+Safe activation is a local Enabled true plus Provider Memory and a process restart.
+A disabled cache must still enforce the same resolver decisions when 11C uses IEmployeePermissionResolver.
+No UI or controller depends on a concrete cache type.
+Unexecuted freshness cases remain blockers to activating shared reuse. They do not block work on the authoritative disabled path.
+Development readiness is not permission to deploy reuse or enforcement.

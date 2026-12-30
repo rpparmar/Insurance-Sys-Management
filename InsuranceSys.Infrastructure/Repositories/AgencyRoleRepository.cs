@@ -22,6 +22,7 @@ namespace InsuranceSys.Infrastructure.Repositories
 
         private readonly IAdoNetDBContext _dbcontext;
         private readonly ILogger<AgencyRoleRepository> _logger;
+        private readonly InsuranceSys.Application.Interface.IPermissionCacheInvalidator _permissionCacheInvalidator;
 
         /// <summary>
         /// Creates the repository with the shared tenant EF provider, ADO.NET context, and logger.
@@ -29,10 +30,12 @@ namespace InsuranceSys.Infrastructure.Repositories
         public AgencyRoleRepository(
             IEFdbContextProvider contextProvider,
             IAdoNetDBContext dbcontext,
-            ILogger<AgencyRoleRepository> logger) : base(contextProvider)
+            ILogger<AgencyRoleRepository> logger,
+            InsuranceSys.Application.Interface.IPermissionCacheInvalidator permissionCacheInvalidator) : base(contextProvider)
         {
             _dbcontext = dbcontext;
             _logger = logger;
+            _permissionCacheInvalidator = permissionCacheInvalidator;
         }
 
         #region Public Methods
@@ -150,7 +153,7 @@ namespace InsuranceSys.Infrastructure.Repositories
             if (!await IsRoleNameAvailableAsync(roleName, dto.RoleId).ConfigureAwait(false))
                 return new AgencyRoleSaveResult(AgencyRoleSaveStatus.DuplicateName);
 
-            return await ExecuteWriteAsync(async context =>
+            var updateResult = await ExecuteWriteAsync(async context =>
             {
                 var entity = await context.EFAgencyRoles
                     .FirstOrDefaultAsync(role => role.RoleId == dto.RoleId && !role.IsDeleted)
@@ -181,6 +184,15 @@ namespace InsuranceSys.Infrastructure.Repositories
                     return new AgencyRoleSaveResult(AgencyRoleSaveStatus.DuplicateName);
                 }
             }).ConfigureAwait(false);
+
+            if (updateResult.Succeeded)
+            {
+                await _permissionCacheInvalidator
+                    .AfterRoleCommittedAsync(dto.RoleId, dto.RowVersion)
+                    .ConfigureAwait(false);
+            }
+
+            return updateResult;
         }
 
         /// <summary>
@@ -191,7 +203,7 @@ namespace InsuranceSys.Infrastructure.Repositories
             if (roleId <= 0 || actorUserId <= 0 || !IsValidRowVersion(rowVersion))
                 return new AgencyRoleSaveResult(AgencyRoleSaveStatus.InvalidRequest);
 
-            return await ExecuteWriteAsync(async context =>
+            var statusResult = await ExecuteWriteAsync(async context =>
             {
                 var strategy = context.Database.CreateExecutionStrategy();
                 return await strategy.ExecuteAsync(async () =>
@@ -249,6 +261,15 @@ namespace InsuranceSys.Infrastructure.Repositories
                     }
                 }).ConfigureAwait(false);
             }).ConfigureAwait(false);
+
+            if (statusResult.Succeeded)
+            {
+                await _permissionCacheInvalidator
+                    .AfterRoleCommittedAsync(roleId, rowVersion)
+                    .ConfigureAwait(false);
+            }
+
+            return statusResult;
         }
 
         /// <summary>
@@ -259,7 +280,7 @@ namespace InsuranceSys.Infrastructure.Repositories
             if (roleId <= 0 || actorUserId <= 0 || !IsValidRowVersion(rowVersion))
                 return new AgencyRoleSaveResult(AgencyRoleSaveStatus.InvalidRequest);
 
-            return await ExecuteWriteAsync(async context =>
+            var deleteResult = await ExecuteWriteAsync(async context =>
             {
                 var strategy = context.Database.CreateExecutionStrategy();
                 return await strategy.ExecuteAsync(async () =>
@@ -319,6 +340,15 @@ namespace InsuranceSys.Infrastructure.Repositories
                     }
                 }).ConfigureAwait(false);
             }).ConfigureAwait(false);
+
+            if (deleteResult.Succeeded)
+            {
+                await _permissionCacheInvalidator
+                    .AfterRoleCommittedAsync(roleId, rowVersion)
+                    .ConfigureAwait(false);
+            }
+
+            return deleteResult;
         }
         #endregion
 

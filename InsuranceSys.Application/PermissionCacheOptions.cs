@@ -11,7 +11,7 @@ public sealed class PermissionCacheOptions
     public const string SectionName = PermissionCacheConstants.SectionName;
 
     /// <summary>
-    /// Requested activation switch. Cross-request reuse stays off until a later phase enables invalidation.
+    /// Requested activation switch. Reuse stays off unless this is true and Provider is Memory.
     /// </summary>
     public bool Enabled { get; set; }
 

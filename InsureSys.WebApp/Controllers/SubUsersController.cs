@@ -25,6 +25,7 @@ namespace Insurancesys.web.Controllers
         private readonly IAgencyUserRoleAssignmentService _assignmentService;
         private readonly IEmployeePermissionResolver _permissionResolver;
         private readonly IEmployeePermissionOverrideService _overrideService;
+        private readonly IPermissionCacheInvalidator _permissionCacheInvalidator;
         private readonly ILogger<SubUsersController> _logger;
 
         /// <summary>
@@ -35,12 +36,14 @@ namespace Insurancesys.web.Controllers
             IAgencyUserRoleAssignmentService assignmentService,
             IEmployeePermissionResolver permissionResolver,
             IEmployeePermissionOverrideService overrideService,
+            IPermissionCacheInvalidator permissionCacheInvalidator,
             ILogger<SubUsersController> logger)
         {
             _subUsersService = subUsersService;
             _assignmentService = assignmentService;
             _permissionResolver = permissionResolver;
             _overrideService = overrideService;
+            _permissionCacheInvalidator = permissionCacheInvalidator;
             _logger = logger;
         }
 
@@ -207,6 +210,9 @@ namespace Insurancesys.web.Controllers
             if (!ok)
                 return Json(new { success = false, message = Constants.AlertMessages.MsgNoRecords });
 
+            _permissionResolver.Invalidate(agencyId, id);
+            await _permissionCacheInvalidator.AfterEmployeeCommittedAsync(agencyId, id, previousAssignment: null);
+
             try
             {
                 var cleanup = await _assignmentService.CleanupDeletedEmployeeAsync(agencyId, actorUserId, id);
@@ -262,6 +268,12 @@ namespace Insurancesys.web.Controllers
 
             var existing = await _subUsersService.GetSubUserByIdAsync(id, agencyId);
             var ok = await _subUsersService.SetSubUserActiveAsync(id, agencyId, isActive);
+            if (ok)
+            {
+                _permissionResolver.Invalidate(agencyId, id);
+                await _permissionCacheInvalidator.AfterEmployeeCommittedAsync(agencyId, id, previousAssignment: null);
+            }
+
             string? warning = null;
             if (ok && isActive && existing is { IsActive: false })
             {

@@ -4,8 +4,8 @@ namespace InsuranceSys.Application.Interface
 {
     /// <summary>
     /// Resolves the permissions an employee inherits from the current role assignment.
-    /// Phase 10 can add employee overrides behind this contract. Phase 11 can resolve the signed-in employee
-    /// without accepting a browser-selected identity.
+    /// Shared cache reuse, when enabled, still verifies Master membership and current tenant versions first.
+    /// Phase 11C can resolve the signed-in employee without accepting a browser-selected identity.
     /// </summary>
     public interface IEmployeePermissionResolver
     {
