@@ -1,0 +1,691 @@
+T-116 Agency role add and edit
+Phase 02 — Add and Edit Roles
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the screens as they are implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+11.1 Feature overview
+============================================================
+
+Purpose of Agency Roles
+- An agency can keep its own business role names, such as Sales Executive.
+- These names are stored in that agency's tenant database table dbo.AgencyRoles.
+- They are not the platform login roles SuperAdmin, AgencyAdmin, and Agent.
+
+What Phase 01 implemented
+- AgencyAdmin can open Access Management, then Roles.
+- The Roles page lists non-deleted roles with serial number, role name, description, and Active or Inactive status.
+- Search, sort, and paging work on that list.
+- Agent and SuperAdmin cannot open the page.
+
+What Phase 02 added
+- An Add Role button on the Roles listing.
+- An Edit action on each listed role.
+- One shared Add Role / Edit Role form.
+- Duplicate role name checks on the browser and on the server.
+- Creation and modification audit fields written by the server.
+- Optimistic concurrency using RowVersion.
+
+Platform roles and agency-defined roles
+- Platform roles control who can sign in and which menus they see.
+- Agency-defined roles are labels for later employee assignment. They do not change login rights in this phase.
+
+Not included in Phase 02
+- Activate, deactivate, delete, or clone a role.
+- Permission configuration.
+- Assigning a role to an employee.
+- Changing a role's Active or Inactive status from the form.
+
+============================================================
+11.2 Prerequisites
+============================================================
+
+- The web application is running against a SQL Server that has the master database and at least one tenant database.
+- Phase 01 objects exist: dbo.AgencyRoles and dbo.AgencyRole_GetAll.
+- On an existing tenant, InsuranceSys.Infrastructure/App_Data/SPs/024_AgencyRoles.sql has already been run by hand.
+- A new tenant created from 001_TenentDB_Schema.sql already has those objects.
+- Phase 02 does not add a new SQL script.
+- Sign in as an AgencyAdmin of the agency under test.
+- Use a current browser. After a JavaScript change, hard-refresh the page so _agencyrole.min.js is not taken from cache.
+- Do not put passwords, connection strings, or other secrets in test notes.
+
+============================================================
+11.3 Suggested test data
+============================================================
+
+Role Name                 Description
+Sales Executive           Handles new motor and health sales.
+Senior Sales Executive    Leads the sales team.
+Back Office Executive     Prepares policy documents.
+Accountant                Records premium receipts.
+Branch Manager            Supervises one branch.
+
+Also useful:
+- A name that already exists, typed in a different case, such as sales executive.
+- A name with leading and trailing spaces, such as " Sales Executive ".
+- A 101-character Role Name.
+- A 501-character Description.
+
+============================================================
+11.4 Step-by-step functional test cases
+============================================================
+
+Common setup unless a case says otherwise:
+1. Sign in as AgencyAdmin.
+2. Open Access Management, then Roles.
+
+------------------------------------------------------------
+TC-01 — Open the Roles listing
+Preconditions: AgencyAdmin is signed in. Phase 01 listing works.
+Test Data: none
+Steps:
+1. Open Access Management, then Roles.
+Expected Result:
+- The page title is Roles.
+- The breadcrumb shows Access Management and Roles.
+- The Add Role button is visible.
+- The grid shows Sr. No., Role Name, Description, Status, and Actions.
+- Search, page size, and paging are present.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-02 — Navigate to the Add Role page
+Preconditions: TC-01
+Steps:
+1. Click Add Role.
+Expected Result:
+- The browser opens /Roles/Add.
+- The page title is Add Role.
+- The breadcrumb shows Access Management, Roles, and Add Role.
+- Role Name and Description are blank.
+- Cancel, Save & Add New, and Save & Exit are visible.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-03 — Create a role with valid Role Name and Description
+Preconditions: The name Sales Executive does not already exist as a non-deleted role.
+Test Data: Role Name = Sales Executive; Description = Handles new motor and health sales.
+Steps:
+1. Open Add Role.
+2. Enter the test data.
+3. Click Save & Exit.
+Expected Result:
+- The browser returns to the Roles listing.
+- The message "Role created successfully." is shown.
+- Sales Executive appears in the listing as Active.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-04 — Create a role without a Description
+Preconditions: Back Office Executive does not already exist.
+Test Data: Role Name = Back Office Executive; Description = blank
+Steps:
+1. Open Add Role.
+2. Enter the Role Name and leave Description blank.
+3. Click Save & Exit.
+Expected Result:
+- The role is saved.
+- The listing shows NA in Description for that row, matching the existing empty-cell display.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-05 — Attempt to save an empty Role Name
+Preconditions: Add Role is open.
+Test Data: Role Name = blank
+Steps:
+1. Leave Role Name empty.
+2. Click Save & Exit.
+Expected Result:
+- The form stays on Add Role.
+- The message "Role name is required." is shown.
+- No new role is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-06 — Attempt to save a whitespace-only Role Name
+Preconditions: Add Role is open.
+Test Data: Role Name = three spaces
+Steps:
+1. Type only spaces in Role Name.
+2. Click Save & Exit.
+Expected Result:
+- The form stays on Add Role.
+- The message "Role name is required." is shown.
+- No new role is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-07 — Attempt to create a duplicate Role Name
+Preconditions: Sales Executive already exists and is not deleted.
+Test Data: Role Name = Sales Executive
+Steps:
+1. Open Add Role.
+2. Enter Sales Executive.
+3. Leave the Role Name field so remote validation can run.
+4. Click Save & Exit.
+Expected Result:
+- The message "A role with this name already exists." is shown.
+- No second Sales Executive row is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-08 — Attempt to create a duplicate Role Name with different casing
+Preconditions: Sales Executive already exists.
+Test Data: Role Name = sales executive
+Steps:
+1. Open Add Role.
+2. Enter sales executive.
+3. Click Save & Exit.
+Expected Result:
+- The duplicate message is shown.
+- No new row is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-09 — Attempt to create a duplicate Role Name with leading and trailing spaces
+Preconditions: Sales Executive already exists.
+Test Data: Role Name = " Sales Executive "
+Steps:
+1. Open Add Role.
+2. Enter the padded name.
+3. Click Save & Exit.
+Expected Result:
+- The duplicate message is shown.
+- No new row is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-10 — Verify the 100-character Role Name limit
+Preconditions: Add Role is open.
+Test Data: a Role Name of 101 characters
+Steps:
+1. Try to type or paste 101 characters into Role Name.
+2. If the browser still allows a submit, click Save & Exit.
+Expected Result:
+- The field maxlength and Bootstrap Maxlength keep the value at 100 characters, or the server shows "Role name cannot exceed 100 characters."
+- A 101-character name is not stored.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-11 — Verify the 500-character Description limit
+Preconditions: Add Role is open.
+Test Data: a Description of 501 characters
+Steps:
+1. Try to type or paste 501 characters into Description.
+2. If the browser still allows a submit, click Save & Exit.
+Expected Result:
+- The field maxlength and Bootstrap Maxlength keep the value at 500 characters, or the server shows "Description cannot exceed 500 characters."
+- A 501-character description is not stored.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-12 — Cancel role creation without saving
+Preconditions: Add Role is open.
+Test Data: Role Name = Temporary Role
+Steps:
+1. Enter Temporary Role.
+2. Click Cancel.
+Expected Result:
+- The browser returns to the Roles listing.
+- Temporary Role is not in the listing.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-13 — Open an existing role in Edit mode
+Preconditions: Sales Executive exists.
+Steps:
+1. On the Roles listing, click the Edit icon on the Sales Executive row.
+Expected Result:
+- The browser opens /Roles/Edit/{RoleId}.
+- The page title is Edit Role.
+- Role Name and Description show the stored values.
+- Cancel, Update & Continue, and Update & Exit are visible.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-14 — Modify and save the Role Name
+Preconditions: Sales Executive exists. Senior Sales Executive does not exist.
+Test Data: Role Name = Senior Sales Executive
+Steps:
+1. Open Sales Executive in Edit mode.
+2. Change Role Name to Senior Sales Executive.
+3. Click Update & Exit.
+Expected Result:
+- The listing shows Senior Sales Executive.
+- The message "Role updated successfully." is shown.
+- The old name Sales Executive is no longer listed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-15 — Modify only the Description
+Preconditions: Accountant exists.
+Test Data: Description = Records premium receipts and refunds.
+Steps:
+1. Open Accountant in Edit mode.
+2. Change only Description.
+3. Click Update & Exit.
+Expected Result:
+- Role Name stays Accountant.
+- The listing shows the new description.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-16 — Save an existing role without changing its Role Name
+Preconditions: Branch Manager exists.
+Steps:
+1. Open Branch Manager in Edit mode.
+2. Leave Role Name unchanged.
+3. Click Update & Exit.
+Expected Result:
+- The save succeeds.
+- The duplicate message is not shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-17 — Attempt to rename a role to another existing role's name
+Preconditions: Accountant and Branch Manager both exist.
+Test Data: rename Accountant to Branch Manager
+Steps:
+1. Open Accountant in Edit mode.
+2. Change Role Name to Branch Manager.
+3. Click Update & Exit.
+Expected Result:
+- The duplicate message is shown.
+- Accountant is not renamed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-18 — Cancel editing and verify the original values remain unchanged
+Preconditions: Branch Manager exists.
+Steps:
+1. Open Branch Manager in Edit mode.
+2. Change Role Name and Description.
+3. Click Cancel.
+4. Open Branch Manager in Edit mode again.
+Expected Result:
+- The original Role Name and Description are still stored.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-19 — Verify newly created roles default to Active
+Preconditions: Create a new unique role.
+Steps:
+1. Create the role with Save & Exit.
+2. Look at Status on the listing.
+Expected Result:
+- The new role shows the Active badge.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-20 — Verify editing an inactive role preserves its inactive status
+Preconditions: An inactive, non-deleted role exists. This phase has no screen to deactivate a role, so a developer must set IsActive = 0 on one test row in the tenant database first. See section 11.6.
+Steps:
+1. Open that inactive role in Edit mode.
+2. Change Description.
+3. Click Update & Exit.
+Expected Result:
+- The listing still shows Inactive for that role.
+- The description change is saved.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-21 — Verify role listing, search, sorting and pagination after adding roles
+Preconditions: Several roles exist.
+Steps:
+1. Search for part of a role name.
+2. Sort by Role Name, Description, and Status.
+3. Change page size and move to another page.
+Expected Result:
+- Search still matches role name and description.
+- Sort still works on those three columns.
+- Serial numbers continue across pages.
+- The Actions column does not sort.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-22 — Verify duplicate submission prevention
+Preconditions: Add Role is open with a unique valid name.
+Steps:
+1. Click Save & Exit twice quickly.
+Expected Result:
+- Only one role with that name is stored.
+- If a second request races the first, the unique index or the duplicate check rejects it.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-23 — Verify optimistic concurrency using two browser tabs
+Preconditions: Branch Manager exists.
+Steps:
+1. Open Branch Manager in Edit mode in tab A.
+2. Open the same role in Edit mode in tab B.
+3. In tab A, change Description and click Update & Exit.
+4. In tab B, change Description to a different value and click Update & Exit.
+Expected Result:
+- Tab A saves.
+- Tab B stays on Edit Role and shows "This role has been modified by another user. Please reload the page and try again."
+- A "Reload the current saved role" link is shown.
+- The listing keeps the tab A description.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-24 — Verify handling of an invalid or nonexistent RoleId
+Preconditions: AgencyAdmin is signed in.
+Steps:
+1. Open /Roles/Edit/0
+2. Open /Roles/Edit/999999 for an id that does not exist.
+Expected Result:
+- /Roles/Edit/0 opens Add Role, because id 0 is treated as create.
+- A missing positive id returns to the Roles listing and shows "No such record exists".
+- No database error is shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-25 — Verify handling of a soft-deleted role
+Preconditions: A developer has set IsDeleted = 1 on one test role. See section 11.6.
+Steps:
+1. Confirm the role is gone from the listing.
+2. Open /Roles/Edit/{that RoleId}.
+3. Try to create a new role with the deleted role's old name.
+Expected Result:
+- Edit returns to the listing with "No such record exists".
+- The old name can be used for a new role.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+11.5 Authorization and tenant isolation test cases
+============================================================
+
+------------------------------------------------------------
+TC-26 — Verify AgencyAdmin can access Add and Edit pages
+Preconditions: AgencyAdmin is signed in.
+Steps:
+1. Open /Roles/Add.
+2. Open Edit for an existing role.
+Expected Result:
+- Both pages open.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-27 — Verify an Agent cannot access Add and Edit pages using direct URLs
+Preconditions: An Agent user of the same agency can sign in.
+Steps:
+1. Sign in as Agent.
+2. Open /Roles, /Roles/Add, and /Roles/Edit/{id}.
+3. POST to AgencyRole/SaveRole if a tool can send the request.
+Expected Result:
+- Access is denied.
+- The Roles menu is not shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-28 — Verify SuperAdmin cannot access Add and Edit pages
+Preconditions: SuperAdmin can sign in.
+Steps:
+1. Sign in as SuperAdmin.
+2. Open /Roles/Add and /Roles/Edit/{id}.
+Expected Result:
+- Access is denied.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-29 — Verify anonymous users cannot access protected pages
+Preconditions: No user is signed in.
+Steps:
+1. Open /Roles/Add and /Roles/Edit/{id}.
+Expected Result:
+- The browser is sent to the login page, or access is denied.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-30 — Verify unauthorized Save requests are rejected
+Preconditions: Agent or SuperAdmin is signed in, or the anti-forgery token is missing.
+Steps:
+1. POST AgencyRole/SaveRole as a non-AgencyAdmin, or as AgencyAdmin without a valid anti-forgery token.
+Expected Result:
+- The request is rejected.
+- No role is created or updated.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-31 — Verify Agency A and Agency B can independently create roles with identical names
+Preconditions: Two tenant agencies exist.
+Test Data: Role Name = Sales Executive in both agencies
+Steps:
+1. Sign in as Agency A admin and create Sales Executive.
+2. Sign in as Agency B admin and create Sales Executive.
+Expected Result:
+- Both saves succeed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-32 — Verify changes made in Agency A do not affect Agency B
+Preconditions: Both agencies have a Sales Executive role.
+Steps:
+1. In Agency A, rename Sales Executive to Senior Sales Executive.
+2. Sign in as Agency B and open Roles.
+Expected Result:
+- Agency B still lists Sales Executive.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-33 — Verify protected audit and status properties cannot be modified through submitted form values
+Preconditions: An existing role is open in Edit mode. Browser developer tools can add extra form fields.
+Steps:
+1. Add form fields named IsActive, IsDeleted, CreatedByUserId, CreatedOn, ModifiedByUserId, and ModifiedOn.
+2. Submit Update & Exit with changed Role Name or Description.
+3. Inspect the row with the queries in section 11.6.
+Expected Result:
+- IsActive, IsDeleted, CreatedByUserId, and CreatedOn stay as they were.
+- ModifiedByUserId and ModifiedOn are set from the signed-in user and the server clock, not from the extra fields.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+11.6 Developer database verification
+============================================================
+
+Run these SELECT statements in SQL Server Management Studio against the tenant database of the agency you tested.
+Do not run them against the master database.
+Do not run INSERT, UPDATE, or DELETE from this section except the optional setup notes below, and only on a test tenant.
+
+Optional setup for TC-20, on a test tenant only:
+  -- Replace 1 with the test RoleId.
+  -- UPDATE dbo.AgencyRoles SET IsActive = 0 WHERE RoleId = 1 AND IsDeleted = 0;
+
+Optional setup for TC-25, on a test tenant only:
+  -- UPDATE dbo.AgencyRoles SET IsDeleted = 1, IsActive = 0 WHERE RoleId = 1;
+
+Newly inserted role:
+  SELECT RoleId, RoleName, Description, IsActive, IsDeleted,
+         CreatedByUserId, CreatedOn, ModifiedByUserId, ModifiedOn, RowVersion
+  FROM dbo.AgencyRoles
+  WHERE RoleName = N'Sales Executive' AND IsDeleted = 0;
+
+Updated role:
+  SELECT RoleId, RoleName, Description, IsActive, IsDeleted,
+         CreatedByUserId, CreatedOn, ModifiedByUserId, ModifiedOn, RowVersion
+  FROM dbo.AgencyRoles
+  WHERE RoleId = 1;
+
+Default IsActive and IsDeleted after create:
+  SELECT RoleId, RoleName, IsActive, IsDeleted
+  FROM dbo.AgencyRoles
+  WHERE RoleName = N'Back Office Executive' AND IsDeleted = 0;
+  -- Expect IsActive = 1 and IsDeleted = 0.
+
+Creation audit:
+  SELECT RoleId, CreatedByUserId, CreatedOn
+  FROM dbo.AgencyRoles
+  WHERE RoleId = 1;
+  -- CreatedByUserId is the AgencyAdmin AgencyUsers.UserId. CreatedOn is UTC.
+
+Modification audit after edit:
+  SELECT RoleId, ModifiedByUserId, ModifiedOn
+  FROM dbo.AgencyRoles
+  WHERE RoleId = 1;
+  -- After create, both values are NULL. After a successful edit, both are populated.
+
+RowVersion after a successful update:
+  SELECT RoleId, RowVersion
+  FROM dbo.AgencyRoles
+  WHERE RoleId = 1;
+  -- Compare with the value copied before the update. The token must change.
+
+Original creation audit after edit:
+  SELECT RoleId, CreatedByUserId, CreatedOn
+  FROM dbo.AgencyRoles
+  WHERE RoleId = 1;
+  -- These two values must match the values recorded after insert.
+
+Absence of duplicate non-deleted names:
+  SELECT RoleName, COUNT(*) AS NameCount
+  FROM dbo.AgencyRoles
+  WHERE IsDeleted = 0
+  GROUP BY RoleName
+  HAVING COUNT(*) > 1;
+  -- Expect no rows. SQL Server default collation is usually case-insensitive.
+
+First successful update kept after a concurrency conflict:
+  SELECT RoleId, RoleName, Description, ModifiedOn, RowVersion
+  FROM dbo.AgencyRoles
+  WHERE RoleId = 1;
+  -- After TC-23 this must show tab A's description, not tab B's.
+
+============================================================
+11.7 Test case format
+============================================================
+
+Every case above uses this format:
+- Test Case ID
+- Test Case Name
+- Preconditions
+- Test Data, where applicable
+- Numbered execution steps
+- Expected Result
+- Actual Result: ____________________
+- Status: PASS / FAIL / NOT EXECUTED
+- Remarks: ____________________
+
+============================================================
+11.8 Regression checklist
+============================================================
+
+- [ ] Existing login behaviour is unchanged.
+- [ ] Existing employee access rights are unchanged.
+- [ ] Existing Master database roles are unchanged.
+- [ ] Phase 01 role listing still loads, searches, sorts, and pages.
+- [ ] Company Master add, edit, list, and delete still work.
+- [ ] Sub Users list, add, and edit still work.
+- [ ] Tenant isolation is unchanged: one agency cannot see another agency's roles.
+
+============================================================
+11.9 Troubleshooting
+============================================================
+
+Roles menu is not visible
+- Confirm you signed in as AgencyAdmin.
+- Agent and SuperAdmin do not see Access Management.
+
+Role listing does not load
+- Confirm 024_AgencyRoles.sql was run on this tenant.
+- Confirm the browser called AgencyRole/GetData.
+- Hard-refresh so _agencyrole.min.js is current.
+
+Duplicate role name validation does not execute
+- Confirm jquery.validate and jquery.validate.unobtrusive loaded.
+- Confirm the Role Name field posts as RoleName and the hidden RoleId is present.
+- Confirm AgencyRole/IsRoleNameAvailable is reachable while signed in as AgencyAdmin.
+
+Save button remains disabled
+- This form does not disable Save in script. If the button does not submit, check browser validation messages on Role Name or Description.
+
+Database object is missing
+- Run 024_AgencyRoles.sql on the tenant database.
+- Confirm dbo.AgencyRoles and dbo.AgencyRole_GetAll exist.
+
+Validation messages are not displayed
+- Confirm _ValidationScriptsPartial is on the layout.
+- Confirm the field names are RoleName and Description.
+
+Concurrency conflict occurs
+- Reload the role with the link on the Edit page, then apply the change again.
+- Do not reuse an old Edit tab after someone else saved.
+
+JavaScript changes are not reflected after deployment
+- Confirm bundleconfig.json still maps _agencyrole.js to _agencyrole.min.js.
+- Hard-refresh the browser. The view loads the .min.js file.
+
+============================================================
+Notes
+============================================================
+
+- Save & Add New and Update & Continue also return to the Roles listing after a successful save.
+- Cancel and the Roles breadcrumb return to the listing without saving.
+- Manual results above are unexecuted until a person runs them.
