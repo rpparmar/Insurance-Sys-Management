@@ -742,6 +742,60 @@ namespace InsuranceSys.Domain
 
             /// <summary>Shown when a listing lifecycle request is missing a required identifier or concurrency token.</summary>
             public const string InvalidLifecycleToken = "The role could not be updated. Please refresh the listing and try again.";
+
+            /// <summary>Tooltip and listing action label for the permission preview page.</summary>
+            public const string ManagePermissions = "Manage Permissions";
+
+            /// <summary>Preview banner shown on the permission matrix.</summary>
+            public const string PermissionPreviewNotice = "Permission configuration is currently in preview mode. Selections are temporary and will not be saved or applied to employees.";
+
+            /// <summary>Shown on the permission matrix when the selected role is inactive.</summary>
+            public const string PermissionPreviewInactiveRole = "This role is currently inactive. Opening this page does not activate it.";
+
+            /// <summary>Explains why Save Permissions is disabled.</summary>
+            public const string PermissionSaveUnavailable = "Saving is unavailable during this preview phase.";
+        }
+
+        /// <summary>
+        /// Limits and developer-facing validation messages for the centralized permission catalogue.
+        /// </summary>
+        public static class PermissionCatalog
+        {
+            /// <summary>Maximum length of a permission code.</summary>
+            public const int PermissionCodeMaxLength = 120;
+
+            /// <summary>Thrown when a module key is empty.</summary>
+            public const string EmptyModuleKey = "Permission catalogue module key cannot be empty.";
+
+            /// <summary>Thrown when a module display name is missing. {0} is the module key.</summary>
+            public const string MissingModuleDisplayName = "Permission catalogue module '{0}' is missing a display name.";
+
+            /// <summary>Thrown when two modules share a key, ignoring case. {0} is the module key.</summary>
+            public const string DuplicateModuleKey = "Permission catalogue contains a duplicate module key '{0}'.";
+
+            /// <summary>Thrown when a permission code is empty.</summary>
+            public const string EmptyPermissionCode = "Permission catalogue contains an empty permission code.";
+
+            /// <summary>Thrown when a permission code exceeds the maximum length. {0} is the code; {1} is the limit.</summary>
+            public const string PermissionCodeTooLong = "Permission code '{0}' exceeds the maximum length of {1} characters.";
+
+            /// <summary>Thrown when a permission display name is missing. {0} is the permission code.</summary>
+            public const string MissingPermissionDisplayName = "Permission '{0}' is missing a display name.";
+
+            /// <summary>Thrown when a permission references an unknown module. {0} is the code; {1} is the module key.</summary>
+            public const string InvalidModuleReference = "Permission '{0}' references unknown module '{1}'.";
+
+            /// <summary>Thrown when two permission codes match, including case-only duplicates. {0} is the code.</summary>
+            public const string DuplicatePermissionCode = "Permission catalogue contains a duplicate permission code '{0}'.";
+
+            /// <summary>Thrown when two standard permissions occupy the same module and action. {0} is the module; {1} is the action.</summary>
+            public const string DuplicateStandardMatrixCell = "Permission catalogue module '{0}' has more than one standard permission for action '{1}'.";
+
+            /// <summary>Thrown when a standard permission uses the Advanced action. {0} is the code.</summary>
+            public const string StandardPermissionUsesAdvancedAction = "Standard permission '{0}' cannot use the Advanced action.";
+
+            /// <summary>Thrown when an advanced permission uses a standard action. {0} is the code.</summary>
+            public const string AdvancedPermissionUsesStandardAction = "Advanced permission '{0}' must use the Advanced action.";
         }
 
         /// <summary>

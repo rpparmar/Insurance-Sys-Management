@@ -1,0 +1,27 @@
+using InsuranceSys.Domain.Permissions;
+
+namespace Insurancesys.web.Models;
+
+/// <summary>
+/// One permission rendered on the Manage Permissions preview page.
+/// </summary>
+public sealed class PermissionItemViewModel
+{
+    /// <summary>Stable permission code.</summary>
+    public required string Code { get; init; }
+
+    /// <summary>Label shown beside the checkbox.</summary>
+    public required string DisplayName { get; init; }
+
+    /// <summary>Short explanation used as a tooltip.</summary>
+    public required string Description { get; init; }
+
+    /// <summary>Matrix column or advanced placement.</summary>
+    public required PermissionAction Action { get; init; }
+
+    /// <summary>Standard matrix cell or advanced section.</summary>
+    public required PermissionCategory Category { get; init; }
+
+    /// <summary>Order within the module.</summary>
+    public required int DisplayOrder { get; init; }
+}
