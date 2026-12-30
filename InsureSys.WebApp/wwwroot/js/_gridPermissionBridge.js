@@ -77,7 +77,7 @@
 			return deniedCapabilities(true);
 		}
 
-		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || parsed.optedIn !== true) {
 			return deniedCapabilities(true);
 		}
 

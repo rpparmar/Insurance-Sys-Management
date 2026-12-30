@@ -11,7 +11,7 @@ Leave Actual Result, Status, and Remarks blank until you run the case.
 
 What this phase adds
 - A current-user page capability projection for developer-selected Edit and Delete catalogue codes.
-- Safely encoded table attributes and an optional non-executable JSON block that carry only canEdit and canDelete.
+- Safely encoded table attributes and an optional non-executable JSON block that carry only optedIn, canEdit, and canDelete.
 - An opt-in JavaScript bridge that renders Edit and Delete independently on a protected grid.
 - Distinct 401, 403, and 503 handling for a grid that opted in.
 
@@ -74,8 +74,8 @@ Registration
 - Program.cs RegisterDependency registers IPageGridCapabilityProjector as Scoped to PageGridCapabilityProjector.
 - The projector calls ICurrentUserPermissionService.ProjectAsync once for the developer-selected codes.
 - Views/_ViewImports.cshtml is unchanged.
-- Views/Shared/_DataTableEssentials.cshtml loads _gridPermissionBridge.min.js after _deleteRow.min.js.
-- Page scripts still load after _DataTableEssentials.
+- Views/Shared/_DataTableEssentials.cshtml is unchanged and does not load _gridPermissionBridge.min.js.
+- A later opted-in page loads _gridPermissionBridge.min.js after _DataTableEssentials and before the page script.
 
 Exact opt-in call, documentation only
 - Do not apply this call to Company Master in Phase 11E.
@@ -102,7 +102,7 @@ Typed projection shape
 Chosen parser and casing
 - Attribute parser: only the exact text true enables an action. True, TRUE, 1, yes, and "false" do not enable an action.
 - JSON parser: only a real boolean true enables an action. The string "true" or "false" does not enable an action.
-- JSON property names are canEdit and canDelete.
+- JSON property names are optedIn, canEdit, and canDelete.
 - If a matching JSON block exists and is malformed, both actions stay hidden.
 - A missing protected marker means the grid is legacy. A protected marker with missing or malformed flags fails closed.
 
@@ -156,7 +156,7 @@ Script loading order
 2. _datatablefunctions.min.js
 3. _genericDTBinder.min.js
 4. _deleteRow.min.js
-5. _gridPermissionBridge.min.js
+5. _gridPermissionBridge.min.js, only on a later opted-in page
 6. The page script
 
 Client failure behaviour
@@ -238,7 +238,7 @@ Test Data: PageGridCapabilityProjection, GridPermissionHtml.Attributes, _GridPer
 Steps:
 1. Confirm the projection type contains CanEdit and CanDelete only.
 2. Confirm the helper writes data-ins-grid-protected, data-ins-can-edit, and data-ins-can-delete.
-3. Confirm the JSON partial writes canEdit and canDelete only.
+3. Confirm the JSON partial writes optedIn, canEdit, and canDelete only.
 4. Search those outputs for a grant list, employee id, agency id, token, or personal field.
 Expected Result: Only the named operation flags are serialized. No personal information, full grants, protected details, or executable user data is written.
 Actual Result:
@@ -343,7 +343,7 @@ Test Data: _gridPermissionBridge.js, _gridPermissionBridge.min.js, _genericDTBin
 Steps:
 1. Build the solution.
 2. Confirm bundleconfig.json emits _gridPermissionBridge.min.js from the source file.
-3. Confirm _DataTableEssentials loads the min file after _deleteRow.min.js.
+3. Confirm _DataTableEssentials does not load the min file.
 4. Confirm the bridge reads page flags once per render and does not call a permission endpoint.
 5. Confirm Company Master and another legacy listing still load their current scripts.
 Expected Result: No per-row resolver call exists. Source and generated min files are present. Unaffected legacy grids stay unchanged.
@@ -404,7 +404,6 @@ Script loading order
 Affected shared files
 - InsureSys.WebApp/wwwroot/js/_genericDTBinder.js
 - InsureSys.WebApp/wwwroot/js/_gridPermissionBridge.js
-- InsureSys.WebApp/Views/Shared/_DataTableEssentials.cshtml
 - InsureSys.WebApp/bundleconfig.json
 - InsureSys.WebApp/Insurancesys.web.csproj
 
