@@ -8,6 +8,7 @@ using InsuranceSys.Application.Interface;
 using InsuranceSys.Application.PolicyForms;
 using Insurancesys.web.PolicyForms;
 using Insurancesys.web.PolicyForms.Handlers;
+using InsuranceSys.Infrastructure.Caching;
 using InsuranceSys.Infrastructure.Database;
 using InsuranceSys.Infrastructure.Database.Interface;
 using InsuranceSys.Infrastructure.Logging;
@@ -287,6 +288,31 @@ namespace Insurancesys.web
             builder.Services.AddScoped<IEmployeePermissionOverrideStore, EmployeePermissionOverrideRepository>();
             builder.Services.AddScoped<IEmployeePermissionOverrideService, EmployeePermissionOverrideService>();
             builder.Services.AddScoped<IEmployeePermissionResolver, EmployeePermissionResolver>();
+            builder.Services.AddOptions<PermissionCacheOptions>()
+                .Bind(builder.Configuration.GetSection(PermissionCacheOptions.SectionName))
+                .PostConfigure(options =>
+                {
+                    options.EnvironmentName = builder.Environment.EnvironmentName;
+                    if (string.IsNullOrWhiteSpace(options.Provider))
+                        options.Provider = PermissionCacheConstants.DisabledProvider;
+                    if (options.Capacity <= 0)
+                        options.Capacity = PermissionCacheConstants.DefaultCapacity;
+                    if (options.AbsoluteExpirationMinutes <= 0)
+                        options.AbsoluteExpirationMinutes = PermissionCacheConstants.DefaultAbsoluteExpirationMinutes;
+                    if (string.IsNullOrWhiteSpace(options.TenantGeneration))
+                        options.TenantGeneration = PermissionCacheConstants.DefaultTenantGeneration;
+                });
+            builder.Services.AddSingleton(serviceProvider =>
+                serviceProvider.GetRequiredService<IOptions<PermissionCacheOptions>>().Value);
+            builder.Services.AddSingleton<IPermissionCacheStore>(serviceProvider =>
+            {
+                var options = serviceProvider.GetRequiredService<PermissionCacheOptions>();
+                if (string.Equals(options.Provider, PermissionCacheConstants.MemoryProvider, StringComparison.OrdinalIgnoreCase))
+                    return new MemoryPermissionCacheStore(options);
+
+                return new DisabledPermissionCacheStore();
+            });
+            builder.Services.AddScoped<IPermissionCacheCoordinator, PermissionCacheCoordinator>();
             builder.Services.AddScoped<ILeadService, LeadRepository>();
             builder.Services.AddScoped<ILoginService, LoginRepository>();
             builder.Services.AddScoped<IInsuranceTypeService, InsuranceTypeRepository>();

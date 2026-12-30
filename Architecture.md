@@ -48,6 +48,7 @@ Insurance-Sys-Management/
 │   ├── Database/                  # EF contexts, ADO.NET, connection providers, tenant resolution
 │   │   └── Interface/             # IAdoNetDBContext, IEFdbContextProvider, ISqlConnectionProvider
 │   ├── Repositories/              # 14 repository implementations
+│   ├── Caching/                   # Permission snapshot memory and disabled stores
 │   ├── Messaging/                 # SmtpEmailSender (MailKit), HttpTextMessageSender
 │   ├── Helper/                    # GetValues (ImmutableDictionary helper)
 │   ├── Utility/                   # PasswordHasher, Cryptography, MappingGenericObject
@@ -153,12 +154,16 @@ Current API endpoints:
 **Application** (`InsuranceSys.Application`)
 - Service interfaces in `Interface/` (22 interfaces):
   - Master DB: `IMasterLoginService`, `IAgencyOnboardingService`, `ISubUsersService`, `ITenantConnectionResolver`, `ITenantConnectionCache`
-  - Tenant DB: `ICustomerService`, `ILeadService`, `ILeadRepository`, `ILeadStatusService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `IDropDownBinderService`, `ILoginService`, `IPolicyFormResolver`, `IAgencyCommunicationSettingsService`, `IEmailSender`, `ITextMessageSender`, `IDashboardReminderReviewService`, `IDashboardReviewGridService`, `IAgencyRoleService`, `IAgencyRolePermissionService`, `IAgencyUserRoleService`, `IAgencyUserRoleAssignmentService`
+  - Tenant DB: `ICustomerService`, `ILeadService`, `ILeadRepository`, `ILeadStatusService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `IDropDownBinderService`, `ILoginService`, `IPolicyFormResolver`, `IAgencyCommunicationSettingsService`, `IEmailSender`, `ITextMessageSender`, `IDashboardReminderReviewService`, `IDashboardReviewGridService`, `IAgencyRoleService`, `IAgencyRolePermissionService`, `IAgencyUserRoleService`, `IAgencyUserRoleAssignmentService`, `IEmployeePermissionResolver`, `IEmployeePermissionOverrideService`, `IEmployeePermissionOverrideStore`
+  - Permission cache: `IPermissionCacheStore`, `IPermissionCacheCoordinator`
   - Object storage: `IFileStorageService`, `IUploadContentValidator`
 - DTOs in `DTO/`: `AgencyDetailsDto`, `OnboardAgencyDto`, `SubUserUpsertDto`, `DropdownItemDto`, `AgencyCommunicationSettingsDto`, `AgencyEmailSettingsDto`, `AgencySmsSettingsDto`, `MessageSendResult`, `StoredObjectInfo`, `AgencyRolePermissionDto`, `SaveAgencyRolePermissionsDto`, `RolePermissionSaveResult`, `AgencyUserRoleDto`, `AgencyUserRoleAssignmentDto`, `AgencyRoleLookupDto`, `AgencyUserRoleAssignmentResult`, `AssignableEmployeeDto`
 - `PolicyForms/` — `PolicyFormDescriptor`, `PolicyFormResolver` (maps InsuranceTypeCode to slug/icon/partial/prefix)
 - `LeadService.cs` — only concrete application-layer service; wraps `ILeadRepository`. All other services are implemented directly by Infrastructure repositories.
 - `AgencyUserRoleAssignmentService.cs` — coordinates Master employee checks with tenant role assignment.
+- `EmployeePermissionResolver.cs` — request-scoped employee permission calculation. It does not serve cross-request snapshots.
+- `PermissionCacheCoordinator.cs` and `PermissionCache/` — typed snapshot contracts, key factory, and lookup outcomes. Cross-request reuse stays off.
+- `Interface/IPermissionCacheStore.cs` and `Interface/IPermissionCacheCoordinator.cs` — provider-independent cache contracts.
 
 **Infrastructure** (`InsuranceSys.Infrastructure`)
 - `Repositories/` — 16 repository implementations:
@@ -166,6 +171,7 @@ Current API endpoints:
   - Tenant DB repos: `CustomerRepository`, `LeadRepository`, `LeadStatusRepository`, `InsuranceTypeRepository`, `CompanyRepository`, `CountryRepository`, `StateRepository`, `DropDownBinderRepository`, `LoginRepository`, `AgencyCommunicationSettingsRepository`, `DashboardReminderReviewRepository`, `DashboardReviewGridRepository`, `AgencyRoleRepository`, `AgencyRolePermissionRepository`, `AgencyUserRoleRepository`
 - `Messaging/` — `SmtpEmailSender` (MailKit) implements `IEmailSender`; `ProviderTextMessageSender` implements `ITextMessageSender`; `ProviderWhatsAppMessageSender` implements `IWhatsAppMessageSender`; adapters `GenericJsonGatewayProvider`, `Msg91Provider`, and `Fast2SmsProvider` implement `IMessagingProvider`
 - `Storage/` — `R2FileStorageService` implements `IFileStorageService`; `UploadContentValidator` implements `IUploadContentValidator`
+- `Caching/` — `MemoryPermissionCacheStore` and `DisabledPermissionCacheStore` implement `IPermissionCacheStore`. The memory store owns a dedicated bounded `MemoryCache` and does not use the shared application cache.
 - `Database/` — dual DB access:
   - EF Core: `EfdbContext` (tenant; DbSets include `EFFirePolicyRiskDetails`, `EFBurglaryPolicyRiskDetails`, `EFPolicyWorkmenCompDetails`, `EFAgencyCommunicationSettings`, `EFCustomerNotificationLogs`, `EFAgencyRoles`, `EFAgencyRolePermissions`, `EFAgencyPermissionAuditLogs`, and `EFAgencyUserRoles`), `MasterDbContext` (master), `EFdbContextProvider`. `EfdbContextDesignTimeFactory.cs` is compiled for EF Core tools. It uses a placeholder connection and does not open a tenant database.
   - ADO.NET: `AdoNetDBContext`, `SqlConnectionProvider`
@@ -355,6 +361,10 @@ Each attempt writes one `CustomerNotificationLog` row per customer, policy, chan
 - Sliding expiration: 15 minutes, absolute expiration: 60 minutes (configurable in `appsettings.json` → `TenantCache`)
 - Cache is invalidated when an agency is deactivated or credentials change
 - Designed behind `ITenantConnectionCache` interface for future swap to Redis when scaling to multiple instances
+- **Permission snapshots** use a separate dedicated cache. They do not share `TenantConnectionCache` or the application `IMemoryCache`
+- `PermissionCache` defaults to `Enabled = false` and `Provider = Disabled`. Capacity is 2,000 entries. Absolute expiry is 5 minutes. There is no sliding expiry
+- Supported providers in this phase are Memory and Disabled. Redis is not installed and is not claimed
+- Cross-request reuse stays off until Phase 11B adds invalidation and freshness checks. The live resolver remains request-scoped even if configuration requests early activation
 
 ### Encryption & Security
 
@@ -502,6 +512,10 @@ Key registrations:
 - `IFileStorageService` → `R2FileStorageService` — **Scoped**
 - `IUploadContentValidator` → `UploadContentValidator` — **Scoped**
 - `IValidateOptions<ObjectStorageOptions>` → `ObjectStorageOptionsValidator` — **Singleton**
+- `IEmployeePermissionResolver` → `EmployeePermissionResolver` — **Scoped**
+- `IPermissionCacheStore` → `MemoryPermissionCacheStore` or `DisabledPermissionCacheStore` — **Singleton**
+- `IPermissionCacheCoordinator` → `PermissionCacheCoordinator` — **Scoped**
+- `PermissionCacheOptions` — **Singleton**, bound from `PermissionCache`
 
 ### Master DB Seeding
 
@@ -716,7 +730,7 @@ Existing tenant deployment order: run `024_AgencyRoles.sql`, `025_AgencyRole_Get
 
 Phase 09 calculates the permissions an employee inherits from the current agency role. It does not store employee overrides, persist calculated snapshots, enforce permissions on business screens, or cache permissions across requests. Existing employee business access is unchanged. Phase 10 introduces employee-specific overrides. Phase 11 introduces authorization enforcement and planned cross-request permission caching.
 
-`IEmployeePermissionResolver` is implemented by `EmployeePermissionResolver` in the Application layer. `RegisterDependency()` registers it as Scoped. The resolver validates Master membership, then reads the tenant assignment and grants. It returns `EmployeeEffectivePermissions` with `FrozenSet` lookups for configured and effective codes, per-permission details, and warnings. Display names, descriptions, icons, grouping, and ordering stay in `PermissionCatalog`. The lightweight lookup result is separate from `EmployeePermissionPreviewViewModel`. The resolver does not return MVC types. Request-scoped memoization keys successful results by AgencyId and employee UserId. A failed retrieval is not stored as a successful empty grant. There is no `IMemoryCache` use in controllers, views, or the matrix. Future cache providers can sit behind the resolver without changing those layers. Phase 10 can add override lookup behind the same contract. Phase 11 must resolve the signed-in employee and must not accept a browser-selected identity.
+`IEmployeePermissionResolver` is implemented by `EmployeePermissionResolver` in the Application layer. `RegisterDependency()` registers it as Scoped. The resolver validates Master membership, then reads the tenant assignment and grants. It returns `EmployeeEffectivePermissions` with `FrozenSet` lookups for configured and effective codes, per-permission details, and warnings. Display names, descriptions, icons, grouping, and ordering stay in `PermissionCatalog`. The lightweight lookup result is separate from `EmployeePermissionPreviewViewModel`. The resolver does not return MVC types. Request-scoped memoization keys successful results by AgencyId and employee UserId. Concurrent calls for the same key share one load. A failed retrieval is not stored as a successful empty grant. There is no `IMemoryCache` use in controllers, views, or the matrix. Phase 11A adds a separate permission cache boundary. The live resolver still does not serve shared snapshots. Phase 10 can add override lookup behind the same contract. Phase 11 must resolve the signed-in employee and must not accept a browser-selected identity.
 
 Employee identity stays in Master `AgencyUsers`. The resolver loads one membership row through `ISubUsersService.GetEmployeeMembershipAsync` and does not read password fields. Assignment, role status, and stored grants stay in the tenant database. The resolver reuses `IAgencyUserRoleService.GetAssignedRoleAsync` and `IAgencyRolePermissionService.GetRolePermissionsAsync`. There is no cross-database join. Master and tenant reads run one after another on their own contexts. The Manage users listing still uses the Phase 08 batched assignment lookup and does not resolve every employee's effective permissions.
 
@@ -760,9 +774,33 @@ GET `SubUsers/CustomizePermissions/{id}` and POST `SubUsers/SavePermissionOverri
 
 Reassignment defaults to clearing overrides after confirmation. Selected exceptions can be retained only after review and only when they remain valid on the new role. Unassignment and employee deletion remove overrides before the mapping and keep historical audit rows. A later assignment starts with inheritance. Deactivation keeps mappings and overrides and produces zero effective grants. Role cloning still copies role grants only.
 
-Audit reuses `dbo.AgencyPermissionAuditLog` with `EmployeePermissionAllowed`, `EmployeePermissionDenied`, `EmployeePermissionInherited`, and `EmployeePermissionOverridesReset`. Related rows share one `ChangeSetId`. Request-scoped resolver results are cleared after a committed change. There is no cross-request permission cache.
+Audit reuses `dbo.AgencyPermissionAuditLog` with `EmployeePermissionAllowed`, `EmployeePermissionDenied`, `EmployeePermissionInherited`, and `EmployeePermissionOverridesReset`. Related rows share one `ChangeSetId`. Request-scoped resolver results are cleared after a committed change. Phase 11A adds a permission cache store, but the live resolver still does not reuse snapshots across requests.
 
 Existing tenant deployment order: run `024`, `025`, `026`, `027`, then `InsuranceSys.Infrastructure/App_Data/SPs/028_AgencyUserPermissionOverrides.sql` by hand. Startup does not run these scripts. `001_TenentDB_Schema.sql` creates the table and `OverrideRevision` for a new tenant. There is no EF migration for this table. Do not edit historical numbered scripts, the Master schema, or the `.bak`. The Phase 10 testing guide is `Developer Guide/Phase10_Employee_Permission_Overrides_Guide.txt`.
+
+### Permission caching architecture (Phase 11A)
+
+Phase 11A adds a bounded, provider-independent permission cache for the current single-server installation. It does not enforce business permissions and does not change preview, editor, or employee business screens. Cross-request reuse stays off until Phase 11B adds invalidation and freshness checks. Phase 10.1 concurrency rules remain as recorded above. Runtime concurrency tests are still pending.
+
+The live read path is unchanged. `EmployeePermissionResolver` still loads Master membership through `ISubUsersService.GetEmployeeMembershipAsync`, then tenant assignment through `IAgencyUserRoleService.GetAssignedRoleAsync`, then role grants through `IAgencyRolePermissionService.GetRolePermissionsAsync`, then overrides through `IEmployeePermissionOverrideStore.GetOverridesAsync`. A cold resolve uses one Master read and up to three tenant reads. A repeated resolve in the same request reuses the request memo and issues no extra queries. `GetEmployeeOverridesAsync` still performs its own membership, assignment, and override reads for the editor tokens. Those editor reads stay independent of cache availability.
+
+Three compact snapshots are defined:
+
+- Assignment by agency and employee: RoleId, assignment RowVersion, OverrideRevision, and role status flags. This snapshot is only a lookup hint. `GetAssignedRoleAsync` already returns the whole mapping in the request, so Phase 11A does not publish a duplicate cross-request assignment entry.
+- Shared role grants by agency and role: recognized catalogue codes for one role RowVersion. Individual Allows and Denies stay out of this snapshot.
+- Employee overrides by agency and employee: Allows and Denies bound to assignment RowVersion and OverrideRevision. An empty collection may be stored only after a verified current assignment. A missing mapping is not an empty grant. A retrieval error is neither.
+
+Effective access is still computed in the request by `EmployeePermissionCalculator`. The shared cache never stores a principal, `HttpContext`, scoped service, EF entity, connection, personal DTO, rendered HTML, preview view model, catalogue copy, or per-user effective result.
+
+`IPermissionCacheStore` is the async store contract. `MemoryPermissionCacheStore` uses a dedicated `MemoryCache` with `SizeLimit` equal to `PermissionCache:Capacity` and absolute expiry only. `DisabledPermissionCacheStore` is the default. `PermissionCacheCoordinator` builds keys, validates metadata, and currently returns Disabled for live reuse because `PermissionCacheConstants.AllowCrossRequestReuse` is false. Setting `PermissionCache:Enabled` to true does not activate reuse in this phase. Redis is not present.
+
+Key composition is environment, application namespace `InsureSysManagement`, format version `1`, `PermissionCatalog.Version`, trusted agency id, tenant id, tenant generation, snapshot kind, employee or role id, assignment RowVersion hex, role RowVersion hex, and OverrideRevision. RowVersion bytes are encoded with `Convert.ToHexString`. Connection strings are never included. A payload with the wrong agency, catalogue version, format version, kind, or token is ignored.
+
+Lookup outcomes are Hit, Miss, Disabled, Unavailable, and InvalidPayload. A cache failure may fall back to a fresh authorized read. A failed fresh read stays unavailable and never becomes a stale grant. Faults are not cached. Editors and assignment writers continue to use authoritative tokens.
+
+Sizing example: 20 agencies, 5 hot roles, and 30 hot employees per agency produce up to `20 × (5 + 30 + 30) = 1,300` logical entries for one live generation. That count is entries, not bytes. Older generations, keys, and collection overhead add more. Measure managed memory with a process dump or `GC.GetTotalMemory` around a controlled load, and measure queries with SQL Server or EF logging. Evictions count as misses. Store counters are hit, miss, and set totals only.
+
+No SQL script, EF migration, or `.bak` change is required. Existing tenants still need scripts through `028`. The Phase 11A testing guide is `Developer Guide/Phase11A_Permission_Caching_Architecture_Guide.txt`. Outstanding checks are the numbered 11A cases. Compilation is not a runtime pass.
 
 ### SQL Script Organization
 

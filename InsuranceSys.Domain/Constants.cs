@@ -1139,6 +1139,40 @@ namespace InsuranceSys.Domain
             /// <summary>Title on the placeholder lead reminder button.</summary>
             public const string LeadFollowUpReminderUnavailable = "Reminder sending for leads is not available yet.";
         }
+
+        /// <summary>
+        /// Defaults and provider names for the permission snapshot cache.
+        /// Cross-request reuse stays off until invalidation is implemented.
+        /// </summary>
+        public static class PermissionCache
+        {
+            /// <summary>Configuration section that holds permission cache settings.</summary>
+            public const string SectionName = "PermissionCache";
+
+            /// <summary>In-process memory provider name.</summary>
+            public const string MemoryProvider = "Memory";
+
+            /// <summary>No-op provider name. This is the default.</summary>
+            public const string DisabledProvider = "Disabled";
+
+            /// <summary>Application namespace written into every cache key.</summary>
+            public const string ApplicationNamespace = "InsureSysManagement";
+
+            /// <summary>Cache payload format version. Unknown versions are ignored.</summary>
+            public const int FormatVersion = 1;
+
+            /// <summary>Default maximum number of permission cache entries.</summary>
+            public const int DefaultCapacity = 2000;
+
+            /// <summary>Default absolute lifetime of a permission cache entry, in minutes.</summary>
+            public const int DefaultAbsoluteExpirationMinutes = 5;
+
+            /// <summary>Tenant configuration generation used until a later generation token exists.</summary>
+            public const string DefaultTenantGeneration = "1";
+
+            /// <summary>SQL Server rowversion token length in bytes.</summary>
+            public const int RowVersionLength = AgencyRoles.RowVersionLength;
+        }
     }
 
 }
