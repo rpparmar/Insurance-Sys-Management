@@ -167,10 +167,10 @@ namespace Insurancesys.web.Controllers
             if (!TryGetCaller(out _, out var userId))
                 return Forbid();
 
-            if (request.RoleId <= 0 || request.IsActive is null || request.RowVersion is not { Length: Constants.AgencyRoles.RowVersionLength } rowVersion)
-                return JsonLifecycle(false, Constants.AgencyRoles.InvalidLifecycleRequest, refresh: true);
+            if (request.RoleId <= 0 || request.IsActive is null || !TryDecodeRowVersion(request.RowVersion, out var rowVersion))
+                return JsonLifecycle(false, Constants.AgencyRoles.InvalidLifecycleToken);
 
-            var result = await _agencyRoleService.SetRoleActiveAsync(
+            var result = await _agencyRoleService.SetActiveAsync(
                 request.RoleId,
                 request.IsActive.Value,
                 rowVersion,
@@ -189,10 +189,10 @@ namespace Insurancesys.web.Controllers
             if (!TryGetCaller(out _, out var userId))
                 return Forbid();
 
-            if (request.RoleId <= 0 || request.RowVersion is not { Length: Constants.AgencyRoles.RowVersionLength } rowVersion)
-                return JsonLifecycle(false, Constants.AgencyRoles.InvalidLifecycleRequest, refresh: true);
+            if (request.RoleId <= 0 || !TryDecodeRowVersion(request.RowVersion, out var rowVersion))
+                return JsonLifecycle(false, Constants.AgencyRoles.InvalidLifecycleToken);
 
-            var result = await _agencyRoleService.SoftDeleteRoleAsync(request.RoleId, rowVersion, userId);
+            var result = await _agencyRoleService.SoftDeleteAsync(request.RoleId, rowVersion, userId);
             return MapLifecycleResult(result, requestedActive: null, isDelete: true);
         }
         #endregion
@@ -281,6 +281,26 @@ namespace Insurancesys.web.Controllers
         }
 
         /// <summary>
+        /// Decodes a listing Base64 rowversion and requires the SQL Server 8-byte length.
+        /// </summary>
+        private static bool TryDecodeRowVersion(string? value, out byte[] rowVersion)
+        {
+            rowVersion = [];
+            if (string.IsNullOrWhiteSpace(value))
+                return false;
+
+            try
+            {
+                rowVersion = Convert.FromBase64String(value);
+                return rowVersion.Length == Constants.AgencyRoles.RowVersionLength;
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Maps a listing lifecycle result onto the standardized AJAX payload.
         /// </summary>
         private IActionResult MapLifecycleResult(AgencyRoleSaveResult result, bool? requestedActive, bool isDelete)
@@ -293,39 +313,38 @@ namespace Insurancesys.web.Controllers
                         : requestedActive == true
                             ? Constants.AgencyRoles.Activated
                             : Constants.AgencyRoles.Deactivated;
-                    return JsonLifecycle(true, successMessage, refresh: true);
+                    return JsonLifecycle(true, successMessage);
 
                 case AgencyRoleSaveStatus.NotFound:
-                    return JsonLifecycle(false, Constants.AgencyRoles.NotFound, refresh: true);
+                    return JsonLifecycle(false, Constants.AgencyRoles.NotFound);
 
                 case AgencyRoleSaveStatus.AlreadyDeleted:
-                    return JsonLifecycle(false, Constants.AgencyRoles.AlreadyDeleted, refresh: true);
+                    return JsonLifecycle(false, Constants.AgencyRoles.AlreadyDeleted);
 
-                case AgencyRoleSaveStatus.AlreadyInRequestedState:
-                    var alreadyMessage = requestedActive == true
-                        ? Constants.AgencyRoles.AlreadyActive
-                        : Constants.AgencyRoles.AlreadyInactive;
-                    return JsonLifecycle(false, alreadyMessage, refresh: true);
+                case AgencyRoleSaveStatus.AlreadyActive:
+                    return JsonLifecycle(false, Constants.AgencyRoles.AlreadyActive);
+
+                case AgencyRoleSaveStatus.AlreadyInactive:
+                    return JsonLifecycle(false, Constants.AgencyRoles.AlreadyInactive);
 
                 case AgencyRoleSaveStatus.ConcurrencyConflict:
-                    return JsonLifecycle(false, Constants.AgencyRoles.ListingConcurrencyConflict, refresh: true);
+                    return JsonLifecycle(false, Constants.AgencyRoles.LifecycleConcurrencyConflict);
 
                 case AgencyRoleSaveStatus.InvalidRequest:
-                    return JsonLifecycle(false, Constants.AgencyRoles.InvalidLifecycleRequest, refresh: true);
+                    return JsonLifecycle(false, Constants.AgencyRoles.InvalidLifecycleToken);
 
                 default:
                     return JsonLifecycle(
                         false,
-                        isDelete ? Constants.AgencyRoles.DeleteFailed : Constants.AgencyRoles.StatusUpdateFailed,
-                        refresh: false);
+                        isDelete ? Constants.AgencyRoles.DeleteFailure : Constants.AgencyRoles.StatusUpdateFailure);
             }
         }
 
         /// <summary>
         /// Returns the listing AJAX contract used by activate, deactivate, and delete.
         /// </summary>
-        private JsonResult JsonLifecycle(bool success, string message, bool refresh)
-            => Json(new { success, message, refresh });
+        private JsonResult JsonLifecycle(bool success, string message)
+            => Json(new { success, message });
         #endregion
     }
 }

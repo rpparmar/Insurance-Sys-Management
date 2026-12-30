@@ -39,12 +39,12 @@ namespace InsuranceSys.Application
         /// <summary>
         /// Sets IsActive on a non-deleted role when the submitted RowVersion matches. Name and description stay unchanged.
         /// </summary>
-        Task<AgencyRoleSaveResult> SetRoleActiveAsync(int roleId, bool isActive, byte[] rowVersion, int actorUserId);
+        Task<AgencyRoleSaveResult> SetActiveAsync(int roleId, bool isActive, byte[] rowVersion, int actorUserId);
 
         /// <summary>
         /// Soft-deletes a non-deleted role when the submitted RowVersion matches. The historical row is retained.
         /// </summary>
-        Task<AgencyRoleSaveResult> SoftDeleteRoleAsync(int roleId, byte[] rowVersion, int actorUserId);
+        Task<AgencyRoleSaveResult> SoftDeleteAsync(int roleId, byte[] rowVersion, int actorUserId);
         #endregion
     }
 }

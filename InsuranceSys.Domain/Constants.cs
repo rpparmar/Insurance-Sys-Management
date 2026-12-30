@@ -732,16 +732,16 @@ namespace InsuranceSys.Domain
             public const string AlreadyDeleted = "This role has already been deleted.";
 
             /// <summary>Shown when a status change cannot be completed.</summary>
-            public const string StatusUpdateFailed = "Unable to update the role status.";
+            public const string StatusUpdateFailure = "Unable to update the role status.";
 
             /// <summary>Shown when a soft delete cannot be completed.</summary>
-            public const string DeleteFailed = "Unable to delete the role.";
+            public const string DeleteFailure = "Unable to delete the role.";
 
             /// <summary>Shown when a listing status change or delete uses a stale RowVersion.</summary>
-            public const string ListingConcurrencyConflict = "This role has been modified by another user. Please review the latest details and try again.";
+            public const string LifecycleConcurrencyConflict = "This role has been modified by another user. Please review the latest details and try again.";
 
             /// <summary>Shown when a listing lifecycle request is missing a required identifier or concurrency token.</summary>
-            public const string InvalidLifecycleRequest = "The role could not be updated. Please review the latest details and try again.";
+            public const string InvalidLifecycleToken = "The role could not be updated. Please refresh the listing and try again.";
         }
 
         /// <summary>

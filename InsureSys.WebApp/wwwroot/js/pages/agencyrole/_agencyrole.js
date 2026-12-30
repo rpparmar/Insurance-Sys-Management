@@ -79,25 +79,30 @@ const columnsConfig = [
 			if (!roleId)
 				return "";
 
-			var rowVersion = encodeAgencyRoleText(readAgencyRoleVersion(full.RowVersion));
 			var html = '<a href="/Roles/Edit/' + roleId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-2" title="Edit">' +
 				'<i class="flaticon-edit"></i>' +
 				"</a>";
 
+			var rowVersion = readAgencyRoleVersion(full.RowVersion);
+			if (!rowVersion)
+				return html;
+
+			var encodedVersion = encodeAgencyRoleText(rowVersion);
+			var encodedName = encodeAgencyRoleText(full.RoleName);
 			if (isAgencyRoleActive(full.IsActive)) {
 				html += '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-warning btn-hover-light-warning mr-2 js-agency-role-status" title="Deactivate" ' +
-					'data-id="' + roleId + '" data-active="1" data-next-active="0" data-row-version="' + rowVersion + '">' +
+					'data-id="' + roleId + '" data-active="1" data-next-active="0" data-row-version="' + encodedVersion + '" data-role-name="' + encodedName + '">' +
 					'<i class="fas fa-ban"></i>' +
 					"</a>";
 			} else if (isAgencyRoleInactive(full.IsActive)) {
 				html += '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-success btn-hover-light-success mr-2 js-agency-role-status" title="Activate" ' +
-					'data-id="' + roleId + '" data-active="0" data-next-active="1" data-row-version="' + rowVersion + '">' +
+					'data-id="' + roleId + '" data-active="0" data-next-active="1" data-row-version="' + encodedVersion + '" data-role-name="' + encodedName + '">' +
 					'<i class="fas fa-check"></i>' +
 					"</a>";
 			}
 
 			html += '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger js-agency-role-delete" title="Delete" ' +
-				'data-id="' + roleId + '" data-row-version="' + rowVersion + '">' +
+				'data-id="' + roleId + '" data-active="' + (isAgencyRoleActive(full.IsActive) ? "1" : "0") + '" data-row-version="' + encodedVersion + '" data-role-name="' + encodedName + '">' +
 				'<i class="flaticon-delete"></i>' +
 				"</a>";
 			return html;
@@ -150,7 +155,7 @@ function confirmAgencyRoleStatusChange($button) {
 	var roleId = Number.parseInt($button.attr("data-id"), 10);
 	var nextActive = $button.attr("data-next-active") === "1";
 	var rowVersion = $button.attr("data-row-version") || "";
-	var roleName = readAgencyRoleName($button);
+	var roleName = $button.attr("data-role-name") || "";
 	if (!roleId || !rowVersion)
 		return;
 
@@ -184,7 +189,7 @@ function confirmAgencyRoleDelete($button) {
 
 	var roleId = Number.parseInt($button.attr("data-id"), 10);
 	var rowVersion = $button.attr("data-row-version") || "";
-	var roleName = readAgencyRoleName($button);
+	var roleName = $button.attr("data-role-name") || "";
 	if (!roleId || !rowVersion)
 		return;
 
@@ -227,8 +232,7 @@ function postAgencyRoleLifecycle(url, payload, afterDelete) {
 			}
 
 			toastr.error(message);
-			if (!response || response.refresh !== false)
-				refreshAgencyRoleGrid(false);
+			refreshAgencyRoleGrid(false);
 		},
 		error: function () {
 			toastr.error(afterDelete ? "Unable to delete the role." : "Unable to update the role status.");
@@ -238,17 +242,6 @@ function postAgencyRoleLifecycle(url, payload, afterDelete) {
 			setAgencyRoleActionsDisabled(false);
 		}
 	});
-}
-
-function readAgencyRoleName($button) {
-	var $table = $("#dt_agencyRoles");
-	if (!$.fn.DataTable.isDataTable($table))
-		return "";
-
-	var row = $table.DataTable().row($button.closest("tr")).data();
-	if (!row || row.RoleName == null || row.RoleName === "NA")
-		return "";
-	return String(row.RoleName);
 }
 
 function setAgencyRoleActionsDisabled(isDisabled) {

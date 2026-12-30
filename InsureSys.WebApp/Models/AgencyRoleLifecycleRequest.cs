@@ -12,8 +12,8 @@ namespace Insurancesys.web.Models
         /// <summary>Intended active state. A missing value is rejected; it is not treated as inactive.</summary>
         public bool? IsActive { get; set; }
 
-        /// <summary>Original SQL Server rowversion from the listing row.</summary>
-        public byte[]? RowVersion { get; set; }
+        /// <summary>Original SQL Server rowversion as the Base64 string from the listing row.</summary>
+        public string? RowVersion { get; set; }
     }
 
     /// <summary>
@@ -25,7 +25,7 @@ namespace Insurancesys.web.Models
         /// <summary>Role to soft-delete. Must be a positive tenant key.</summary>
         public int RoleId { get; set; }
 
-        /// <summary>Original SQL Server rowversion from the listing row.</summary>
-        public byte[]? RowVersion { get; set; }
+        /// <summary>Original SQL Server rowversion as the Base64 string from the listing row.</summary>
+        public string? RowVersion { get; set; }
     }
 }

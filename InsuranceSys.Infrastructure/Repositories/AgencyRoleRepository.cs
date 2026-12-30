@@ -186,7 +186,7 @@ namespace InsuranceSys.Infrastructure.Repositories
         /// <summary>
         /// Sets IsActive only. Role name, description, delete flag, and creation audit stay unchanged.
         /// </summary>
-        public async Task<AgencyRoleSaveResult> SetRoleActiveAsync(int roleId, bool isActive, byte[] rowVersion, int actorUserId)
+        public async Task<AgencyRoleSaveResult> SetActiveAsync(int roleId, bool isActive, byte[] rowVersion, int actorUserId)
         {
             if (roleId <= 0 || actorUserId <= 0 || !IsValidRowVersion(rowVersion))
                 return new AgencyRoleSaveResult(AgencyRoleSaveStatus.InvalidRequest);
@@ -205,7 +205,11 @@ namespace InsuranceSys.Infrastructure.Repositories
                     return new AgencyRoleSaveResult(AgencyRoleSaveStatus.NotFound);
 
                 if (entity.IsActive == isActive)
-                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.AlreadyInRequestedState, entity.RoleId);
+                {
+                    return new AgencyRoleSaveResult(
+                        isActive ? AgencyRoleSaveStatus.AlreadyActive : AgencyRoleSaveStatus.AlreadyInactive,
+                        entity.RoleId);
+                }
 
                 context.Entry(entity).Property(role => role.RowVersion).OriginalValue = rowVersion;
                 entity.IsActive = isActive;
@@ -228,7 +232,7 @@ namespace InsuranceSys.Infrastructure.Repositories
         /// <summary>
         /// Soft-deletes a role by setting IsDeleted and clearing IsActive. The row is not removed.
         /// </summary>
-        public async Task<AgencyRoleSaveResult> SoftDeleteRoleAsync(int roleId, byte[] rowVersion, int actorUserId)
+        public async Task<AgencyRoleSaveResult> SoftDeleteAsync(int roleId, byte[] rowVersion, int actorUserId)
         {
             if (roleId <= 0 || actorUserId <= 0 || !IsValidRowVersion(rowVersion))
                 return new AgencyRoleSaveResult(AgencyRoleSaveStatus.InvalidRequest);
