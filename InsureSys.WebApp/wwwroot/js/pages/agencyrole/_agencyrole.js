@@ -87,7 +87,7 @@ const columnsConfig = [
 				'<i class="fas fa-user-shield"></i>' +
 				"</a>";
 
-			html += '<a href="/Roles/CloneRole/' + roleId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-2" title="Clone Role">' +
+			html += '<a href="/Roles/Clone/' + roleId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-2" title="Clone Role">' +
 				'<i class="fas fa-copy"></i>' +
 				"</a>";
 

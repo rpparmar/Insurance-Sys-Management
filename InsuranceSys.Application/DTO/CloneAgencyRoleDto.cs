@@ -22,7 +22,7 @@ namespace InsuranceSys.Application.DTO
         public IReadOnlyList<string>? SelectedPermissionCodes { get; set; }
 
         /// <summary>True when the administrator confirmed creating the new role with no permissions.</summary>
-        public bool ConfirmEmptySelection { get; set; }
+        public bool ConfirmCreateWithoutPermissions { get; set; }
 
         /// <summary>Catalogue fingerprint from the page that was opened.</summary>
         public string? CatalogVersion { get; set; }

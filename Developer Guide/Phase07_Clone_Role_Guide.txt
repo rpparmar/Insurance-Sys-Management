@@ -764,7 +764,7 @@ Test Case Name: Verify Agent cannot open Clone Role directly.
 Preconditions: Sign in as Agent.
 Test Data: Use the sample roles in section 17.2 unless the case names other data.
 Steps:
-1. Browse to /Roles/CloneRole/{id}.
+1. Browse to /Roles/Clone/{id}.
 Expected Result: Access is rejected. The clone page is not shown.
 Actual Result: ____________________
 Status: PASS / FAIL / NOT EXECUTED
@@ -786,7 +786,7 @@ Test Case Name: Verify SuperAdmin cannot access tenant cloning functionality.
 Preconditions: Sign in as SuperAdmin.
 Test Data: Use the sample roles in section 17.2 unless the case names other data.
 Steps:
-1. Open /Roles/CloneRole/{id} or POST AgencyRole/CloneRole.
+1. Open /Roles/Clone/{id} or POST AgencyRole/CloneRole.
 Expected Result: Access is rejected. SuperAdmin does not open a tenant clone page.
 Actual Result: ____________________
 Status: PASS / FAIL / NOT EXECUTED
@@ -797,7 +797,7 @@ Test Case Name: Verify anonymous users cannot perform cloning.
 Preconditions: Sign out.
 Test Data: Use the sample roles in section 17.2 unless the case names other data.
 Steps:
-1. Open /Roles/CloneRole/{id} or POST AgencyRole/CloneRole.
+1. Open /Roles/Clone/{id} or POST AgencyRole/CloneRole.
 Expected Result: The caller is challenged to sign in. No clone is created.
 Actual Result: ____________________
 Status: PASS / FAIL / NOT EXECUTED

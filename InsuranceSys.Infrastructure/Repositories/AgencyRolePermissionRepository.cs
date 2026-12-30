@@ -186,7 +186,7 @@ namespace InsuranceSys.Infrastructure.Repositories
             if (!TryNormalizeSelection(dto.SelectedPermissionCodes, out var selectedCodes))
                 return new CloneAgencyRoleResult(CloneAgencyRoleStatus.InvalidPermissionSelection);
 
-            if (selectedCodes.Count == 0 && !dto.ConfirmEmptySelection)
+            if (selectedCodes.Count == 0 && !dto.ConfirmCreateWithoutPermissions)
                 return new CloneAgencyRoleResult(CloneAgencyRoleStatus.InvalidRequest, message: Constants.AgencyRoles.CloneEmptySelectionRequired);
 
             var dependencyResult = PermissionDependencyResolver.Validate(selectedCodes);

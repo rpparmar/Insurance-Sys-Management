@@ -152,7 +152,7 @@
 				newRoleName: String($("#NewRoleName").val() || ""),
 				description: currentDescription(),
 				selectedPermissionCodes: selectedCodes(),
-				confirmEmptySelection: confirmEmpty === true,
+				confirmCreateWithoutPermissions: confirmEmpty === true,
 				catalogVersion: $("#permissionCatalogVersion").val()
 			}),
 			success: function (response) {

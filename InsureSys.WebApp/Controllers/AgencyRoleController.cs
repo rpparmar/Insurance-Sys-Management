@@ -266,7 +266,7 @@ namespace Insurancesys.web.Controllers
         /// Opens Clone Role for a non-deleted source role, including an inactive role.
         /// The new role name starts blank. The source role is not changed.
         /// </summary>
-        [HttpGet("Roles/CloneRole/{id:int}")]
+        [HttpGet("Roles/Clone/{id:int}")]
         public async Task<IActionResult> CloneRole(int id)
         {
             if (!TryGetCaller(out _, out _))
@@ -334,7 +334,7 @@ namespace Insurancesys.web.Controllers
                 NewRoleName = request.NewRoleName ?? string.Empty,
                 Description = request.Description,
                 SelectedPermissionCodes = request.SelectedPermissionCodes,
-                ConfirmEmptySelection = request.ConfirmEmptySelection,
+                ConfirmCreateWithoutPermissions = request.ConfirmCreateWithoutPermissions,
                 CatalogVersion = request.CatalogVersion,
                 ActorUserId = userId
             });

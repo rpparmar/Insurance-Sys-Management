@@ -22,7 +22,7 @@ namespace Insurancesys.web.Models
         public List<string>? SelectedPermissionCodes { get; set; }
 
         /// <summary>True when the administrator confirmed creating the new role with no permissions.</summary>
-        public bool ConfirmEmptySelection { get; set; }
+        public bool ConfirmCreateWithoutPermissions { get; set; }
 
         /// <summary>Catalogue fingerprint rendered on the Clone Role page.</summary>
         public string? CatalogVersion { get; set; }
