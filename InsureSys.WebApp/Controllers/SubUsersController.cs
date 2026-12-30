@@ -372,6 +372,7 @@ namespace Insurancesys.web.Controllers
             if (request is null
                 || request.EmployeeUserId <= 0
                 || request.RoleId <= 0
+                || request.OverrideRevision is null
                 || request.Overrides is null
                 || request.ExpectedOverrideCodes is null
                 || request.RestoredToInherit is null
@@ -393,7 +394,7 @@ namespace Insurancesys.web.Controllers
                     RoleId = request.RoleId,
                     AssignmentRowVersion = assignmentToken!,
                     RoleRowVersion = roleToken!,
-                    OverrideRevision = request.OverrideRevision,
+                    OverrideRevision = request.OverrideRevision.Value,
                     CatalogueVersion = request.CatalogueVersion,
                     Overrides = changes,
                     OriginalOverrideCodes = request.ExpectedOverrideCodes,
@@ -421,6 +422,7 @@ namespace Insurancesys.web.Controllers
             if (request is null
                 || request.EmployeeUserId <= 0
                 || request.RoleId <= 0
+                || request.OverrideRevision is null
                 || !request.ConfirmResetAll
                 || !TryDecodeRowVersion(request.AssignmentRowVersion, out var assignmentToken)
                 || !TryDecodeRowVersion(request.RoleRowVersion, out var roleToken))
@@ -437,7 +439,7 @@ namespace Insurancesys.web.Controllers
                     RoleId = request.RoleId,
                     AssignmentRowVersion = assignmentToken!,
                     RoleRowVersion = roleToken!,
-                    OverrideRevision = request.OverrideRevision,
+                    OverrideRevision = request.OverrideRevision.Value,
                     CatalogueVersion = request.CatalogueVersion,
                     ConfirmResetAll = true,
                     ActorUserId = actorUserId
@@ -583,7 +585,8 @@ namespace Insurancesys.web.Controllers
         }
 
         /// <summary>
-        /// Compares the posted role with the original mapping. Missing controls keep the current assignment.
+        /// Compares the posted role with the form's original mapping. Missing controls keep the current assignment.
+        /// Replacement and removal use the posted assignment token and override revision.
         /// </summary>
         private async Task<AgencyUserRoleAssignmentResult?> ApplyEditedAssignmentAsync(
             SubUserViewModel model,
@@ -593,21 +596,11 @@ namespace Insurancesys.web.Controllers
             if (!Request.Form.ContainsKey(nameof(model.AssignedRoleId)))
                 return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.Unchanged, model.UserId);
 
-            AgencyUserRoleDto? current;
-            try
-            {
-                var form = await _assignmentService.GetFormAssignmentAsync(model.UserId);
-                current = form.CurrentAssignment;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Assigned role lookup failed while saving employee {UserId}. The mapping was left unchanged.", model.UserId);
-                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.Unchanged, model.UserId);
-            }
-
             var postedRoleId = model.AssignedRoleId is > 0 ? model.AssignedRoleId : null;
-            var originalRoleId = current?.RoleId;
-            byte[]? originalToken = current?.RowVersion ?? TryDecodeRowVersion(model.AssignmentRowVersion);
+            var originalRoleId = model.OriginallyAssigned && model.OriginalAssignedRoleId is > 0
+                ? model.OriginalAssignedRoleId
+                : null;
+            var originalToken = TryDecodeRowVersion(model.AssignmentRowVersion);
 
             if (postedRoleId == originalRoleId)
                 return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.Unchanged, model.UserId);
@@ -622,7 +615,7 @@ namespace Insurancesys.web.Controllers
                     actorUserId,
                     model.UserId,
                     originalToken,
-                    originallyAssigned: true);
+                    originallyAssigned: model.OriginallyAssigned);
             }
 
             return await _assignmentService.AssignForEmployeeAsync(
@@ -634,8 +627,8 @@ namespace Insurancesys.web.Controllers
                     RoleId = postedRoleId!.Value,
                     ActorUserId = actorUserId,
                     OriginalRowVersion = originalToken,
-                    OriginallyAssigned = current != null,
-                    OriginalOverrideRevision = model.OverrideRevision ?? current?.OverrideRevision,
+                    OriginallyAssigned = model.OriginallyAssigned,
+                    OriginalOverrideRevision = model.OverrideRevision,
                     ClearOverrides = model.ClearOverrides,
                     RetainedOverrideCodes = ParseRetainedOverrideCodes(model.RetainedOverrideCodes)
                 });

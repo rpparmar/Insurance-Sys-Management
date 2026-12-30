@@ -732,7 +732,27 @@ Phase 09 needs no SQL script, EF migration, or `.bak` change. Existing tenants s
 
 Phase 10 lets AgencyAdmin customize permissions for one employee. Inherit follows the assigned role and stores no row. Allow stores `IsAllowed = 1`. Deny stores `IsAllowed = 0`. Explicit decisions stay stored even when they match the current role. Only a deliberate return to Inherit, a confirmed reset, or lifecycle cleanup removes them. Two employees who share a role can have different effective permissions. Role grant changes do not rewrite employee override rows. Phase 10 calculates and stores overrides. It does not enforce permissions on business screens. Existing employee business access stays unchanged until Phase 11.
 
-`dbo.AgencyUserPermissionOverrides` uses composite key `(UserId, PermissionCode)`. `UserId` references `dbo.AgencyUserRoles(UserId)` with NO ACTION. Overrides are deleted before the assignment row. There is no AgencyId column and no cross-database foreign key. `dbo.AgencyUserRoles.OverrideRevision` starts at 0 and advances once per actual override change set, including reset, reassignment cleanup, and employee deletion cleanup. Assignment `RowVersion` and assignment modification audit fields stay unchanged for override-only edits.
+`dbo.AgencyUserPermissionOverrides` uses composite key `(UserId, PermissionCode)`. `UserId` references `dbo.AgencyUserRoles(UserId)` with NO ACTION. Overrides are deleted before the assignment row. There is no AgencyId column and no cross-database foreign key. `dbo.AgencyUserRoles.OverrideRevision` starts at 0 and advances once per actual override change set, including reset, reassignment cleanup, and employee deletion cleanup. Assignment modification audit fields stay unchanged for override-only edits. Assignment `RowVersion` is SQL Server `rowversion`: every assignment `UPDATE`, including an `OverrideRevision` increment, generates a new opaque token. Compare tokens for equality. Do not assign `RowVersion` in application code.
+
+Phase 10.1 records the verified concurrency rules from source inspection. Runtime concurrency tests remain pending.
+
+| Token | Purpose |
+| --- | --- |
+| Assignment `RowVersion` | Optimistic concurrency token for the `dbo.AgencyUserRoles` row. Changes on every assignment update, including override-only revision advances and reassignment. |
+| `OverrideRevision` | Application-managed version of the employee's entire explicit override collection. Starts at 0. Advances once per committed change set that changes the collection on a surviving assignment. |
+| Child override `RowVersion` | Protects one existing `dbo.AgencyUserPermissionOverrides` row. Child changes alone do not advance the parent token. |
+| Shared role `RowVersion` | Protects the assigned `dbo.AgencyRoles` row and its grants. Override-only edits leave this token, shared grants, and other employees unchanged. |
+
+| Operation | Assignment `RowVersion` | `OverrideRevision` | Assignment audit fields | Shared role `RowVersion` |
+| --- | --- | --- | --- | --- |
+| Override-only save or nonempty reset | Changes | Advances once | Unchanged | Unchanged |
+| Unchanged save or already-empty reset | Unchanged | Unchanged | Unchanged | Unchanged |
+| Role-grant edit | Unchanged | Unchanged | Unchanged | Changes |
+| Reassignment that removes overrides | Changes | Advances once | `ModifiedByUserId` and `ModifiedOn` change | Unchanged unless a role write also occurs |
+| Reassignment that retains every override | Changes | Unchanged | `ModifiedByUserId` and `ModifiedOn` change | Unchanged unless a role write also occurs |
+| Unassignment or employee deletion cleanup | Mapping deleted | Mapping deleted | Mapping deleted | Unchanged |
+
+Save and reset lock the editor's original role with `UPDLOCK, HOLDLOCK`, then lock the assignment, matching the Phase 08 role-before-assignment order. The write compares the editor's original RoleId, assignment token, role token, override revision, and catalogue version. A missing override revision is rejected and is not treated as zero. A current identical save writes nothing. A stale editor must reload; the browser does not replace tokens and resubmit the old selection. After a successful commit, the response returns the database-generated assignment token, unchanged role token, new revision, original recognized codes, and recalculated permissions so the same tab can save again. Request-scoped resolver results are cleared after commit. Edit Sub User keep, replace, and remove decisions use the posted original role, assignment token, and override revision. An unrelated profile edit does not rewrite the assignment. A stale Edit Sub User form cannot clear newer overrides.
 
 `AgencyUserPermissionOverrideEntity` maps the table only on `EfdbContext`. `IEmployeePermissionOverrideStore` is implemented by `EmployeePermissionOverrideRepository`. `IEmployeePermissionOverrideService` validates Master membership, then saves or resets. `EmployeePermissionCalculator` is the single calculation used by the Phase 09 preview, the customization page, and save validation. Provisional grants are `(role grants UNION explicit allows) EXCEPT explicit denies`. Unknown and protected codes are excluded. A permission is effective only when every transitive prerequisite is also provisionally granted. Prerequisites are never added silently. Invalid agency, ineligible employee, missing assignment, or inactive, deleted, or missing role produces zero effective grants. A lookup error stays distinct from an empty result.
 
