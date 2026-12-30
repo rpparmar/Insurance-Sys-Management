@@ -24,4 +24,7 @@ public sealed class PermissionItemViewModel
 
     /// <summary>Order within the module.</summary>
     public required int DisplayOrder { get; init; }
+
+    /// <summary>True when this permission is currently granted to the role.</summary>
+    public bool IsSelected { get; init; }
 }

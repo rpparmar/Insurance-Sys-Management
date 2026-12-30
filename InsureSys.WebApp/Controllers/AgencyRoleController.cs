@@ -12,19 +12,23 @@ using Microsoft.AspNetCore.Mvc;
 namespace Insurancesys.web.Controllers
 {
     /// <summary>
-    /// AgencyAdmin listing, create, edit, activation, deactivation, soft delete, and permission preview of agency-defined roles.
+    /// AgencyAdmin listing, create, edit, activation, deactivation, soft delete, and permission grants of agency-defined roles.
     /// </summary>
     [Authorize(Roles = "AgencyAdmin", AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme)]
     public class AgencyRoleController : Controller
     {
         private readonly IAgencyRoleService _agencyRoleService;
+        private readonly IAgencyRolePermissionService _agencyRolePermissionService;
 
         /// <summary>
-        /// Creates the controller with the tenant role service.
+        /// Creates the controller with the tenant role and role-permission services.
         /// </summary>
-        public AgencyRoleController(IAgencyRoleService agencyRoleService)
+        public AgencyRoleController(
+            IAgencyRoleService agencyRoleService,
+            IAgencyRolePermissionService agencyRolePermissionService)
         {
             _agencyRoleService = agencyRoleService;
+            _agencyRolePermissionService = agencyRolePermissionService;
         }
 
         #region Public API Endpoints
@@ -198,8 +202,8 @@ namespace Insurancesys.web.Controllers
         }
 
         /// <summary>
-        /// Opens the permission matrix preview for a non-deleted role, including an inactive role.
-        /// Selections are not saved. Agency id is taken from the signed-in principal.
+        /// Opens the permission matrix for a non-deleted role, including an inactive role.
+        /// Previously granted catalogue permissions are selected. Agency id is taken from the signed-in principal.
         /// </summary>
         [HttpGet("Roles/ManagePermissions/{id:int}")]
         public async Task<IActionResult> ManagePermissions(int id)
@@ -213,14 +217,49 @@ namespace Insurancesys.web.Controllers
                 return RedirectToAction(nameof(ListOfRoles));
             }
 
-            var entity = await _agencyRoleService.GetByIdAsync(id);
-            if (entity == null)
+            var rolePermissions = await _agencyRolePermissionService.GetRolePermissionsAsync(id);
+            if (rolePermissions == null)
             {
                 SetTempDataForNoRecord();
                 return RedirectToAction(nameof(ListOfRoles));
             }
 
-            return View(BuildPermissionPreview(entity.RoleId, entity.RoleName, entity.Description, entity.IsActive));
+            return View(BuildPermissionMatrix(rolePermissions));
+        }
+
+        /// <summary>
+        /// Saves the selected permission grants for one agency role.
+        /// The administrator identity and tenant are taken from the signed-in principal.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SavePermissions([FromBody] SaveRolePermissionsRequest? request)
+        {
+            if (!TryGetCaller(out _, out var userId))
+                return Forbid();
+
+            if (request is null
+                || request.RoleId <= 0
+                || request.SelectedPermissionCodes is null
+                || !TryDecodeRowVersion(request.RowVersion, out var rowVersion))
+            {
+                return JsonPermissionSave(
+                    false,
+                    Constants.AgencyRoles.PermissionSaveInvalidRequest,
+                    StatusCodes.Status400BadRequest);
+            }
+
+            var result = await _agencyRolePermissionService.SaveRolePermissionsAsync(new SaveAgencyRolePermissionsDto
+            {
+                RoleId = request.RoleId,
+                RowVersion = rowVersion,
+                SelectedPermissionCodes = request.SelectedPermissionCodes,
+                ConfirmRemoveAll = request.ConfirmRemoveAll,
+                CatalogVersion = request.CatalogVersion,
+                ActorUserId = userId
+            });
+
+            return MapPermissionSaveResult(result, request.RoleId);
         }
         #endregion
 
@@ -374,15 +413,15 @@ namespace Insurancesys.web.Controllers
             => Json(new { success, message });
 
         /// <summary>
-        /// Builds the preview ViewModel from the selected role and the in-code permission catalogue.
+        /// Builds the matrix ViewModel from the selected role, its grants, and the in-code permission catalogue.
         /// Catalogue objects are copied into ViewModels and are not mutated.
+        /// Obsolete stored codes are omitted from the selectable matrix.
         /// </summary>
-        private static RolePermissionViewModel BuildPermissionPreview(
-            int roleId,
-            string roleName,
-            string? description,
-            bool isActive)
+        private static RolePermissionViewModel BuildPermissionMatrix(AgencyRolePermissionDto rolePermissions)
         {
+            var grantedCodes = rolePermissions.GrantedPermissionCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var selectedCount = PermissionCatalog.AllPermissions.Count(permission => grantedCodes.Contains(permission.Code));
+
             var modules = PermissionCatalog.Modules
                 .Select(module => new PermissionModuleViewModel
                 {
@@ -394,23 +433,26 @@ namespace Insurancesys.web.Controllers
                     GroupDisplayName = module.GroupDisplayName,
                     StandardPermissions = module.Permissions
                         .Where(permission => permission.Category == PermissionCategory.Standard)
-                        .Select(MapPermission)
+                        .Select(permission => MapPermission(permission, grantedCodes.Contains(permission.Code)))
                         .ToArray(),
                     AdvancedPermissions = module.Permissions
                         .Where(permission => permission.Category == PermissionCategory.Advanced)
-                        .Select(MapPermission)
+                        .Select(permission => MapPermission(permission, grantedCodes.Contains(permission.Code)))
                         .ToArray()
                 })
                 .ToArray();
 
             return new RolePermissionViewModel
             {
-                RoleId = roleId,
-                RoleName = roleName,
-                Description = description,
-                IsActive = isActive,
+                RoleId = rolePermissions.RoleId,
+                RoleName = rolePermissions.RoleName,
+                Description = rolePermissions.Description,
+                IsActive = rolePermissions.IsActive,
+                RowVersion = Convert.ToBase64String(rolePermissions.RowVersion),
+                CatalogVersion = PermissionCatalog.Version,
                 TotalModules = PermissionCatalog.Modules.Count,
                 TotalPermissions = PermissionCatalog.AllPermissions.Count,
+                SelectedCount = selectedCount,
                 StandardActions = PermissionCatalog.StandardActions,
                 Modules = modules
             };
@@ -419,7 +461,7 @@ namespace Insurancesys.web.Controllers
         /// <summary>
         /// Copies immutable catalogue metadata onto a page ViewModel.
         /// </summary>
-        private static PermissionItemViewModel MapPermission(PermissionDefinition permission)
+        private static PermissionItemViewModel MapPermission(PermissionDefinition permission, bool isSelected)
         {
             return new PermissionItemViewModel
             {
@@ -428,7 +470,103 @@ namespace Insurancesys.web.Controllers
                 Description = permission.Description,
                 Action = permission.Action,
                 Category = permission.Category,
-                DisplayOrder = permission.DisplayOrder
+                DisplayOrder = permission.DisplayOrder,
+                IsSelected = isSelected
+            };
+        }
+
+        /// <summary>
+        /// Maps a permission save result onto the standardized AJAX payload.
+        /// </summary>
+        private IActionResult MapPermissionSaveResult(RolePermissionSaveResult result, int roleId)
+        {
+            var reloadUrl = Url.Action(nameof(ManagePermissions), new { id = roleId });
+            switch (result.Status)
+            {
+                case RolePermissionSaveStatus.Success:
+                    return JsonPermissionSave(
+                        true,
+                        Constants.AgencyRoles.PermissionsSaved,
+                        StatusCodes.Status200OK,
+                        result,
+                        reloadUrl);
+
+                case RolePermissionSaveStatus.NoChanges:
+                    return JsonPermissionSave(
+                        true,
+                        Constants.AgencyRoles.PermissionsUnchanged,
+                        StatusCodes.Status200OK,
+                        result,
+                        reloadUrl);
+
+                case RolePermissionSaveStatus.NotFound:
+                case RolePermissionSaveStatus.InvalidRole:
+                    return JsonPermissionSave(
+                        false,
+                        Constants.AgencyRoles.NotFound,
+                        StatusCodes.Status404NotFound,
+                        reloadUrl: reloadUrl);
+
+                case RolePermissionSaveStatus.InvalidPermissionSelection:
+                    return JsonPermissionSave(
+                        false,
+                        Constants.AgencyRoles.PermissionSaveInvalidSelection,
+                        StatusCodes.Status400BadRequest,
+                        reloadUrl: reloadUrl);
+
+                case RolePermissionSaveStatus.ConcurrencyConflict:
+                    return JsonPermissionSave(
+                        false,
+                        Constants.AgencyRoles.PermissionConcurrencyConflict,
+                        StatusCodes.Status409Conflict,
+                        reloadUrl: reloadUrl);
+
+                case RolePermissionSaveStatus.CatalogChanged:
+                    return JsonPermissionSave(
+                        false,
+                        Constants.AgencyRoles.PermissionCatalogChanged,
+                        StatusCodes.Status409Conflict,
+                        reloadUrl: reloadUrl);
+
+                case RolePermissionSaveStatus.InvalidRequest:
+                    return JsonPermissionSave(
+                        false,
+                        Constants.AgencyRoles.PermissionSaveInvalidRequest,
+                        StatusCodes.Status400BadRequest,
+                        reloadUrl: reloadUrl);
+
+                default:
+                    return JsonPermissionSave(
+                        false,
+                        Constants.AgencyRoles.PermissionSaveFailure,
+                        StatusCodes.Status500InternalServerError,
+                        reloadUrl: reloadUrl);
+            }
+        }
+
+        /// <summary>
+        /// Returns the permission-save AJAX contract, including the updated rowversion when the save completed.
+        /// </summary>
+        private JsonResult JsonPermissionSave(
+            bool success,
+            string message,
+            int statusCode,
+            RolePermissionSaveResult? result = null,
+            string? reloadUrl = null)
+        {
+            return new JsonResult(new
+            {
+                success,
+                message,
+                grantedCount = result?.GrantedCount ?? 0,
+                revokedCount = result?.RevokedCount ?? 0,
+                selectedCount = result?.SelectedCount ?? 0,
+                rowVersion = result is { RowVersion.Length: > 0 } ? Convert.ToBase64String(result.RowVersion) : null,
+                noChanges = result?.Status == RolePermissionSaveStatus.NoChanges,
+                reloadUrl
+            })
+            {
+                StatusCode = statusCode
             };
         }
         #endregion

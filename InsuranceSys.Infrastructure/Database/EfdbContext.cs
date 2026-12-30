@@ -33,6 +33,8 @@ namespace InsuranceSys.Infrastructure.Database
         public DbSet<AgencyMessageTemplateEntity> EFAgencyMessageTemplates { get; set; }
         public DbSet<DocumentFileEntity> EFDocumentFiles { get; set; }
         public DbSet<AgencyRoleEntity> EFAgencyRoles { get; set; }
+        public DbSet<AgencyRolePermissionEntity> EFAgencyRolePermissions { get; set; }
+        public DbSet<AgencyPermissionAuditLogEntity> EFAgencyPermissionAuditLogs { get; set; }
         
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {            
@@ -52,6 +54,30 @@ namespace InsuranceSys.Infrastructure.Database
                     .IsUnique()
                     .HasFilter("[IsDeleted] = 0")
                     .HasDatabaseName("UX_AgencyRoles_RoleName_NotDeleted");
+            });
+            modelBuilder.Entity<AgencyRolePermissionEntity>(entity =>
+            {
+                entity.ToTable("AgencyRolePermissions");
+                entity.HasKey(e => new { e.RoleId, e.PermissionCode });
+                entity.Property(e => e.PermissionCode).HasMaxLength(120).IsUnicode(false).UseCollation("Latin1_General_CI_AS").IsRequired();
+                entity.Property(e => e.GrantedOn).HasColumnType("datetime2(7)").HasDefaultValueSql("GETUTCDATE()");
+                entity.HasOne<AgencyRoleEntity>()
+                    .WithMany()
+                    .HasForeignKey(e => e.RoleId)
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+            modelBuilder.Entity<AgencyPermissionAuditLogEntity>(entity =>
+            {
+                entity.ToTable("AgencyPermissionAuditLog");
+                entity.HasKey(e => e.AuditId);
+                entity.Property(e => e.AuditId).UseIdentityColumn();
+                entity.Property(e => e.PermissionCode).HasMaxLength(120).IsUnicode(false).UseCollation("Latin1_General_CI_AS");
+                entity.Property(e => e.ActionType).HasMaxLength(50).IsUnicode(false).IsRequired();
+                entity.Property(e => e.PreviousValue).HasMaxLength(500);
+                entity.Property(e => e.NewValue).HasMaxLength(500);
+                entity.Property(e => e.ChangedOn).HasColumnType("datetime2(7)").HasDefaultValueSql("GETUTCDATE()");
+                entity.HasIndex(e => new { e.RoleId, e.ChangedOn })
+                    .HasDatabaseName("IX_AgencyPermissionAuditLog_RoleId_ChangedOn");
             });
             modelBuilder.Entity<LeadEntity>(entity =>
             {

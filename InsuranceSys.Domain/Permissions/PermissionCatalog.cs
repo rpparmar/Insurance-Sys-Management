@@ -1,4 +1,6 @@
 using System.Collections.Frozen;
+using System.Security.Cryptography;
+using System.Text;
 using InsuranceSys.Domain;
 
 namespace InsuranceSys.Domain.Permissions;
@@ -47,6 +49,11 @@ public static class PermissionCatalog
     /// <summary>Standard matrix columns that at least one permission uses.</summary>
     public static IReadOnlyList<PermissionAction> StandardActions { get; }
 
+    /// <summary>
+    /// Deterministic catalogue fingerprint. A permission matrix opened against an older catalogue must reload before save.
+    /// </summary>
+    public static string Version { get; }
+
     private static readonly FrozenDictionary<string, PermissionDefinition> PermissionsByCode;
     private static readonly FrozenDictionary<string, PermissionModuleDefinition> ModulesByKey;
 
@@ -69,6 +76,7 @@ public static class PermissionCatalog
         ModulesByKey = Modules.ToFrozenDictionary(
             module => module.ModuleKey,
             StringComparer.OrdinalIgnoreCase);
+        Version = ComputeVersion(AllPermissions);
     }
 
     #endregion
@@ -336,6 +344,14 @@ public static class PermissionCatalog
             Category = PermissionCategory.Advanced,
             DisplayOrder = displayOrder
         };
+    }
+
+    /// <summary>Hashes the ordered canonical codes so a later catalogue change is detectable.</summary>
+    private static string ComputeVersion(IReadOnlyList<PermissionDefinition> permissions)
+    {
+        var payload = string.Join('\n', permissions.Select(permission => permission.Code));
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(payload));
+        return Convert.ToHexString(hash);
     }
 
     private static void Validate(
