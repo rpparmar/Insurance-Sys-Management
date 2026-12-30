@@ -71,7 +71,7 @@ const columnsConfig = [
 		data: null,
 		bSortable: false,
 		bSearchable: false,
-		width: "210px",
+		width: "260px",
 		defaultContent: "",
 		className: "text-center agency-role-actions",
 		render: function (data, type, full) {
@@ -85,6 +85,10 @@ const columnsConfig = [
 
 			html += '<a href="/Roles/ManagePermissions/' + roleId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-info btn-hover-light-info mr-2" title="Manage Permissions">' +
 				'<i class="fas fa-user-shield"></i>' +
+				"</a>";
+
+			html += '<a href="/Roles/CloneRole/' + roleId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-2" title="Clone Role">' +
+				'<i class="fas fa-copy"></i>' +
 				"</a>";
 
 			var rowVersion = readAgencyRoleVersion(full.RowVersion);

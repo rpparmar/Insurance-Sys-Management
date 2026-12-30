@@ -262,5 +262,16 @@
       "renameLocals": true,
       "removeComments": true
     }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/agencyrole/clone-role.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/agencyrole/clone-role.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
   }
 ]

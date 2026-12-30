@@ -14,6 +14,7 @@
 	var allowLeave = false;
 	var isApplying = false;
 	var searchTimer = null;
+	var isCloneMode = false;
 
 	function readMetadata() {
 		var raw = $("#permissionDependencyData").text();
@@ -94,7 +95,9 @@
 	}
 
 	function hasUnsavedChanges() {
-		return !setsEqual(selectedCodes, savedPermissionCodes);
+		if (!setsEqual(selectedCodes, savedPermissionCodes))
+			return true;
+		return isCloneMode && window.cloneRoleFormDirty === true;
 	}
 
 	function collectTransitive(startCodes, lookup) {
@@ -236,7 +239,8 @@
 	function updateSaveState() {
 		var differences = countDifferences(selectedCodes);
 		var dirty = differences.granted > 0 || differences.revoked > 0;
-		$("#btnSavePermissions").prop("disabled", isSaving || !dirty);
+		if (!isCloneMode)
+			$("#btnSavePermissions").prop("disabled", isSaving || !dirty);
 		$("#permissionUnsavedIndicator").toggleClass("d-none", !dirty);
 		$("#permissionToolbarUnsaved").toggleClass("d-none", !dirty);
 		if (dirty) {
@@ -245,6 +249,8 @@
 			$("#permissionChangeSummary").text("");
 		}
 		updateSelectedPermissionCount();
+		if (isCloneMode)
+			$(document).trigger("agencyRolePermissionSelectionChanged", [differences.granted, differences.revoked, selectedCodes.size]);
 	}
 
 	function setSavingState(saving) {
@@ -484,15 +490,18 @@
 	}
 
 	function confirmDiscardChanges(onDiscard) {
+		var message = isCloneMode
+			? "You have unsaved changes. Do you want to discard the new role configuration?"
+			: "You have unsaved permission changes. Do you want to discard them?";
 		if (typeof Swal === "undefined") {
-			if (window.confirm("You have unsaved permission changes. Do you want to discard them?"))
+			if (window.confirm(message))
 				onDiscard();
 			return;
 		}
 
 		Swal.fire({
 			title: "Unsaved changes",
-			text: "You have unsaved permission changes. Do you want to discard them?",
+			text: message,
 			icon: "warning",
 			showCancelButton: true,
 			confirmButtonText: "Discard Changes",
@@ -739,10 +748,25 @@
 			$('#permissionMatrix [data-toggle="tooltip"]').tooltip();
 	}
 
+	window.AgencyRolePermissionMatrix = {
+		getSelectedCodes: function () {
+			return Array.from(selectedCodes);
+		},
+		getSourceCodes: function () {
+			return Array.from(savedPermissionCodes);
+		},
+		hasMissingDependencies: hasMissingDependencies,
+		setBusy: setSavingState,
+		allowLeave: function () {
+			allowLeave = true;
+		}
+	};
+
 	$(function () {
 		if (!$("#permissionMatrix").length)
 			return;
 
+		isCloneMode = $("#permissionPageMode").val() === "clone";
 		readMetadata();
 		bindPermissionMatrix();
 		bindLeaveProtection();

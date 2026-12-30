@@ -1,94 +1,9 @@
 @using InsuranceSys.Domain
-@using InsuranceSys.Domain.Permissions
 @model Insurancesys.web.Models.RolePermissionViewModel
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Manage Permissions";
-    var currentGroupKey = string.Empty;
-    var columnCount = Model.StandardActions.Count + 2;
 }
-@functions {
-    /// <summary>Matrix column caption. Create is shown as Add.</summary>
-    private static string ColumnLabel(PermissionAction action) => action switch
-    {
-        PermissionAction.View => "View",
-        PermissionAction.Create => "Add",
-        PermissionAction.Edit => "Edit",
-        PermissionAction.Delete => "Delete",
-        PermissionAction.Import => "Import",
-        PermissionAction.Export => "Export",
-        _ => action.ToString()
-    };
-
-    /// <summary>Stable HTML id for one permission checkbox.</summary>
-    private static string CheckboxId(string code) => "permission-" + code.Replace('.', '-');
-
-    /// <summary>Tooltip text that keeps the catalogue description and any prerequisite sentence.</summary>
-    private static string PermissionTitle(Insurancesys.web.Models.PermissionItemViewModel permission) =>
-        string.IsNullOrWhiteSpace(permission.DependencyDescription)
-            ? permission.Description
-            : permission.Description + " " + permission.DependencyDescription;
-}
-<style>
-    .permission-matrix-wrap {
-        overflow-x: auto;
-    }
-
-    .permission-matrix th,
-    .permission-matrix td {
-        vertical-align: middle;
-    }
-
-    .permission-matrix .permission-module-cell {
-        min-width: 220px;
-        text-align: left;
-    }
-
-    .permission-matrix .permission-action-cell {
-        text-align: center;
-        width: 72px;
-    }
-
-    .permission-group-row td {
-        background-color: #f3f6f9;
-        color: #7e8299;
-        font-size: 0.85rem;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-    }
-
-    .permission-advanced-row td {
-        background-color: #fafbfc;
-    }
-
-    .permission-unavailable {
-        color: #b5b5c3;
-    }
-
-    .permission-toolbar .form-control {
-        min-width: 220px;
-    }
-
-    .permission-search-match {
-        outline: 2px solid #3699ff;
-        outline-offset: 2px;
-    }
-
-    .permission-auto-changed {
-        box-shadow: 0 0 0 2px #ffa800;
-    }
-
-    .permission-missing-dependency {
-        box-shadow: 0 0 0 2px #f64e60;
-    }
-
-    .permission-module-count {
-        color: #7e8299;
-        font-size: 0.85rem;
-        font-weight: 600;
-    }
-</style>
 <!--begin::Subheader-->
 <div class="subheader py-2 py-lg-4 subheader-solid" id="kt_subheader">
     <div class="container-fluid d-flex align-items-center justify-content-between flex-wrap flex-sm-nowrap">
@@ -166,12 +81,12 @@
         </div>
 
         @Html.AntiForgeryToken()
+        <input type="hidden" id="permissionPageMode" value="manage" />
         <input type="hidden" id="permissionRoleId" value="@Model.RoleId" />
         <input type="hidden" id="permissionRowVersion" value="@Model.RowVersion" />
         <input type="hidden" id="permissionCatalogVersion" value="@Model.CatalogVersion" />
         <input type="hidden" id="permissionSaveUrl" value="@Url.Action("SavePermissions", "AgencyRole")" />
         <input type="hidden" id="permissionReloadUrl" value="@Url.Action("ManagePermissions", "AgencyRole", new { id = Model.RoleId })" />
-        <script type="application/json" id="permissionDependencyData">@Html.Raw(Model.DependencyMetadataJson)</script>
 
         <div class="alert alert-custom alert-light-primary fade show mb-5" role="alert">
             <div class="alert-icon"><i class="flaticon-information"></i></div>
@@ -184,219 +99,18 @@
                 <div class="alert-text">@Constants.AgencyRoles.PermissionPreviewInactiveRole</div>
             </div>
         }
-        <div class="alert alert-custom alert-light-danger fade show mb-5 @(Model.HasDependencyInconsistencies ? null : "d-none")" role="alert" id="permissionDependencyWarning">
-            <div class="alert-icon"><i class="flaticon-warning"></i></div>
-            <div class="alert-text">
-                @Constants.AgencyRoles.PermissionDependencyWarning
-                <button type="button" class="btn btn-sm btn-light-danger font-weight-bolder ml-3" id="btnResolveMissingDependencies">
-                    @Constants.AgencyRoles.ResolveMissingDependencies
-                </button>
-            </div>
-        </div>
 
-        <div class="card card-custom">
-            <div class="card-body">
-                <div class="permission-toolbar mb-5">
-                    <div class="d-flex flex-wrap align-items-center mb-3">
-                        <div class="input-icon mr-3 mb-2">
-                            <label class="sr-only" for="txtPermissionSearch">Search modules or permissions</label>
-                            <input type="text" class="form-control" id="txtPermissionSearch" placeholder="Search modules or permissions..." autocomplete="off" />
-                            <span><i class="flaticon2-search-1 text-muted"></i></span>
-                        </div>
-                        <button type="button" class="btn btn-light-primary font-weight-bolder mr-2 mb-2" id="btnClearPermissionSearch">Clear search</button>
-                        <button type="button" class="btn btn-light-primary font-weight-bolder mr-2 mb-2" id="btnExpandAllPermissions">
-                            <i class="fas fa-chevron-down icon-sm"></i> Expand All
-                        </button>
-                        <button type="button" class="btn btn-light-primary font-weight-bolder mb-2" id="btnCollapseAllPermissions">
-                            <i class="fas fa-chevron-up icon-sm"></i> Collapse All
-                        </button>
-                    </div>
-                    <div class="d-flex flex-wrap align-items-center">
-                        <label class="checkbox mb-2 mr-5" for="chkSelectAllPermissions">
-                            <input type="checkbox" id="chkSelectAllPermissions" />
-                            <span></span>
-                            <span class="ml-2" id="permissionSelectAllLabel">Select All</span>
-                        </label>
-                        <div class="mb-2 mr-5">
-                            <span class="text-muted">Selected Permissions:</span>
-                            <span class="font-weight-bolder" id="permissionToolbarSelectedCount">@Model.SelectedCount of @Model.TotalPermissions</span>
-                        </div>
-                        <div class="mb-2 d-none" id="permissionToolbarUnsaved">
-                            <span class="label font-weight-bold label-lg label-light-warning label-inline">Unsaved changes</span>
-                        </div>
-                        <div class="mb-2 ml-auto text-muted d-none" id="permissionSearchCount"></div>
-                    </div>
-                    <div class="alert alert-custom alert-light-warning fade show mt-3 d-none" role="alert" id="permissionSearchEmpty">
-                        <div class="alert-text">No matching permissions found.</div>
-                    </div>
-                </div>
-                <div class="permission-matrix-wrap">
-                    <table class="table table-separate table-head-custom permission-matrix mb-0" id="permissionMatrix">
-                        <thead>
-                            <tr>
-                                <th class="permission-module-cell">Module</th>
-                                @foreach (var action in Model.StandardActions)
-                                {
-                                    <th class="permission-action-cell">
-                                        <label class="checkbox checkbox-single justify-content-center mb-1" for="column-@action">
-                                            <input type="checkbox"
-                                                   class="js-permission-column"
-                                                   id="column-@action"
-                                                   data-permission-action="@action"
-                                                   aria-label="Select all @ColumnLabel(action) permissions" />
-                                            <span></span>
-                                        </label>
-                                        <div>@ColumnLabel(action)</div>
-                                    </th>
-                                }
-                                <th class="permission-action-cell">Advanced</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        @foreach (var module in Model.Modules)
-                        {
-                            if (!string.Equals(currentGroupKey, module.GroupKey, StringComparison.Ordinal))
-                            {
-                                currentGroupKey = module.GroupKey;
-                                <tr class="permission-group-row" data-group-key="@module.GroupKey">
-                                    <td colspan="@columnCount">@module.GroupDisplayName</td>
-                                </tr>
-                            }
-
-                            var advancedPanelId = "advanced-" + module.ModuleKey;
-                            <tr class="permission-module-row"
-                                data-module-key="@module.ModuleKey"
-                                data-module-name="@module.DisplayName">
-                                <td class="permission-module-cell">
-                                    <label class="checkbox mb-0 mr-2" for="module-@module.ModuleKey">
-                                        <input type="checkbox"
-                                               class="js-permission-module"
-                                               id="module-@module.ModuleKey"
-                                               data-module-key="@module.ModuleKey"
-                                               aria-label="Select all @module.DisplayName permissions" />
-                                        <span></span>
-                                    </label>
-                                    <span class="mr-2"><i class="@module.IconClass text-primary"></i></span>
-                                    <span class="font-weight-bold" title="@module.Description">@module.DisplayName</span>
-                                    <span class="permission-module-count ml-2 js-permission-module-count" data-module-key="@module.ModuleKey"></span>
-                                </td>
-                                @foreach (var action in Model.StandardActions)
-                                {
-                                    var permission = module.FindStandard(action);
-                                    <td class="permission-action-cell">
-                                        @if (permission == null)
-                                        {
-                                            <span class="permission-unavailable" aria-hidden="true">—</span>
-                                            <span class="sr-only">@module.DisplayName @ColumnLabel(action) is not available</span>
-                                        }
-                                        else
-                                        {
-                                            var checkboxId = CheckboxId(permission.Code);
-                                            <label class="checkbox checkbox-single justify-content-center mb-0 @(permission.HasMissingDependencies ? "permission-missing-dependency" : null)"
-                                                   for="@checkboxId"
-                                                   title="@PermissionTitle(permission)"
-                                                   data-toggle="tooltip"
-                                                   data-permission-code="@permission.Code"
-                                                   data-permission-name="@permission.DisplayName"
-                                                   data-permission-description="@permission.Description"
-                                                   data-module-key="@module.ModuleKey"
-                                                   data-module-name="@module.DisplayName"
-                                                   data-permission-action="@permission.Action"
-                                                   data-permission-category="@permission.Category">
-                                                <input type="checkbox"
-                                                       class="js-permission-checkbox"
-                                                       id="@checkboxId"
-                                                       data-permission-code="@permission.Code"
-                                                       data-module-key="@module.ModuleKey"
-                                                       data-permission-action="@permission.Action"
-                                                       data-permission-category="@permission.Category"
-                                                       aria-label="@permission.DisplayName"
-                                                       @(permission.IsSelected ? "checked" : null) />
-                                                <span></span>
-                                            </label>
-                                        }
-                                    </td>
-                                }
-                                <td class="permission-action-cell">
-                                    @if (module.AdvancedPermissions.Count == 0)
-                                    {
-                                        <span class="permission-unavailable" aria-hidden="true">—</span>
-                                        <span class="sr-only">@module.DisplayName has no advanced permissions</span>
-                                    }
-                                    else
-                                    {
-                                        <button type="button"
-                                                class="btn btn-sm btn-light-primary js-permission-advanced"
-                                                data-target="#@advancedPanelId"
-                                                data-module-key="@module.ModuleKey"
-                                                aria-expanded="false"
-                                                aria-controls="@advancedPanelId">
-                                            <i class="fas fa-chevron-down js-permission-advanced-icon"></i>
-                                            Advanced (@module.AdvancedPermissions.Count)
-                                        </button>
-                                    }
-                                </td>
-                            </tr>
-                            @if (module.AdvancedPermissions.Count > 0)
-                            {
-                                <tr class="permission-advanced-row d-none"
-                                    id="@advancedPanelId"
-                                    data-module-key="@module.ModuleKey"
-                                    data-module-name="@module.DisplayName">
-                                    <td colspan="@columnCount">
-                                        <div class="font-weight-bold mb-3">@module.DisplayName.ToUpperInvariant() — Advanced Permissions</div>
-                                        <div class="row">
-                                            @foreach (var permission in module.AdvancedPermissions)
-                                            {
-                                                var checkboxId = CheckboxId(permission.Code);
-                                                <div class="col-md-6 col-lg-4 mb-3 js-permission-advanced-item"
-                                                     data-permission-code="@permission.Code"
-                                                     data-permission-name="@permission.DisplayName"
-                                                     data-permission-description="@permission.Description"
-                                                     data-module-key="@module.ModuleKey"
-                                                     data-module-name="@module.DisplayName">
-                                                    <label class="checkbox @(permission.HasMissingDependencies ? "permission-missing-dependency" : null)"
-                                                           for="@checkboxId"
-                                                           title="@PermissionTitle(permission)"
-                                                           data-toggle="tooltip">
-                                                        <input type="checkbox"
-                                                               class="js-permission-checkbox"
-                                                               id="@checkboxId"
-                                                               data-permission-code="@permission.Code"
-                                                               data-module-key="@module.ModuleKey"
-                                                               data-permission-action="@permission.Action"
-                                                               data-permission-category="@permission.Category"
-                                                               aria-label="@permission.DisplayName"
-                                                               @(permission.IsSelected ? "checked" : null) />
-                                                        <span></span>
-                                                        <span class="ml-2">@permission.DisplayName</span>
-                                                    </label>
-                                                    <div class="text-muted font-size-sm ml-8">@permission.Description</div>
-                                                    @if (!string.IsNullOrWhiteSpace(permission.DependencyDescription))
-                                                    {
-                                                        <div class="text-muted font-size-sm ml-8">@permission.DependencyDescription</div>
-                                                    }
-                                                </div>
-                                            }
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                        }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            <div class="card-footer d-flex justify-content-end">
-                <a asp-controller="AgencyRole" asp-action="ListOfRoles" class="btn btn-danger font-weight-bolder mr-2 js-permission-leave">
-                    <i class="flaticon2-left-arrow-1 icon-sm-nm"></i>Cancel
-                </a>
-                <button type="button" class="btn btn-primary font-weight-bolder" id="btnSavePermissions" disabled>
-                    <span class="js-permission-save-label">Save Permissions</span>
-                    <span class="spinner-border spinner-border-sm ml-2 d-none js-permission-save-spinner" role="status" aria-hidden="true"></span>
-                </button>
-            </div>
-        </div>
+        @{
+            ViewData["PermissionMatrixFooter"] = new Microsoft.AspNetCore.Html.HtmlString(
+                "<div class=\"card-footer d-flex justify-content-end\">" +
+                "<a href=\"" + Url.Action("ListOfRoles", "AgencyRole") + "\" class=\"btn btn-danger font-weight-bolder mr-2 js-permission-leave\">" +
+                "<i class=\"flaticon2-left-arrow-1 icon-sm-nm\"></i>Cancel</a>" +
+                "<button type=\"button\" class=\"btn btn-primary font-weight-bolder\" id=\"btnSavePermissions\" disabled>" +
+                "<span class=\"js-permission-save-label\">Save Permissions</span>" +
+                "<span class=\"spinner-border spinner-border-sm ml-2 d-none js-permission-save-spinner\" role=\"status\" aria-hidden=\"true\"></span>" +
+                "</button></div>");
+        }
+        @await Html.PartialAsync("_PermissionMatrix", Model)
     </div>
 </div>
 

@@ -1,0 +1,157 @@
+@using Insurancesys.web.Helper
+@using InsuranceSys.Domain
+@model Insurancesys.web.Models.CloneAgencyRoleViewModel
+@section Styles {
+    <link href="~/css/common.css" rel="stylesheet" type="text/css" />
+}
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Clone Role";
+    var matrix = Model.PermissionMatrix;
+}
+<!--begin::Subheader-->
+<div class="subheader py-2 py-lg-4 subheader-solid" id="kt_subheader">
+    <div class="container-fluid d-flex align-items-center justify-content-between flex-wrap flex-sm-nowrap">
+        <div class="d-flex align-items-center flex-wrap mr-1 justify-content-between w-100">
+            <div class="d-flex align-items-baseline mr-5">
+                <ul class="breadcrumb breadcrumb-transparent breadcrumb-dot font-weight-bold p-0 my-2 font-size-sm">
+                    <li class="breadcrumb-item">
+                        <a href="" class="text-muted">Access Management</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <a asp-controller="AgencyRole" asp-action="ListOfRoles" class="text-muted">Roles</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <h5 class="text-dark font-weight-bold my-2 mr-5">@ViewData["Title"]</h5>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-toolbar">
+                <a asp-controller="AgencyRole" asp-action="ListOfRoles" class="btn btn-light-primary font-weight-bolder js-permission-leave">
+                    <i class="flaticon2-left-arrow-1 icon-sm"></i>
+                    Back to Roles
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+<!--end::Subheader-->
+
+<div class="d-flex flex-column-fluid">
+    <div class="container-fluid">
+        <div class="card card-custom gutter-b">
+            <div class="card-body py-5">
+                <div class="d-flex flex-wrap justify-content-between">
+                    <div class="mb-3 mr-5">
+                        <div class="text-muted font-size-sm">Source Role</div>
+                        <div class="font-weight-bolder font-size-h5 text-break">@Model.SourceRoleName</div>
+                    </div>
+                    <div class="mb-3">
+                        @if (Model.SourceRoleIsActive)
+                        {
+                            <span class="label font-weight-bold label-lg label-light-primary label-inline">Active</span>
+                        }
+                        else
+                        {
+                            <span class="label font-weight-bold label-lg label-light-danger label-inline">Inactive</span>
+                        }
+                    </div>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.SourceRoleDescription))
+                {
+                    <div class="mb-4">
+                        <div class="text-muted font-size-sm">Source Role Description</div>
+                        <div class="text-break">@Model.SourceRoleDescription</div>
+                    </div>
+                }
+                <div class="d-flex flex-wrap">
+                    <div class="mr-8 mb-2">
+                        <span class="text-muted">Configured Permissions:</span>
+                        <span class="font-weight-bolder" id="cloneSourcePermissionCount">@Model.SourcePermissionCount</span>
+                    </div>
+                    <div class="mr-8 mb-2">
+                        <span class="text-muted">Available Permissions:</span>
+                        <span class="font-weight-bolder" id="permissionTotalCount">@matrix.TotalPermissions</span>
+                    </div>
+                    <div class="mr-8 mb-2">
+                        <span class="text-muted">Selected Permissions:</span>
+                        <span class="font-weight-bolder" id="permissionSelectedCount">@matrix.SelectedCount of @matrix.TotalPermissions</span>
+                    </div>
+                    <div class="mr-8 mb-2">
+                        <span class="text-muted">Additional Permissions:</span>
+                        <span class="font-weight-bolder" id="cloneAdditionalPermissionCount">0</span>
+                    </div>
+                    <div class="mb-2">
+                        <span class="text-muted">Removed Permissions:</span>
+                        <span class="font-weight-bolder" id="cloneRemovedPermissionCount">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-custom alert-light-primary fade show mb-5" role="alert">
+            <div class="alert-icon"><i class="flaticon-information"></i></div>
+            <div class="alert-text">@Constants.AgencyRoles.CloneRoleNotice</div>
+        </div>
+        @if (!Model.SourceRoleIsActive)
+        {
+            <div class="alert alert-custom alert-light-warning fade show mb-5" role="alert">
+                <div class="alert-icon"><i class="flaticon-warning"></i></div>
+                <div class="alert-text">@Constants.AgencyRoles.CloneInactiveSourceRole</div>
+            </div>
+        }
+        @if (Model.HasObsoleteSourcePermissions)
+        {
+            <div class="alert alert-custom alert-light-warning fade show mb-5" role="alert">
+                <div class="alert-icon"><i class="flaticon-warning"></i></div>
+                <div class="alert-text">@Constants.AgencyRoles.CloneObsoletePermissions</div>
+            </div>
+        }
+
+        <form id="frmCloneAgencyRole" class="form" method="post">
+            @Html.AntiForgeryToken()
+            @Html.HiddenFor(x => x.RoleId)
+            <input type="hidden" id="permissionPageMode" value="clone" />
+            <input type="hidden" id="cloneSourceRoleId" value="@Model.SourceRoleId" />
+            <input type="hidden" id="cloneSourceRoleRowVersion" value="@Model.SourceRoleRowVersion" />
+            <input type="hidden" id="permissionCatalogVersion" value="@Model.CatalogVersion" />
+            <input type="hidden" id="cloneRoleUrl" value="@Url.Action("CloneRole", "AgencyRole")" />
+            <input type="hidden" id="permissionReloadUrl" value="@Url.Action("CloneRole", "AgencyRole", new { id = Model.SourceRoleId })" />
+            <input type="hidden" id="cloneListingUrl" value="@Url.Action("ListOfRoles", "AgencyRole")" />
+            <input type="hidden" id="cloneOriginalDescription" value="@Model.Description" />
+
+            <div class="card card-custom gutter-b">
+                <div class="card-header">
+                    <div class="card-title">
+                        <h3 class="card-label">New Role Information</h3>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row justify-content-center">
+                        <div class="col-md-8">
+                            @Html.SimpleFormTextBox("New Role Name", nameof(Model.NewRoleName), true, "Enter role name", Constants.AgencyRoles.RoleNameMaxLength)
+                            @Html.SimpleFormTextArea("Description", nameof(Model.Description), false, "Enter description", Constants.AgencyRoles.DescriptionMaxLength, 4)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        @{
+            ViewData["PermissionMatrixFooter"] = new Microsoft.AspNetCore.Html.HtmlString(
+                "<div class=\"card-footer d-flex justify-content-end\">" +
+                "<a href=\"" + Url.Action("ListOfRoles", "AgencyRole") + "\" class=\"btn btn-danger font-weight-bolder mr-2 js-permission-leave\">" +
+                "<i class=\"flaticon2-left-arrow-1 icon-sm-nm\"></i>Cancel</a>" +
+                "<button type=\"button\" class=\"btn btn-primary font-weight-bolder\" id=\"btnCreateClonedRole\">" +
+                "<span class=\"js-clone-create-label\">Create Role</span>" +
+                "<span class=\"spinner-border spinner-border-sm ml-2 d-none js-clone-create-spinner\" role=\"status\" aria-hidden=\"true\"></span>" +
+                "</button></div>");
+        }
+        @await Html.PartialAsync("_PermissionMatrix", matrix)
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pages/agencyrole/role-permissions.min.js" asp-append-version="true"></script>
+    <script src="~/js/pages/agencyrole/clone-role.min.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,1029 @@
+T-121 Agency role clone
+Phase 07 — Clone Role
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the screens as they are implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+17.1 Feature overview
+============================================================
+
+What Clone Role means
+- Clone Role creates a new agency role from an existing role.
+- The new role starts with the source role description and recognized permissions.
+- The administrator must enter a new unique role name.
+
+When an Agency Admin should use cloning
+- Use cloning when a new role should start from an existing permission set.
+- Example: create Senior Sales Executive from Sales Executive, then add or remove permissions.
+
+Which properties are copied
+- Source description, which can be edited or cleared.
+- Recognized permission grants that still exist in PermissionCatalog.
+
+Which properties are not copied
+- Source RoleId, RowVersion, creation audit, and modification audit.
+- Historical permission audit rows, original grant timestamps, and original granting users.
+- Soft-deleted status, inactive status, employee assignments, and employee overrides.
+- Obsolete permission codes that are no longer in the catalogue.
+
+How the cloned role remains independent
+- After creation, editing, permission changes, deactivation, or deletion of one role does not change the other.
+- There is no parent-child link and no later synchronization.
+
+How permission dependencies are handled
+- The Clone Role matrix uses the same Phase 06 prerequisite rules as Manage Permissions.
+- Selecting a permission selects missing prerequisites. Clearing a prerequisite clears dependents.
+- The server rejects a final selection that is missing a prerequisite. It does not add missing permissions.
+
+How cloning differs from editing an existing role
+- Edit changes the existing role. Clone creates a second role.
+- Clone does not reuse the source RoleId and does not change the source role.
+
+How audit history is recorded
+- A successful clone writes one RoleCloned row for the new RoleId.
+- Each permission granted to the new role writes one PermissionGranted row.
+- Those rows share one ChangeSetId. Cancelled or failed clones write no audit rows.
+
+============================================================
+17.2 Prerequisites
+============================================================
+
+- Phases 01 through 06 are already deployed: role listing, add, edit, lifecycle, catalogue, permission save, and dependencies.
+- Sign in as AgencyAdmin.
+- Use two tenant test databases when checking isolation.
+- Phase 07 needs no new SQL script. Existing tenants still need 024, 025, and 026 if those were not applied.
+- Prepare one active source role and one inactive source role.
+- Recommended sample:
+  Source Role: Sales Executive
+  New Role: Senior Sales Executive
+  Source Permissions: Customers.View, Customers.Create, Leads.View, Leads.Create, Leads.Edit
+  Additional Permissions: Customers.Edit, Leads.Convert
+  Customers.Create and Customers.Edit require Customers.View. Leads.Create, Leads.Edit, and Leads.Convert require Leads.View.
+
+============================================================
+17.3 to 17.8 Test cases
+============================================================
+
+Test Case ID: TC-01
+Test Case Name: Verify Clone Role appears in the listing.
+Preconditions: AgencyAdmin is signed in. At least one non-deleted role exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Roles. Inspect the Actions column on an active role and an inactive role.
+Expected Result: Clone Role appears after Manage Permissions and before Activate or Deactivate. The tooltip is Clone Role. Existing Edit, Manage Permissions, status, and Delete actions remain.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-02
+Test Case Name: Open Clone Role for an active source role.
+Preconditions: An active role exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. From Roles, click Clone Role on the active role.
+Expected Result: The Clone Role page opens. The source status is Active. No new role is created by opening the page.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-03
+Test Case Name: Open Clone Role for an inactive source role.
+Preconditions: An inactive role exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. From Roles, click Clone Role on the inactive role.
+Expected Result: The Clone Role page opens. The source status is Inactive. A notice says the new role will be created as Active and the original role is not activated.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-04
+Test Case Name: Verify the source role information.
+Preconditions: A source role with a name, optional description, status, and known grants exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Clone Role and read the source section.
+Expected Result: Source Role name, description when present, status badge, and Configured Permissions count match the source role. Source fields cannot be edited.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-05
+Test Case Name: Verify New Role Name is initially blank.
+Preconditions: Clone Role is open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Inspect New Role Name without typing.
+Expected Result: The textbox is empty.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-06
+Test Case Name: Verify the source description is copied.
+Preconditions: The source role has a description.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Clone Role and inspect Description.
+Expected Result: Description contains the source description and can be edited.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-07
+Test Case Name: Verify standard permissions are preselected.
+Preconditions: The source role has one or more standard grants.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Clone Role and inspect the matrix standard cells.
+Expected Result: Each recognized standard grant from the source role is checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-08
+Test Case Name: Verify advanced permissions are preselected.
+Preconditions: The source role has one or more advanced grants.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Expand the relevant Advanced sections.
+Expected Result: Each recognized advanced grant from the source role is checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-09
+Test Case Name: Create an exact permission copy with a new role name.
+Preconditions: Source role Sales Executive has a known grant set.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Enter Senior Sales Executive, leave the copied permissions unchanged, and click Create Role.
+Expected Result: The new role is created with the same recognized permissions. The browser returns to Roles and shows Role cloned successfully.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-10
+Test Case Name: Create a cloned role with additional permissions.
+Preconditions: Source role has Customers.View and Leads.View.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Add Customers.Create and Leads.Convert, enter a unique name, and create the role.
+Expected Result: The new role stores the source grants plus the added permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-11
+Test Case Name: Create a cloned role after removing permissions.
+Preconditions: Source role has several grants, including a dependent permission.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Clear one copied permission, keep a valid dependency set, enter a unique name, and create the role.
+Expected Result: The new role stores only the remaining selected permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-12
+Test Case Name: Modify the copied description before saving.
+Preconditions: Source description is present.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Change Description, enter a unique name, and create the role.
+Expected Result: The new role stores the edited description. The source description is unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-13
+Test Case Name: Clear the copied description before saving.
+Preconditions: Source description is present.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Clear Description, enter a unique name, and create the role.
+Expected Result: The new role Description is stored as empty or null. The source description is unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-14
+Test Case Name: Clone a role containing no permissions.
+Preconditions: A source role has no grants.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Clone Role, enter a unique name, and create the role after confirming the empty selection.
+Expected Result: The new role is created with no permission rows.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-15
+Test Case Name: Remove all copied permissions and confirm creation.
+Preconditions: Source role has grants.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Clear every permission, enter a unique name, click Create Role, and confirm Yes, Create Role.
+Expected Result: The new role is created with no granted permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-16
+Test Case Name: Cancel empty permission confirmation.
+Preconditions: All copied permissions have been cleared.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Click Create Role, then Cancel on Create Role Without Permissions?
+Expected Result: No role is created. The Clone Role page stays open with the entered values.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-17
+Test Case Name: Verify the new role is created as Active.
+Preconditions: Clone an inactive source role with a unique name.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Create the role and inspect the Roles listing.
+Expected Result: The new role status is Active.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-18
+Test Case Name: Verify cloning does not change the source role status.
+Preconditions: Source role is inactive.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Clone the role and inspect the source role on the listing.
+Expected Result: The source role remains Inactive.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-19
+Test Case Name: Cancel cloning without saving.
+Preconditions: Clone Role is open and values may have been entered.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Click Cancel or Back to Roles. If asked, discard the configuration.
+Expected Result: The browser returns to Roles. No new role or permission rows are created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-20
+Test Case Name: Verify no database records are created during page loading.
+Preconditions: Note the current AgencyRoles and AgencyRolePermissions counts.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Clone Role and do not click Create Role.
+Expected Result: AgencyRoles, AgencyRolePermissions, and AgencyPermissionAuditLog are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-21
+Test Case Name: Submit an empty role name.
+Preconditions: Clone Role is open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Leave New Role Name blank and try to create the role.
+Expected Result: Creation is blocked. Role name is required.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-22
+Test Case Name: Submit a whitespace-only role name.
+Preconditions: Clone Role is open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Enter only spaces in New Role Name and try to create the role.
+Expected Result: Creation is blocked. Role name is required.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-23
+Test Case Name: Attempt to reuse the original source role name.
+Preconditions: Source role is Sales Executive.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Enter Sales Executive and try to create the role.
+Expected Result: Creation is rejected because the name already exists.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-24
+Test Case Name: Attempt to reuse the source role name with different casing.
+Preconditions: Source role is Sales Executive.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Enter sales executive and try to create the role.
+Expected Result: Creation is rejected. Uniqueness ignores case.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-25
+Test Case Name: Attempt to reuse another existing role name.
+Preconditions: Another non-deleted role named Back Office Executive exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Enter Back Office Executive and try to create the role.
+Expected Result: Creation is rejected as a duplicate name.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-26
+Test Case Name: Attempt to reuse an inactive role's name.
+Preconditions: An inactive non-deleted role exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Enter that inactive role name and try to create the role.
+Expected Result: Creation is rejected. Inactive names stay reserved.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-27
+Test Case Name: Reuse a previously soft-deleted role name.
+Preconditions: A role was soft-deleted and its name is no longer reserved.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Clone another role, enter the deleted role name, and create.
+Expected Result: Creation succeeds if no non-deleted role uses that name.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-28
+Test Case Name: Verify the 100-character role name limit.
+Preconditions: Clone Role is open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Try to enter more than 100 characters, then submit a 100-character unique name.
+Expected Result: The field does not keep more than 100 characters. A 100-character unique name can be created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-29
+Test Case Name: Verify the 500-character description limit.
+Preconditions: Clone Role is open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Try to enter more than 500 description characters, then create with 500 characters.
+Expected Result: The field does not keep more than 500 characters. A 500-character description can be stored.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-30
+Test Case Name: Verify duplicate submission prevention.
+Preconditions: A valid clone form is ready.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Click Create Role twice quickly.
+Expected Result: Only one create request is sent. The button stays busy until the first request finishes.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-31
+Test Case Name: Verify automatic prerequisite selection.
+Preconditions: Customers.View is unchecked.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Check Customers.Create.
+Expected Result: Customers.View is selected automatically.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-32
+Test Case Name: Verify automatic dependent permission removal.
+Preconditions: Customers.View and Customers.Create are selected.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Clear Customers.View.
+Expected Result: Customers.Create is cleared automatically.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-33
+Test Case Name: Verify global Select All.
+Preconditions: Clone Role is open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Check Select All.
+Expected Result: Every catalogue permission is selected, including collapsed advanced permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-34
+Test Case Name: Verify module-level selection.
+Preconditions: Clone Role is open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Check the Customers module checkbox.
+Expected Result: Every Customers standard and advanced permission is selected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-35
+Test Case Name: Verify column-level selection.
+Preconditions: Clone Role is open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Check the View column checkbox.
+Expected Result: Every standard View permission is selected. Advanced permissions are not part of that column.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-36
+Test Case Name: Verify indeterminate checkbox behaviour.
+Preconditions: Only some Customers permissions are selected.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Inspect the Customers module checkbox, then click it.
+Expected Result: The checkbox is indeterminate. Clicking it selects the remaining Customers permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-37
+Test Case Name: Verify permission search and filtering.
+Preconditions: Clone Role is open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Search for Convert.
+Expected Result: Matching permissions remain visible. Non-matching modules hide. Selections are not cleared by search.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-38
+Test Case Name: Verify hidden permissions are included during creation.
+Preconditions: Select permissions, then search so some selected boxes are hidden.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Create the role with a unique name.
+Expected Result: The new role stores the complete selected set, including permissions hidden by search or collapsed sections.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-39
+Test Case Name: Verify Expand All and Collapse All.
+Preconditions: Clone Role is open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Click Expand All, then Collapse All.
+Expected Result: Advanced sections open and close. Checked state is preserved.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-40
+Test Case Name: Verify added and removed permission counts.
+Preconditions: Source role has a known grant set.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Add one permission and remove another.
+Expected Result: Additional Permissions and Removed Permissions update from the original source selection. The counts are not hardcoded.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-41
+Test Case Name: Verify source permissions with missing prerequisites require correction.
+Preconditions: A source role stores a dependent grant without its prerequisite.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Clone Role.
+Expected Result: The dependency warning appears. Missing prerequisites are not auto-selected. Create Role stays blocked until the selection is valid.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-42
+Test Case Name: Verify unrecognized historical permissions are excluded from the clone.
+Preconditions: A source role stores a permission code that is not in PermissionCatalog.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Clone Role, then create a uniquely named copy.
+Expected Result: The page reports that some historical permissions will not be copied. The new role does not receive the obsolete code. The source grant row remains.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-43
+Test Case Name: Verify the cloned role receives a new RoleId.
+Preconditions: A clone has been created.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Compare source and new RoleId values.
+Expected Result: The new RoleId is different from the source RoleId.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-44
+Test Case Name: Verify the cloned role receives independent permission records.
+Preconditions: A clone has been created.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Query AgencyRolePermissions for both RoleIds.
+Expected Result: The new role has its own grant rows. Source grant rows are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-45
+Test Case Name: Modify the source role and verify the cloned role remains unchanged.
+Preconditions: A clone exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Edit the source role name or description.
+Expected Result: The cloned role name and description stay as created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-46
+Test Case Name: Modify the cloned role and verify the source role remains unchanged.
+Preconditions: A clone exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Edit the cloned role name or description.
+Expected Result: The source role name and description stay as they were.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-47
+Test Case Name: Change source role permissions and verify cloned permissions remain unchanged.
+Preconditions: A clone exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Change and save source permissions.
+Expected Result: Cloned permission rows stay as they were at creation.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-48
+Test Case Name: Change cloned permissions and verify source permissions remain unchanged.
+Preconditions: A clone exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Change and save cloned permissions.
+Expected Result: Source permission rows stay as they were.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-49
+Test Case Name: Deactivate the source role and verify the cloned role remains active.
+Preconditions: A clone was created from an active source.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Deactivate the source role.
+Expected Result: The cloned role remains Active.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-50
+Test Case Name: Soft-delete the source role and verify the cloned role remains available.
+Preconditions: A clone exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Delete the source role.
+Expected Result: The cloned role remains on the listing and can still be opened.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-51
+Test Case Name: Soft-delete the cloned role and verify the source role remains available.
+Preconditions: A clone exists.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Delete the cloned role.
+Expected Result: The source role remains on the listing.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-52
+Test Case Name: Verify original source audit information remains unchanged.
+Preconditions: Note source CreatedByUserId, CreatedOn, ModifiedByUserId, and ModifiedOn.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Clone the role.
+Expected Result: Source creation and modification audit values are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-53
+Test Case Name: Verify the cloned role receives fresh audit information.
+Preconditions: A clone has been created.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Read the new AgencyRoles row.
+Expected Result: CreatedByUserId is the signed-in AgencyAdmin. CreatedOn is the clone time. ModifiedByUserId and ModifiedOn are null.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-54
+Test Case Name: Verify source role RowVersion remains unchanged after cloning.
+Preconditions: Note the source RowVersion.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Clone the role.
+Expected Result: The source RowVersion is the same value as before the clone.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-55
+Test Case Name: Modify the source role while the Clone Role page is open.
+Preconditions: Tab A has Clone Role open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. In Tab B, edit the source role and save. In Tab A, create the clone.
+Expected Result: The stale create is rejected. No new role is created. The entered values remain for review. Reload latest configuration is offered.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-56
+Test Case Name: Modify source permissions while cloning.
+Preconditions: Tab A has Clone Role open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. In Tab B, save different source permissions. In Tab A, create the clone.
+Expected Result: The stale create is rejected and writes no new role, grants, or audit rows.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-57
+Test Case Name: Deactivate the source role while cloning.
+Preconditions: Tab A has Clone Role open on an active source.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. In Tab B, deactivate the source. In Tab A, create the clone.
+Expected Result: The stale create is rejected. The source stays inactive.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-58
+Test Case Name: Delete the source role while cloning.
+Preconditions: Tab A has Clone Role open.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. In Tab B, delete the source. In Tab A, create the clone.
+Expected Result: The create is rejected. No new role is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-59
+Test Case Name: Verify concurrent attempts to create identical role names.
+Preconditions: Two Clone Role pages use the same unused name.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Submit both creates at nearly the same time.
+Expected Result: Only one role is created. The other request is rejected as a duplicate name.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-60
+Test Case Name: Verify stale clone submissions create no database records.
+Preconditions: A stale clone was rejected.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Query AgencyRoles, AgencyRolePermissions, and AgencyPermissionAuditLog.
+Expected Result: No partial role, grant, or audit rows exist for the rejected clone.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-61
+Test Case Name: Verify atomic rollback during a controlled development persistence failure.
+Preconditions: Use an isolated development database. Do not add a production failure switch.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Force a grant or audit insert failure after the role insert, using a development-only database constraint or interrupted transaction.
+Expected Result: The new role, grants, and audit rows are all rolled back. The source role is unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-62
+Test Case Name: Verify failed clone operations do not create audit records.
+Preconditions: A clone request fails validation or concurrency.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Query AgencyPermissionAuditLog for new RoleCloned rows.
+Expected Result: No RoleCloned or PermissionGranted rows are written for the failed request.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-63
+Test Case Name: Verify AgencyAdmin can access Clone Role.
+Preconditions: Sign in as AgencyAdmin.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Clone Role from the listing and create a valid role.
+Expected Result: The page opens and a valid create succeeds.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-64
+Test Case Name: Verify Agent cannot open Clone Role directly.
+Preconditions: Sign in as Agent.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Browse to /Roles/CloneRole/{id}.
+Expected Result: Access is rejected. The clone page is not shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-65
+Test Case Name: Verify Agent cannot submit Clone Role requests.
+Preconditions: Sign in as Agent.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. POST AgencyRole/CloneRole with a clone payload.
+Expected Result: The request is rejected before tenant data is written.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-66
+Test Case Name: Verify SuperAdmin cannot access tenant cloning functionality.
+Preconditions: Sign in as SuperAdmin.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open /Roles/CloneRole/{id} or POST AgencyRole/CloneRole.
+Expected Result: Access is rejected. SuperAdmin does not open a tenant clone page.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-67
+Test Case Name: Verify anonymous users cannot perform cloning.
+Preconditions: Sign out.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open /Roles/CloneRole/{id} or POST AgencyRole/CloneRole.
+Expected Result: The caller is challenged to sign in. No clone is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-68
+Test Case Name: Verify missing anti-forgery protection is rejected.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. POST AgencyRole/CloneRole without a valid anti-forgery token.
+Expected Result: The request is rejected. No role is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-69
+Test Case Name: Verify invalid and soft-deleted SourceRoleIds are rejected.
+Preconditions: Use RoleId 0, a missing id, and a soft-deleted id.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Open Clone Role and also POST those ids.
+Expected Result: The listing shows that no such record exists, or the POST is rejected. No clone is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-70
+Test Case Name: Verify invalid permission codes are rejected.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. POST a clone with an unknown permission code.
+Expected Result: The request is rejected. No role is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-71
+Test Case Name: Verify invalid permission dependencies are rejected.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. POST Customers.Create without Customers.View.
+Expected Result: The request is rejected with a missing-prerequisite message. No role is created.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-72
+Test Case Name: Verify Agency A and Agency B independently clone roles with identical names.
+Preconditions: Two tenant agencies each have a source role.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. In each agency, clone a role to the same new name.
+Expected Result: Each tenant stores its own new role. The names do not collide across tenants.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-73
+Test Case Name: Verify matching RoleIds across different tenants do not expose another agency's role configuration.
+Preconditions: Agency A and Agency B both have RoleId 1 with different grants.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Sign in as Agency A and open Clone Role for RoleId 1.
+Expected Result: Only Agency A source details and grants are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-74
+Test Case Name: Verify existing employees and platform roles remain unchanged.
+Preconditions: Existing SuperAdmin, AgencyAdmin, and Agent accounts can sign in.
+Test Data: Use the sample roles in section 17.2 unless the case names other data.
+Steps:
+1. Clone a role, then sign in as each platform role and open current screens.
+Expected Result: Login, menus, and current employee access stay the same. No employee is assigned to the new role.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+17.9 Developer database verification
+============================================================
+
+Run these read-only SELECT statements in SSMS against the relevant tenant test database.
+Replace @SourceRoleId and @CloneRoleId with the actual ids. Do not run INSERT, UPDATE, or DELETE from this guide.
+
+Source role information
+SELECT RoleId, RoleName, Description, IsActive, IsDeleted, CreatedByUserId, CreatedOn, ModifiedByUserId, ModifiedOn, RowVersion
+FROM dbo.AgencyRoles
+WHERE RoleId = @SourceRoleId;
+
+Newly cloned role information
+SELECT RoleId, RoleName, Description, IsActive, IsDeleted, CreatedByUserId, CreatedOn, ModifiedByUserId, ModifiedOn, RowVersion
+FROM dbo.AgencyRoles
+WHERE RoleId = @CloneRoleId;
+
+Comparison of source and target RoleIds
+SELECT Source.RoleId AS SourceRoleId, Clone.RoleId AS CloneRoleId
+FROM dbo.AgencyRoles AS Source
+CROSS JOIN dbo.AgencyRoles AS Clone
+WHERE Source.RoleId = @SourceRoleId AND Clone.RoleId = @CloneRoleId;
+
+Source role permission count
+SELECT COUNT(*) AS SourcePermissionCount FROM dbo.AgencyRolePermissions WHERE RoleId = @SourceRoleId;
+
+Target role permission count
+SELECT COUNT(*) AS ClonePermissionCount FROM dbo.AgencyRolePermissions WHERE RoleId = @CloneRoleId;
+
+Permissions common to both roles
+SELECT PermissionCode FROM dbo.AgencyRolePermissions WHERE RoleId = @SourceRoleId
+INTERSECT
+SELECT PermissionCode FROM dbo.AgencyRolePermissions WHERE RoleId = @CloneRoleId;
+
+Additional permissions granted to the clone
+SELECT PermissionCode FROM dbo.AgencyRolePermissions WHERE RoleId = @CloneRoleId
+EXCEPT
+SELECT PermissionCode FROM dbo.AgencyRolePermissions WHERE RoleId = @SourceRoleId;
+
+Source permissions excluded from the clone
+SELECT PermissionCode FROM dbo.AgencyRolePermissions WHERE RoleId = @SourceRoleId
+EXCEPT
+SELECT PermissionCode FROM dbo.AgencyRolePermissions WHERE RoleId = @CloneRoleId;
+
+Newly generated role audit information
+SELECT RoleId, CreatedByUserId, CreatedOn, ModifiedByUserId, ModifiedOn
+FROM dbo.AgencyRoles WHERE RoleId = @CloneRoleId;
+
+Newly generated permission grant information
+SELECT RoleId, PermissionCode, GrantedByUserId, GrantedOn
+FROM dbo.AgencyRolePermissions WHERE RoleId = @CloneRoleId;
+
+RoleCloned audit event
+SELECT AuditId, ChangeSetId, RoleId, ActionType, PreviousValue, NewValue, ChangedByUserId, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE RoleId = @CloneRoleId AND ActionType = 'RoleCloned';
+
+PermissionGranted audit events
+SELECT AuditId, ChangeSetId, RoleId, PermissionCode, ActionType, PreviousValue, NewValue, ChangedByUserId, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE RoleId = @CloneRoleId AND ActionType = 'PermissionGranted';
+
+Audit records grouped by ChangeSetId
+SELECT ChangeSetId, ActionType, COUNT(*) AS EventCount
+FROM dbo.AgencyPermissionAuditLog
+WHERE RoleId = @CloneRoleId
+GROUP BY ChangeSetId, ActionType;
+
+Original source role RowVersion preservation
+-- Capture RowVersion before cloning, then run:
+SELECT RowVersion FROM dbo.AgencyRoles WHERE RoleId = @SourceRoleId;
+
+Absence of partial records after failed cloning
+SELECT RoleId, RoleName FROM dbo.AgencyRoles WHERE RoleName = @RejectedCloneName;
+SELECT a.AuditId FROM dbo.AgencyPermissionAuditLog AS a
+LEFT JOIN dbo.AgencyRoles AS r ON r.RoleId = a.RoleId
+WHERE a.ActionType = 'RoleCloned' AND r.RoleId IS NULL;
+
+Before-and-after example
+1. Record Sales Executive RoleId, RowVersion, and permission count.
+2. Clone it to Senior Sales Executive.
+3. Confirm Sales Executive RoleId, RowVersion, and grants are unchanged.
+4. Confirm Senior Sales Executive has a new RoleId, Active status, independent grants, one RoleCloned row, and one PermissionGranted row per grant, all with the same ChangeSetId.
+
+============================================================
+17.11 Regression checklist
+============================================================
+
+- Role listing search, sort, pagination, and status badges still work.
+- Add Role and Edit Role still work.
+- Activate, Deactivate, and Delete still work.
+- Manage Permissions still saves grants.
+- Permission persistence still writes only grant and revoke differences.
+- Permission dependency selection and deselection still work.
+- Permission search, Select All, module selection, and column selection still work.
+- Permission save still writes audit rows with one ChangeSetId.
+- Tenant isolation still keeps each agency on its own database.
+- Existing employee screens and platform roles still behave as before.
+
+============================================================
+17.12 Troubleshooting
+============================================================
+
+Clone Role action is missing
+- Hard-refresh so _agencyrole.min.js is current.
+- Confirm the signed-in user is AgencyAdmin.
+
+Source permissions are not preselected
+- Confirm the source role has recognized grants.
+- Obsolete codes are not shown as checkboxes.
+
+Description is not copied
+- Confirm the source role has a stored description.
+- A blank source description leaves the clone description empty.
+
+Duplicate role validation fails
+- The new name must differ from every non-deleted role, including the source and inactive roles.
+- Soft-deleted names can be reused.
+
+Create Role button remains disabled
+- Enter a non-empty New Role Name.
+- Resolve missing prerequisites.
+
+Existing permission matrix behaviour changes
+- Manage Permissions should still show Save Permissions.
+- Clone Role should show Create Role and should not show Save Permissions.
+
+Advanced permissions are missing after cloning
+- Expand the Advanced section. Collapsed boxes are still submitted.
+- Confirm the source grant is a recognized catalogue code.
+
+Cloning reports a concurrency conflict
+- Reload the latest source configuration. Do not resubmit the stale page.
+
+Permission mappings are incomplete
+- Confirm search was cleared or that hidden selections were still checked.
+- Query AgencyRolePermissions for the new RoleId.
+
+Audit entries are missing
+- Only a successful clone writes RoleCloned and PermissionGranted rows.
+- Confirm the new RoleId, not the source RoleId.
+
+JavaScript minification or browser caching issues
+- Edit clone-role.js and role-permissions.js, not the .min.js files.
+- Rebuild so BuildBundlerMinifier regenerates the min files.
+- Hard-refresh the browser.
+
