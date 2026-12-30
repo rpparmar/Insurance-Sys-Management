@@ -15,17 +15,20 @@ namespace InsuranceSys.Application
     {
         private readonly ISubUsersService _subUsersService;
         private readonly IAgencyUserRoleService _agencyUserRoleService;
+        private readonly IAgencyRolePermissionService _agencyRolePermissionService;
         private readonly Dictionary<(int AgencyId, int UserId), EmployeePermissionResolutionResult> _requestCache = [];
 
         /// <summary>
-        /// Creates the resolver with Master employee lookup and tenant assignment reads.
+        /// Creates the resolver with Master employee lookup, tenant assignment reads, and role grant reads.
         /// </summary>
         public EmployeePermissionResolver(
             ISubUsersService subUsersService,
-            IAgencyUserRoleService agencyUserRoleService)
+            IAgencyUserRoleService agencyUserRoleService,
+            IAgencyRolePermissionService agencyRolePermissionService)
         {
             _subUsersService = subUsersService;
             _agencyUserRoleService = agencyUserRoleService;
+            _agencyRolePermissionService = agencyRolePermissionService;
         }
 
         #region Public Methods
@@ -45,14 +48,16 @@ namespace InsuranceSys.Application
                 return cached;
 
             var result = await ResolveCoreAsync(agencyId, employeeUserId, cancellationToken).ConfigureAwait(false);
-            _requestCache[cacheKey] = result;
+            if (result.EmployeeFound)
+                _requestCache[cacheKey] = result;
+
             return result;
         }
         #endregion
 
         #region Private Helpers
         /// <summary>
-        /// Loads Master membership, then the tenant assignment snapshot, then calculates effective permissions.
+        /// Loads Master membership, then the tenant assignment and grants, then calculates effective permissions.
         /// </summary>
         private async Task<EmployeePermissionResolutionResult> ResolveCoreAsync(
             int agencyId,
@@ -73,27 +78,37 @@ namespace InsuranceSys.Application
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            var snapshot = await _agencyUserRoleService
-                .GetEmployeeRolePermissionSnapshotAsync(employeeUserId)
+            var assignment = await _agencyUserRoleService
+                .GetAssignedRoleAsync(employeeUserId)
                 .ConfigureAwait(false);
 
-            return EmployeePermissionResolutionResult.Found(BuildPermissions(employee, snapshot));
+            IReadOnlyList<string> storedGrants = [];
+            if (assignment != null && !assignment.RoleIsMissing && !assignment.RoleIsDeleted)
+            {
+                var rolePermissions = await _agencyRolePermissionService
+                    .GetRolePermissionsAsync(assignment.RoleId)
+                    .ConfigureAwait(false);
+                storedGrants = rolePermissions?.GrantedPermissionCodes ?? [];
+            }
+
+            return EmployeePermissionResolutionResult.Found(BuildPermissions(employee, assignment, storedGrants));
         }
 
         /// <summary>
-        /// Applies eligibility, catalogue matching, and dependency rules to one employee snapshot.
+        /// Applies eligibility, catalogue matching, and dependency rules to one employee assignment.
         /// </summary>
         private static EmployeeEffectivePermissions BuildPermissions(
             AssignableEmployeeDto employee,
-            EmployeeRolePermissionSnapshotDto snapshot)
+            AgencyUserRoleDto? assignment,
+            IReadOnlyList<string> storedGrants)
         {
             var warnings = new List<string>();
-            var recognizedGrants = RecognizeGrants(snapshot.GrantedPermissionCodes, warnings);
+            var recognizedGrants = RecognizeGrants(storedGrants, warnings);
             var configured = recognizedGrants.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
-            var roleUnavailable = snapshot.HasAssignment && (snapshot.RoleIsMissing || snapshot.RoleIsDeleted);
-            var roleInactive = snapshot.HasAssignment && !roleUnavailable && !snapshot.RoleIsActive;
-            var unassigned = !snapshot.HasAssignment;
+            var unassigned = assignment == null;
+            var roleUnavailable = assignment != null && (assignment.RoleIsMissing || assignment.RoleIsDeleted);
+            var roleInactive = assignment != null && !roleUnavailable && !assignment.RoleIsActive;
             var employeeInactive = !employee.IsActive;
             var eligibilityFailed = employeeInactive || unassigned || roleInactive || roleUnavailable;
 
@@ -109,7 +124,7 @@ namespace InsuranceSys.Application
             var details = new List<EmployeePermissionDetail>(PermissionCatalog.AllPermissions.Count);
             var effectiveCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var hasMissingDependencies = false;
-            var roleName = ResolveRoleDisplayName(snapshot, unassigned, roleUnavailable);
+            var roleName = ResolveRoleDisplayName(assignment, unassigned, roleUnavailable);
 
             foreach (var permission in PermissionCatalog.AllPermissions)
             {
@@ -156,10 +171,10 @@ namespace InsuranceSys.Application
                 EmployeeDisplayName = employee.DisplayName,
                 Username = employee.Username,
                 EmployeeIsActive = employee.IsActive,
-                AssignedRoleId = snapshot.HasAssignment ? snapshot.RoleId : null,
+                AssignedRoleId = assignment?.RoleId,
                 AssignedRoleName = roleName,
-                AssignedRoleIsActive = snapshot.HasAssignment && !roleUnavailable && snapshot.RoleIsActive,
-                HasManageableRole = snapshot.HasAssignment && !roleUnavailable && snapshot.RoleId is > 0,
+                AssignedRoleIsActive = assignment != null && !roleUnavailable && assignment.RoleIsActive,
+                HasManageableRole = assignment != null && !roleUnavailable && assignment.RoleId > 0,
                 ResolutionStatus = ResolveStatus(
                     employeeInactive,
                     unassigned,
@@ -249,7 +264,7 @@ namespace InsuranceSys.Application
 
         /// <summary>Builds the assigned-role label shown on the preview.</summary>
         private static string ResolveRoleDisplayName(
-            EmployeeRolePermissionSnapshotDto snapshot,
+            AgencyUserRoleDto? assignment,
             bool unassigned,
             bool roleUnavailable)
         {
@@ -257,9 +272,9 @@ namespace InsuranceSys.Application
                 return DomainConstants.AgencyUserRoles.UnassignedLabel;
             if (roleUnavailable)
                 return DomainConstants.AgencyUserRoles.UnavailableLabel;
-            return string.IsNullOrWhiteSpace(snapshot.RoleName)
+            return string.IsNullOrWhiteSpace(assignment?.RoleName)
                 ? DomainConstants.AgencyUserRoles.UnknownRoleSnapshot
-                : snapshot.RoleName;
+                : assignment.RoleName;
         }
 
         /// <summary>

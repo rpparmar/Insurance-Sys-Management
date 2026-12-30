@@ -2,7 +2,6 @@ using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain;
 using InsuranceSys.Domain.Entities;
-using InsuranceSys.Domain.Permissions;
 using InsuranceSys.Infrastructure.Database;
 using InsuranceSys.Infrastructure.Database.Interface;
 using Microsoft.Data.SqlClient;
@@ -57,14 +56,50 @@ namespace InsuranceSys.Infrastructure.Repositories
 
         /// <summary>
         /// Loads one current assignment and the assigned role name and status.
+        /// A missing role row is returned so the preview can report an inconsistent mapping.
         /// </summary>
         public async Task<AgencyUserRoleDto?> GetAssignedRoleAsync(int userId)
         {
             if (userId <= 0)
                 return null;
 
-            var rows = await GetAssignedRolesByUserIdsAsync([userId]).ConfigureAwait(false);
-            return rows.Count == 0 ? null : rows[0];
+            return await ExecuteReadAsync(async context =>
+            {
+                var row = await (
+                    from assignment in context.EFAgencyUserRoles.AsNoTracking()
+                    join role in context.EFAgencyRoles.AsNoTracking() on assignment.RoleId equals role.RoleId into roles
+                    from role in roles.DefaultIfEmpty()
+                    where assignment.UserId == userId
+                    select new AgencyUserRoleDto
+                    {
+                        UserId = assignment.UserId,
+                        RoleId = assignment.RoleId,
+                        RoleName = role != null ? role.RoleName : string.Empty,
+                        RoleIsActive = role != null && role.IsActive,
+                        RoleIsDeleted = role != null && role.IsDeleted,
+                        RoleIsMissing = role == null,
+                        RowVersion = assignment.RowVersion
+                    })
+                    .FirstOrDefaultAsync()
+                    .ConfigureAwait(false);
+
+                if (row is { RoleIsMissing: true })
+                {
+                    _logger.LogWarning(
+                        "Employee {UserId} is mapped to missing agency role {RoleId}.",
+                        row.UserId,
+                        row.RoleId);
+                }
+                else if (row is { RoleIsDeleted: true })
+                {
+                    _logger.LogWarning(
+                        "Employee {UserId} is mapped to deleted agency role {RoleId}.",
+                        row.UserId,
+                        row.RoleId);
+                }
+
+                return row;
+            }).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -96,96 +131,6 @@ namespace InsuranceSys.Infrastructure.Repositories
                     })
                     .ToListAsync()
                     .ConfigureAwait(false);
-            }).ConfigureAwait(false);
-        }
-
-        /// <summary>
-        /// Loads one assignment, the assigned role, and stored grants without tracking or writing.
-        /// </summary>
-        public async Task<EmployeeRolePermissionSnapshotDto> GetEmployeeRolePermissionSnapshotAsync(int userId)
-        {
-            if (userId <= 0)
-            {
-                return new EmployeeRolePermissionSnapshotDto
-                {
-                    UserId = userId,
-                    HasAssignment = false
-                };
-            }
-
-            return await ExecuteReadAsync(async context =>
-            {
-                var assignment = await context.EFAgencyUserRoles
-                    .AsNoTracking()
-                    .Where(item => item.UserId == userId)
-                    .Select(item => new { item.RoleId })
-                    .FirstOrDefaultAsync()
-                    .ConfigureAwait(false);
-
-                if (assignment == null)
-                {
-                    return new EmployeeRolePermissionSnapshotDto
-                    {
-                        UserId = userId,
-                        HasAssignment = false
-                    };
-                }
-
-                var role = await context.EFAgencyRoles
-                    .AsNoTracking()
-                    .Where(item => item.RoleId == assignment.RoleId)
-                    .Select(item => new
-                    {
-                        item.RoleId,
-                        item.RoleName,
-                        item.IsActive,
-                        item.IsDeleted
-                    })
-                    .FirstOrDefaultAsync()
-                    .ConfigureAwait(false);
-
-                var grantedCodes = await context.EFAgencyRolePermissions
-                    .AsNoTracking()
-                    .Where(grant => grant.RoleId == assignment.RoleId)
-                    .Select(grant => grant.PermissionCode)
-                    .ToListAsync()
-                    .ConfigureAwait(false);
-
-                if (role == null)
-                {
-                    _logger.LogWarning(
-                        "Employee {UserId} is mapped to missing agency role {RoleId}.",
-                        userId,
-                        assignment.RoleId);
-                }
-                else if (role.IsDeleted)
-                {
-                    _logger.LogWarning(
-                        "Employee {UserId} is mapped to deleted agency role {RoleId}.",
-                        userId,
-                        assignment.RoleId);
-                }
-
-                var obsoleteCount = grantedCodes.Count(code => !PermissionCatalog.Exists(code));
-                if (obsoleteCount > 0)
-                {
-                    _logger.LogWarning(
-                        "Agency role {RoleId} has {ObsoleteCount} stored permission codes that are not in the current catalogue.",
-                        assignment.RoleId,
-                        obsoleteCount);
-                }
-
-                return new EmployeeRolePermissionSnapshotDto
-                {
-                    UserId = userId,
-                    HasAssignment = true,
-                    RoleId = assignment.RoleId,
-                    RoleName = role?.RoleName,
-                    RoleIsActive = role is { IsActive: true, IsDeleted: false },
-                    RoleIsDeleted = role?.IsDeleted ?? false,
-                    RoleIsMissing = role == null,
-                    GrantedPermissionCodes = grantedCodes
-                };
             }).ConfigureAwait(false);
         }
 

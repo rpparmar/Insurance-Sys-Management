@@ -99,7 +99,7 @@
     }
 
     .permission-preview-not-granted {
-        color: #f64e60;
+        color: #b5b5c3;
         font-size: 1.15rem;
     }
 
@@ -143,8 +143,8 @@ else if (Model.HasDependencyInconsistencies)
                         <label class="sr-only" for="drpPermissionStatusFilter">Permission status</label>
                         <select class="form-control" id="drpPermissionStatusFilter">
                             <option value="all">All Permissions</option>
-                            <option value="granted">Granted Permissions</option>
-                            <option value="not-granted">Not Granted Permissions</option>
+                            <option value="granted">Granted</option>
+                            <option value="not-granted">Not Granted</option>
                             <option value="unavailable">Configured but Unavailable</option>
                         </select>
                     </div>
@@ -273,14 +273,14 @@ else if (Model.HasDependencyInconsistencies)
                                     var previewIcon = permission.PreviewStatus switch
                                     {
                                         "granted" => "fas fa-check",
-                                        "unavailable" => "fas fa-lock",
-                                        _ => "fas fa-times"
+                                        "unavailable" => "fas fa-exclamation-triangle",
+                                        _ => "fas fa-minus"
                                     };
                                     var previewLabel = permission.PreviewStatus switch
                                     {
                                         "granted" => "Granted",
-                                        "unavailable" => "Configured but unavailable",
-                                        _ => "Not granted"
+                                        "unavailable" => "Unavailable",
+                                        _ => "Not Granted"
                                     };
                                     <span class="js-permission-preview-item @previewClass"
                                           title="@PreviewTitle(permission)"
@@ -393,8 +393,8 @@ else if (Model.HasDependencyInconsistencies)
                                                 var previewIcon = permission.PreviewStatus switch
                                                 {
                                                     "granted" => "fas fa-check",
-                                                    "unavailable" => "fas fa-lock",
-                                                    _ => "fas fa-times"
+                                                    "unavailable" => "fas fa-exclamation-triangle",
+                                                    _ => "fas fa-minus"
                                                 };
                                                 var configuredLabel = permission.IsGrantedByRole ? "Granted" : "Not Granted";
                                                 var effectiveLabel = permission.IsEffective ? "Granted" : (permission.IsGrantedByRole ? "Unavailable" : "Not Granted");

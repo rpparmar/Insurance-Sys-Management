@@ -20,6 +20,9 @@ namespace InsuranceSys.Application.DTO
         /// <summary>Whether the assigned role is soft-deleted.</summary>
         public bool RoleIsDeleted { get; set; }
 
+        /// <summary>True when the mapping exists but the role row is missing.</summary>
+        public bool RoleIsMissing { get; set; }
+
         /// <summary>Concurrency token for the current mapping.</summary>
         public byte[] RowVersion { get; set; } = [];
     }

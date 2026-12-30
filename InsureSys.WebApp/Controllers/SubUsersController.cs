@@ -278,7 +278,10 @@ namespace Insurancesys.web.Controllers
         public async Task<IActionResult> ViewPermissions(int id, CancellationToken cancellationToken)
         {
             if (!TryGetCaller(out var agencyId, out _))
-                return Forbid();
+            {
+                SetTempDataForNoRecord();
+                return RedirectToAction(nameof(SubUsersList));
+            }
 
             if (id <= 0)
             {
@@ -299,7 +302,7 @@ namespace Insurancesys.web.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Employee permission preview failed for employee {UserId}.", id);
+                _logger.LogError(ex, "Employee permission preview failed for agency {AgencyId} employee {UserId}.", agencyId, id);
                 return View("ViewPermissions", new EmployeePermissionPreviewViewModel
                 {
                     EmployeeUserId = id,
