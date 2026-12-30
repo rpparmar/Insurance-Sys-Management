@@ -161,8 +161,8 @@ Current API endpoints:
 - `PolicyForms/` — `PolicyFormDescriptor`, `PolicyFormResolver` (maps InsuranceTypeCode to slug/icon/partial/prefix)
 - `LeadService.cs` — only concrete application-layer service; wraps `ILeadRepository`. All other services are implemented directly by Infrastructure repositories.
 - `AgencyUserRoleAssignmentService.cs` — coordinates Master employee checks with tenant role assignment.
-- `EmployeePermissionResolver.cs` — request-scoped employee permission calculation. It does not serve cross-request snapshots.
-- `PermissionCache/` — typed snapshot contracts and lookup outcomes. Cross-request reuse stays off.
+- `EmployeePermissionResolver.cs` — request-scoped employee permission calculation. When Memory reuse is enabled, matching grant and override snapshots may be reused after membership, tenant routing, and assignment versions are verified.
+- `PermissionCache/` — typed snapshot contracts and lookup outcomes. Cross-request reuse stays off unless Memory reuse is explicitly enabled.
 - `Interface/IPermissionCacheStore.cs` and `Interface/IPermissionCacheCoordinator.cs` — provider-independent cache contracts.
 
 **Infrastructure** (`InsuranceSys.Infrastructure`)
