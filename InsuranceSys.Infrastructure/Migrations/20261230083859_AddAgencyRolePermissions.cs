@@ -22,7 +22,7 @@ namespace InsuranceSys.Infrastructure.Migrations
                     ChangeSetId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     RoleId = table.Column<int>(type: "int", nullable: true),
                     TargetUserId = table.Column<int>(type: "int", nullable: true),
-                    PermissionCode = table.Column<string>(type: "varchar(120)", unicode: false, maxLength: 120, nullable: true),
+                    PermissionCode = table.Column<string>(type: "varchar(120)", unicode: false, maxLength: 120, nullable: true, collation: "Latin1_General_CI_AS"),
                     ActionType = table.Column<string>(type: "varchar(50)", unicode: false, maxLength: 50, nullable: false),
                     PreviousValue = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     NewValue = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
@@ -39,7 +39,7 @@ namespace InsuranceSys.Infrastructure.Migrations
                 columns: table => new
                 {
                     RoleId = table.Column<int>(type: "int", nullable: false),
-                    PermissionCode = table.Column<string>(type: "varchar(120)", unicode: false, maxLength: 120, nullable: false),
+                    PermissionCode = table.Column<string>(type: "varchar(120)", unicode: false, maxLength: 120, nullable: false, collation: "Latin1_General_CI_AS"),
                     GrantedByUserId = table.Column<int>(type: "int", nullable: false),
                     GrantedOn = table.Column<DateTime>(type: "datetime2(7)", nullable: false, defaultValueSql: "GETUTCDATE()")
                 },

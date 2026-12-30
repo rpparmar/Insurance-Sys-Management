@@ -16,7 +16,7 @@ BEGIN
     CREATE TABLE dbo.AgencyRolePermissions
     (
         RoleId int NOT NULL,
-        PermissionCode varchar(120) NOT NULL,
+        PermissionCode varchar(120) COLLATE Latin1_General_CI_AS NOT NULL,
         GrantedByUserId int NOT NULL,
         GrantedOn datetime2(7) NOT NULL CONSTRAINT DF_AgencyRolePermissions_GrantedOn DEFAULT (GETUTCDATE()),
         CONSTRAINT PK_AgencyRolePermissions PRIMARY KEY CLUSTERED (RoleId ASC, PermissionCode ASC),
@@ -48,6 +48,18 @@ BEGIN
     )
     BEGIN
         RAISERROR(N'dbo.AgencyRolePermissions exists without PK_AgencyRolePermissions. Review the table before re-running 026_AgencyRolePermissions.sql.', 16, 1);
+        RETURN;
+    END
+
+    IF EXISTS (
+        SELECT 1
+        FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'dbo.AgencyRolePermissions')
+            AND name = N'PermissionCode'
+            AND collation_name NOT LIKE N'%_CI_%'
+    )
+    BEGIN
+        RAISERROR(N'dbo.AgencyRolePermissions.PermissionCode is not case-insensitive. Review the table before re-running 026_AgencyRolePermissions.sql.', 16, 1);
         RETURN;
     END
 END
@@ -103,7 +115,7 @@ BEGIN
         ChangeSetId uniqueidentifier NOT NULL,
         RoleId int NULL,
         TargetUserId int NULL,
-        PermissionCode varchar(120) NULL,
+        PermissionCode varchar(120) COLLATE Latin1_General_CI_AS NULL,
         ActionType varchar(50) NOT NULL,
         PreviousValue nvarchar(500) NULL,
         NewValue nvarchar(500) NULL,
@@ -131,6 +143,19 @@ BEGIN
         OR COL_LENGTH(N'dbo.AgencyPermissionAuditLog', N'ChangedOn') IS NULL
     BEGIN
         RAISERROR(N'dbo.AgencyPermissionAuditLog exists but is missing a required column. Review the table before re-running 026_AgencyRolePermissions.sql.', 16, 1);
+        RETURN;
+    END
+
+    IF EXISTS (
+        SELECT 1
+        FROM sys.columns
+        WHERE object_id = OBJECT_ID(N'dbo.AgencyPermissionAuditLog')
+            AND name = N'PermissionCode'
+            AND collation_name IS NOT NULL
+            AND collation_name NOT LIKE N'%_CI_%'
+    )
+    BEGIN
+        RAISERROR(N'dbo.AgencyPermissionAuditLog.PermissionCode is not case-insensitive. Review the table before re-running 026_AgencyRolePermissions.sql.', 16, 1);
         RETURN;
     END
 END

@@ -252,7 +252,7 @@ namespace InsuranceSys.Infrastructure.Repositories
         }
 
         /// <summary>
-        /// Rejects empty, oversized, unknown, or non-delegable codes and returns canonical catalogue values.
+        /// Rejects empty, oversized, unknown, duplicate, or non-delegable codes and returns canonical catalogue values.
         /// </summary>
         private static bool TryNormalizeSelection(IReadOnlyList<string> submittedCodes, out HashSet<string> selectedCodes)
         {
@@ -269,7 +269,8 @@ namespace InsuranceSys.Infrastructure.Repositories
                 if (!PermissionCatalog.TryGetPermission(trimmed, out var definition))
                     return false;
 
-                selectedCodes.Add(definition.Code);
+                if (!selectedCodes.Add(definition.Code))
+                    return false;
             }
 
             return true;

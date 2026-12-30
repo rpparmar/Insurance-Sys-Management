@@ -765,14 +765,15 @@ Status: PASS / FAIL / NOT EXECUTED
 Remarks: ____________________
 
 ------------------------------------------------------------
-TC-46 — Verify duplicate submitted codes do not create duplicate grants
+TC-46 — Verify duplicate submitted codes are rejected
 Preconditions: AgencyAdmin is signed in.
 Test Data: Customers.View submitted twice
 Steps:
 1. POST SavePermissions with Customers.View listed twice.
 2. Query dbo.AgencyRolePermissions for that role and code.
 Expected Result:
-- At most one grant row exists for that RoleId and PermissionCode.
+- The whole request is rejected.
+- No grant row is written from that request.
 Actual Result: ____________________
 Status: PASS / FAIL / NOT EXECUTED
 Remarks: ____________________

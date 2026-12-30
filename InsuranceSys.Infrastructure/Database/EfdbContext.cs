@@ -59,7 +59,7 @@ namespace InsuranceSys.Infrastructure.Database
             {
                 entity.ToTable("AgencyRolePermissions");
                 entity.HasKey(e => new { e.RoleId, e.PermissionCode });
-                entity.Property(e => e.PermissionCode).HasMaxLength(120).IsUnicode(false).IsRequired();
+                entity.Property(e => e.PermissionCode).HasMaxLength(120).IsUnicode(false).UseCollation("Latin1_General_CI_AS").IsRequired();
                 entity.Property(e => e.GrantedOn).HasColumnType("datetime2(7)").HasDefaultValueSql("GETUTCDATE()");
                 entity.HasOne<AgencyRoleEntity>()
                     .WithMany()
@@ -71,7 +71,7 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.ToTable("AgencyPermissionAuditLog");
                 entity.HasKey(e => e.AuditId);
                 entity.Property(e => e.AuditId).UseIdentityColumn();
-                entity.Property(e => e.PermissionCode).HasMaxLength(120).IsUnicode(false);
+                entity.Property(e => e.PermissionCode).HasMaxLength(120).IsUnicode(false).UseCollation("Latin1_General_CI_AS");
                 entity.Property(e => e.ActionType).HasMaxLength(50).IsUnicode(false).IsRequired();
                 entity.Property(e => e.PreviousValue).HasMaxLength(500);
                 entity.Property(e => e.NewValue).HasMaxLength(500);

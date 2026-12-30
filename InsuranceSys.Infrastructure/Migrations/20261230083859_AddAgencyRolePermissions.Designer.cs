@@ -219,7 +219,8 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.Property<string>("PermissionCode")
                         .HasMaxLength(120)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(120)");
+                        .HasColumnType("varchar(120)")
+                        .UseCollation("Latin1_General_CI_AS");
 
                     b.Property<string>("PreviousValue")
                         .HasMaxLength(500)
@@ -307,7 +308,8 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.Property<string>("PermissionCode")
                         .HasMaxLength(120)
                         .IsUnicode(false)
-                        .HasColumnType("varchar(120)");
+                        .HasColumnType("varchar(120)")
+                        .UseCollation("Latin1_General_CI_AS");
 
                     b.Property<int>("GrantedByUserId")
                         .HasColumnType("int");
