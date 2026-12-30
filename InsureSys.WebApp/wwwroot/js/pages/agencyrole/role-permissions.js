@@ -489,68 +489,68 @@
 		});
 	}
 
-	function confirmDiscardChanges(onDiscard) {
-		var message = isCloneMode
-			? "You have unsaved changes. Do you want to discard the new role configuration?"
-			: "You have unsaved permission changes. Do you want to discard them?";
+	function confirmDialog(options, onConfirm, onCancel) {
 		if (typeof Swal === "undefined") {
-			if (window.confirm(message))
-				onDiscard();
+			if (window.confirm(options.text))
+				onConfirm();
+			else if (typeof onCancel === "function")
+				onCancel();
 			return;
 		}
 
 		Swal.fire({
-			title: "Unsaved changes",
-			text: message,
+			title: options.title,
+			text: options.text,
 			icon: "warning",
 			showCancelButton: true,
-			confirmButtonText: "Discard Changes",
-			cancelButtonText: "Continue Editing"
+			confirmButtonText: options.confirmButtonText,
+			cancelButtonText: options.cancelButtonText
 		}).then(function (result) {
 			if (result.value)
-				onDiscard();
+				onConfirm();
+			else if (typeof onCancel === "function")
+				onCancel();
 		});
+	}
+
+	function confirmDiscardChanges(onDiscard) {
+		confirmDialog({
+			title: "Unsaved changes",
+			text: isCloneMode
+				? "You have unsaved changes. Do you want to discard the new role configuration?"
+				: "You have unsaved permission changes. Do you want to discard them?",
+			confirmButtonText: "Discard Changes",
+			cancelButtonText: "Continue Editing"
+		}, onDiscard);
 	}
 
 	function confirmRemoveAll(onConfirm) {
-		if (typeof Swal === "undefined") {
-			if (window.confirm("All configured permissions will be removed from this role. Do you want to continue?"))
-				onConfirm();
-			return;
-		}
-
-		Swal.fire({
+		confirmDialog({
 			title: "Remove All Permissions?",
 			text: "All configured permissions will be removed from this role. Do you want to continue?",
-			icon: "warning",
-			showCancelButton: true,
 			confirmButtonText: "Yes, Remove All",
 			cancelButtonText: "Cancel"
-		}).then(function (result) {
-			if (result.value)
-				onConfirm();
-		});
+		}, onConfirm);
 	}
 
-	function showConcurrencyReload(message, reloadUrl) {
+	function showConcurrencyReload(message, reloadUrl, options) {
 		var targetUrl = reloadUrl || $("#permissionReloadUrl").val();
+		var dialog = options || {};
 		if (typeof Swal === "undefined") {
 			toastr.error(message);
 			return;
 		}
 
-		Swal.fire({
-			title: "Permissions changed",
+		confirmDialog({
+			title: dialog.title || "Permissions changed",
 			text: message,
-			icon: "warning",
-			showCancelButton: true,
-			confirmButtonText: "Reload latest permissions",
-			cancelButtonText: "Stay on this page"
-		}).then(function (result) {
-			if (result.value && targetUrl) {
-				allowLeave = true;
-				window.location.href = targetUrl;
-			}
+			confirmButtonText: dialog.confirmButtonText || "Reload latest permissions",
+			cancelButtonText: dialog.cancelButtonText || "Stay on this page"
+		}, function () {
+			if (!targetUrl)
+				return;
+			allowLeave = true;
+			window.location.href = targetUrl;
 		});
 	}
 
@@ -759,7 +759,9 @@
 		setBusy: setSavingState,
 		allowLeave: function () {
 			allowLeave = true;
-		}
+		},
+		confirmDialog: confirmDialog,
+		showConcurrencyReload: showConcurrencyReload
 	};
 
 	$(function () {

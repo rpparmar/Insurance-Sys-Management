@@ -4,33 +4,7 @@
     Layout = "_Layout";
     ViewData["Title"] = "Manage Permissions";
 }
-<!--begin::Subheader-->
-<div class="subheader py-2 py-lg-4 subheader-solid" id="kt_subheader">
-    <div class="container-fluid d-flex align-items-center justify-content-between flex-wrap flex-sm-nowrap">
-        <div class="d-flex align-items-center flex-wrap mr-1 justify-content-between w-100">
-            <div class="d-flex align-items-baseline mr-5">
-                <ul class="breadcrumb breadcrumb-transparent breadcrumb-dot font-weight-bold p-0 my-2 font-size-sm">
-                    <li class="breadcrumb-item">
-                        <a href="" class="text-muted">Access Management</a>
-                    </li>
-                    <li class="breadcrumb-item">
-                        <a asp-controller="AgencyRole" asp-action="ListOfRoles" class="text-muted">Roles</a>
-                    </li>
-                    <li class="breadcrumb-item">
-                        <h5 class="text-dark font-weight-bold my-2 mr-5">@ViewData["Title"]</h5>
-                    </li>
-                </ul>
-            </div>
-            <div class="card-toolbar">
-                <a asp-controller="AgencyRole" asp-action="ListOfRoles" class="btn btn-light-primary font-weight-bolder js-permission-leave">
-                    <i class="flaticon2-left-arrow-1 icon-sm"></i>
-                    Back to Roles
-                </a>
-            </div>
-        </div>
-    </div>
-</div>
-<!--end::Subheader-->
+@await Html.PartialAsync("_RolePermissionSubheader")
 
 <div class="d-flex flex-column-fluid">
     <div class="container-fluid">

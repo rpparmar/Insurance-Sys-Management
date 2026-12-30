@@ -75,47 +75,33 @@
 	}
 
 	function confirmEmptySelection(onConfirm) {
-		if (typeof Swal === "undefined") {
-			if (window.confirm("The new role will be created without any granted permissions. You can configure permissions later."))
-				onConfirm();
-			return;
-		}
-
-		Swal.fire({
+		var api = matrixApi();
+		var options = {
 			title: "Create Role Without Permissions?",
 			text: "The new role will be created without any granted permissions. You can configure permissions later.",
-			icon: "warning",
-			showCancelButton: true,
 			confirmButtonText: "Yes, Create Role",
 			cancelButtonText: "Cancel"
-		}).then(function (result) {
-			if (result.value)
-				onConfirm();
-		});
+		};
+		if (api && typeof api.confirmDialog === "function") {
+			api.confirmDialog(options, onConfirm);
+			return;
+		}
+		if (window.confirm(options.text))
+			onConfirm();
 	}
 
 	function showConcurrencyReload(message, reloadUrl) {
-		var targetUrl = reloadUrl || $("#permissionReloadUrl").val();
-		if (typeof Swal === "undefined") {
-			toastr.error(message);
+		var api = matrixApi();
+		if (api && typeof api.showConcurrencyReload === "function") {
+			api.showConcurrencyReload(message, reloadUrl, {
+				title: "Source role changed",
+				confirmButtonText: "Reload latest configuration",
+				cancelButtonText: "Stay on this page"
+			});
 			return;
 		}
-
-		Swal.fire({
-			title: "Source role changed",
-			text: message,
-			icon: "warning",
-			showCancelButton: true,
-			confirmButtonText: "Reload latest configuration",
-			cancelButtonText: "Stay on this page"
-		}).then(function (result) {
-			if (result.value && targetUrl) {
-				var api = matrixApi();
-				if (api)
-					api.allowLeave();
-				window.location.href = targetUrl;
-			}
-		});
+		if (typeof toastr !== "undefined")
+			toastr.error(message);
 	}
 
 	function submitClone(confirmEmpty) {

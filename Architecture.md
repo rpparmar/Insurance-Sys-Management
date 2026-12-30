@@ -204,7 +204,7 @@ Current API endpoints:
   - `AgencyOnboarding/` — AgencyList, AddEditAgency
   - `Customer/` — ListOfCustomers, AddEditCustomer, CustomerPolicies, ListOfLeads, AddEditLeads, + policy partials
   - `SubUsers/` — SubUsersList, AddEditSubUser
-  - `AgencyRole/` — ListOfRoles, AddEditRole, ManagePermissions
+  - `AgencyRole/` — ListOfRoles, AddEditRole, ManagePermissions, CloneRole, _PermissionMatrix, _RolePermissionSubheader
   - `Masters/` — Company/, Country/, InsuranceType/, LeadStatus/, State/ (each has list + add/edit views)
   - `Setting/` — Index (agency email and SMS gateway)
   - `Home/`, `Login/`, `Demo/`
@@ -675,7 +675,7 @@ An active or inactive non-deleted role can be cloned, including a role with no p
 
 The listing action order is Edit, Manage Permissions, Clone Role, Activate or Deactivate, and Delete. GET `Roles/Clone/{id}` (`AgencyRole/CloneRole`) is AgencyAdmin-only. Agent, SuperAdmin, and anonymous callers are rejected by the controller authorize filter. The action reads the caller from claims, loads the non-deleted source role and its grants through `IAgencyRolePermissionService.GetRoleForCloneAsync`, and renders `Views/AgencyRole/CloneRole.cshtml`. Opening the page does not insert a role, reserve a RoleId, or update the source role. A missing or deleted id returns to the Roles listing.
 
-`CloneAgencyRoleViewModel` keeps source display values separate from the posted new name and description. `RolePermissionViewModel` still drives the matrix. The matrix markup lives in the shared partial `Views/AgencyRole/_PermissionMatrix.cshtml` and is reused by Manage Permissions and Clone Role. `role-permissions.js` remains the shared selection, dependency, search, and bulk-selection script. `clone-role.js` handles the new role form, added and removed counts, empty-selection confirmation, and the create request. Both scripts load as `.min.js`. Manage Permissions keeps Save Permissions. Clone Role shows Create Role and Cancel, and does not show Save Permissions.
+`CloneAgencyRoleViewModel` keeps source display values separate from the posted new name and description. `RolePermissionViewModel` still drives the matrix. The matrix markup lives in the shared partial `Views/AgencyRole/_PermissionMatrix.cshtml` and is reused by Manage Permissions and Clone Role. Both pages also share `Views/AgencyRole/_RolePermissionSubheader.cshtml`. `role-permissions.js` remains the shared selection, dependency, search, and bulk-selection script. `clone-role.js` handles the new role form, added and removed counts, empty-selection confirmation, and the create request. Both scripts load as `.min.js`. Manage Permissions keeps Save Permissions. Clone Role shows Create Role and Cancel, and does not show Save Permissions.
 
 Recognized source grants are preselected. Obsolete stored codes are omitted, left unchanged on the source role, and reported on the page. Catalogue permissions that the source role does not have stay unchecked. If the copied grants miss a current prerequisite, the page shows the Phase 06 warning and does not auto-select the missing permissions. The administrator can resolve or clear those items before create.
 
