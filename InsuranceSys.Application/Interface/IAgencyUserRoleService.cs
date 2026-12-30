@@ -57,6 +57,12 @@ namespace InsuranceSys.Application.Interface
         /// Returns current mapping counts for the supplied role ids in one grouped tenant query.
         /// </summary>
         Task<IReadOnlyDictionary<int, int>> GetAssignedCountsByRoleIdsAsync(IReadOnlyCollection<int> roleIds);
+
+        /// <summary>
+        /// Loads one employee's assignment, assigned role, and stored permission grants in a bounded tenant read.
+        /// A missing mapping returns an unassigned snapshot. A missing or deleted role is reported without repairing data.
+        /// </summary>
+        Task<EmployeeRolePermissionSnapshotDto> GetEmployeeRolePermissionSnapshotAsync(int userId);
         #endregion
     }
 }

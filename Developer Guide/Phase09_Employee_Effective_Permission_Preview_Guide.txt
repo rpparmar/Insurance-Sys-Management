@@ -1,0 +1,1081 @@
+T-123 Employee effective permission preview
+Phase 09 — Employee Effective Permission Preview
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the screens as they are implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+19.1 Feature overview
+============================================================
+
+What effective permissions mean
+- Effective permissions are the catalogue permissions an employee currently inherits after status and dependency checks.
+
+Difference between configured and effective permissions
+- Configured permissions are the recognized grants stored on the assigned role.
+- Effective permissions are the configured grants that remain available after employee status, role status, and prerequisite checks.
+
+How role inheritance works
+- An active employee with an active assigned role inherits that role's valid grants.
+- Two employees assigned to the same role inherit the same role grants.
+
+How employee status affects calculated permissions
+- An inactive employee keeps the assignment and configured grants for review.
+- An inactive employee receives zero effective permissions.
+
+How role status affects calculated permissions
+- An inactive role keeps its grants and employee assignments.
+- Employees assigned to an inactive role receive zero effective permissions.
+
+How permission dependencies affect effective permissions
+- A granted permission is effective only when every required prerequisite is also granted.
+- Missing prerequisites make the dependent permission configured but unavailable.
+- The preview does not add missing prerequisites.
+
+Why unassigned employees receive zero calculated permissions
+- A missing AgencyUserRoles row means Unassigned.
+- Unassigned employees have no role grants to inherit.
+
+Why editing role permissions affects multiple employees
+- Permissions belong to the role.
+- Every employee assigned to that role inherits the updated grants on the next preview.
+
+Why the screen is read-only
+- Phase 09 explains inherited permissions.
+- Role grants are still edited on Manage Permissions.
+- Employee overrides are reserved for Phase 10.
+
+Why preview results do not yet represent enforcement across every application page
+- Application-wide permission enforcement starts in Phase 11.
+- Existing employee business access is unchanged in this phase.
+
+============================================================
+19.2 Prerequisites
+============================================================
+
+- Phases 01 through 08 are already deployed.
+- Required AgencyAdmin account.
+- Required Agent account.
+- Two test agencies.
+- Active and inactive employees.
+- Active and inactive roles.
+- An unassigned employee.
+- A role without permissions.
+- A role containing standard and advanced permissions.
+- Applicable SQL deployment prerequisites: existing tenants still need 024, 025, 026, and 027. Phase 09 needs no new SQL script.
+
+Suggested test employees:
+- Rahul Patel — Sales Executive
+- Amit Shah — Sales Executive
+- Priya Joshi — Back Office
+- Neha Sharma — Unassigned
+- Vikram Singh — Inactive employee
+
+Example role permission configuration using registered codes:
+Sales Executive:
+- Customers.View
+- Customers.Create
+- Customers.Edit
+- Leads.View
+- Leads.Convert
+- Policies.View
+- Policies.Edit
+- Policies.ViewPremium
+- Policies.EditPremium
+
+Back Office:
+- Customers.View
+- Customers.ViewContactDetails
+- Documents.View
+
+A role with no grants is also required.
+
+============================================================
+19.3 to 19.9 Test cases
+============================================================
+
+Test Case ID: TC-01
+Test Case Name: Open the existing Sub Users listing.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open Manage users / Sub Users.
+Expected Result: The existing Sub Users listing opens.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-02
+Test Case Name: Verify the View Permissions action.
+Preconditions: The Sub Users listing is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Inspect the Actions column for an existing employee.
+Expected Result: View Permissions is shown with Edit and Delete. Deleted employees are not listed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-03
+Test Case Name: Open an active employee's permission preview.
+Preconditions: Rahul Patel is active and assigned to Sales Executive.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Click View Permissions for Rahul Patel.
+Expected Result: The Employee Permissions page opens as a full page, not a modal.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-04
+Test Case Name: Verify employee name and username.
+Preconditions: The preview for Rahul Patel is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Read the employee information card.
+Expected Result: The display name and username match the Master employee record.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-05
+Test Case Name: Verify assigned role information.
+Preconditions: Rahul Patel is assigned to Sales Executive.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Read Assigned Role on the preview.
+Expected Result: Sales Executive is shown as the assigned role.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-06
+Test Case Name: Verify employee and role status badges.
+Preconditions: Rahul Patel and Sales Executive are active.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Read Employee Status and Role Status.
+Expected Result: Both show Active badges.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-07
+Test Case Name: Verify total permission count.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Read Total Available Permissions.
+Expected Result: The count equals the number of registered catalogue permissions and is not hardcoded.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-08
+Test Case Name: Verify configured permission count.
+Preconditions: Sales Executive has a known set of recognized grants.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Compare Configured Role Permissions with the stored grants.
+Expected Result: The configured count equals recognized stored grants.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-09
+Test Case Name: Verify effective permission count.
+Preconditions: Rahul Patel is active with an active role and valid grants.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Read Granted Permissions.
+Expected Result: The count equals calculated effective permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-10
+Test Case Name: Verify unavailable permission count.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Read Not Granted / Unavailable Permissions.
+Expected Result: The count equals total available minus effective permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-11
+Test Case Name: Verify accessible module count.
+Preconditions: The employee has effective permissions in some modules.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Read Accessible Modules.
+Expected Result: The count equals modules that contain at least one effective permission.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-12
+Test Case Name: Verify standard permission indicators.
+Preconditions: The preview matrix is visible.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Inspect View, Add, Edit, Delete, Import, and Export cells.
+Expected Result: Granted, not granted, unavailable, and unsupported cells use distinct read-only indicators. No checkboxes are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-13
+Test Case Name: Verify advanced permission indicators.
+Preconditions: A module has advanced permissions.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Expand the advanced section.
+Expected Result: Each advanced permission shows configured access, effective access, and a source or reason.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-14
+Test Case Name: Verify unsupported matrix cells.
+Preconditions: A module does not support every standard action.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Inspect unsupported cells.
+Expected Result: Unsupported cells show a muted dash and are not counted as permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-15
+Test Case Name: Verify permission source tooltips.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Hover a granted permission and a not-granted permission.
+Expected Result: Tooltips use human-readable names and explain the source or reason.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-16
+Test Case Name: Assign two employees to the same active role.
+Preconditions: Rahul Patel and Amit Shah can be assigned to Sales Executive.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Assign both employees to Sales Executive.
+Expected Result: Both employees keep the same assigned role.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-17
+Test Case Name: Verify both employees inherit equivalent role grants.
+Preconditions: TC-16 is complete and both employees are active.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open both previews.
+Expected Result: Both employees show the same configured and effective permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-18
+Test Case Name: Grant an additional role permission.
+Preconditions: Sales Executive is active.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open Manage Role Permissions and grant one additional valid permission.
+Expected Result: The role grant is saved.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-19
+Test Case Name: Refresh employee previews and verify updated permissions.
+Preconditions: TC-18 is complete.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Refresh both employee previews.
+Expected Result: Both previews show the newly granted permission when dependencies are satisfied.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-20
+Test Case Name: Revoke an existing role permission.
+Preconditions: Sales Executive currently grants a permission.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Revoke that permission and save.
+Expected Result: The role no longer stores that grant.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-21
+Test Case Name: Verify the revoked permission is no longer effective.
+Preconditions: TC-20 is complete.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Refresh an assigned employee's preview.
+Expected Result: The revoked permission is Not Granted and is not effective.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-22
+Test Case Name: Reassign an employee to another role.
+Preconditions: Priya Joshi is assigned to Back Office.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Edit the employee and assign Sales Executive.
+Expected Result: The assignment changes to Sales Executive.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-23
+Test Case Name: Verify permissions reflect the new assignment.
+Preconditions: TC-22 is complete.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the employee preview.
+Expected Result: Configured and effective permissions match Sales Executive.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-24
+Test Case Name: Remove an employee's role assignment.
+Preconditions: An employee currently has a role.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Edit the employee, choose Unassigned, and save.
+Expected Result: The employee becomes Unassigned.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-25
+Test Case Name: Verify the employee receives zero calculated permissions.
+Preconditions: TC-24 is complete.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the employee preview.
+Expected Result: Effective permissions are zero and an unassigned warning is shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-26
+Test Case Name: Verify a role containing no grants.
+Preconditions: Create or use a role with no permission grants.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Assign an active employee to that role and open the preview.
+Expected Result: Configured and effective permission counts are zero.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-27
+Test Case Name: Verify newly registered ungranted permissions.
+Preconditions: A catalogue permission is not granted to the role.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the preview.
+Expected Result: The permission appears as Not Granted and is not granted automatically.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-28
+Test Case Name: Verify cloning a role does not affect existing employee assignments.
+Preconditions: An employee is assigned to the source role.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Clone the source role and reopen the employee preview.
+Expected Result: The employee stays assigned to the original role and keeps that role's permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-29
+Test Case Name: Preview an inactive employee.
+Preconditions: Vikram Singh is inactive and still assigned to a role.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open View Permissions for Vikram Singh.
+Expected Result: The preview opens and shows Inactive employee status.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-30
+Test Case Name: Verify configured permissions remain visible for review.
+Preconditions: TC-29 is complete.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Inspect the matrix.
+Expected Result: Configured role grants remain visible.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-31
+Test Case Name: Verify inactive employees have zero effective permissions.
+Preconditions: TC-29 is complete.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Read Granted Permissions.
+Expected Result: Effective permissions are zero and an inactive-employee warning is shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-32
+Test Case Name: Reactivate the employee and verify recalculation.
+Preconditions: Vikram Singh is inactive.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Activate the employee and refresh the preview.
+Expected Result: If the role is active and grants are valid, effective permissions are recalculated.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-33
+Test Case Name: Deactivate an assigned role.
+Preconditions: Sales Executive is assigned to an active employee.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Deactivate Sales Executive.
+Expected Result: The role becomes Inactive and assignments are kept.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-34
+Test Case Name: Verify zero effective permissions for employees assigned to that role.
+Preconditions: TC-33 is complete.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open an assigned employee's preview.
+Expected Result: The inactive role is shown, configured grants remain visible, and effective permissions are zero.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-35
+Test Case Name: Reactivate the role and verify recalculation.
+Preconditions: Sales Executive is inactive.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Activate the role and refresh the employee preview.
+Expected Result: Effective permissions are recalculated from the current grants.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-36
+Test Case Name: Verify an inactive employee with an inactive role.
+Preconditions: The employee and assigned role are both inactive.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the preview.
+Expected Result: Both inactive warnings are shown and effective permissions are zero.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-37
+Test Case Name: Verify an unassigned employee.
+Preconditions: Neha Sharma is unassigned.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the preview.
+Expected Result: Assigned Role is Unassigned, effective permissions are zero, and Assign Role is available.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-38
+Test Case Name: Verify a deleted employee cannot be previewed.
+Preconditions: An employee has been deleted.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open /SubUsers/ViewPermissions/{deletedUserId}.
+Expected Result: The preview is not shown. Existing not-found handling is used.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-39
+Test Case Name: Verify handling of an unavailable or inconsistent role assignment.
+Preconditions: A development fixture maps an employee to a missing or deleted role.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the preview.
+Expected Result: Effective permissions are zero, a configuration warning is shown, and the mapping is not repaired.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-40
+Test Case Name: Verify a valid direct permission dependency.
+Preconditions: The role grants Customers.View and Customers.Create.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the preview.
+Expected Result: Customers.Create is effective because View Customers is granted.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-41
+Test Case Name: Verify a valid multi-level permission dependency.
+Preconditions: The role grants Policies.View, Policies.Edit, Policies.ViewPremium, and Policies.EditPremium, plus Customers.View.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the preview.
+Expected Result: Policies.EditPremium is effective when every prerequisite is granted.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-42
+Test Case Name: Verify a missing prerequisite prevents effective access.
+Preconditions: Use a development fixture where Customers.Edit is granted and Customers.View is not.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the preview.
+Expected Result: Customers.Edit is configured but unavailable.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-43
+Test Case Name: Verify the missing prerequisite explanation.
+Preconditions: TC-42 is complete.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Read the Customers.Edit reason.
+Expected Result: The explanation names View Customers and does not use the raw code as the primary text.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-44
+Test Case Name: Verify unrelated valid permissions remain available.
+Preconditions: One granted permission is missing a prerequisite. Another granted permission has its prerequisites.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the preview.
+Expected Result: The unrelated valid permission stays effective.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-45
+Test Case Name: Verify obsolete permission codes are excluded.
+Preconditions: A development fixture stores a permission code that is not in the catalogue.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the preview.
+Expected Result: The obsolete code is not shown as an available permission and a warning is displayed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-46
+Test Case Name: Verify preview does not automatically correct stored grants.
+Preconditions: A role has a missing prerequisite or obsolete code.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open and refresh the preview, then inspect stored grants.
+Expected Result: Stored grants are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-47
+Test Case Name: Search by module name.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Search for Customers.
+Expected Result: Customer permissions remain visible and other modules are hidden.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-48
+Test Case Name: Search by permission display name.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Search for a permission display name.
+Expected Result: Matching permissions are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-49
+Test Case Name: Search by permission code.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Search for Customers.View.
+Expected Result: The matching permission is shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-50
+Test Case Name: Filter granted permissions.
+Preconditions: The employee has some effective permissions.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Choose Granted Permissions.
+Expected Result: Only effective permissions are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-51
+Test Case Name: Filter not-granted permissions.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Choose Not Granted Permissions.
+Expected Result: Only permissions absent from recognized role grants are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-52
+Test Case Name: Filter configured but unavailable permissions.
+Preconditions: The employee is inactive or a grant is missing a prerequisite.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Choose Configured but Unavailable.
+Expected Result: Only configured ineffective permissions are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-53
+Test Case Name: Combine search and filtering.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Search Customer and choose Granted Permissions.
+Expected Result: Only matching granted Customer permissions are shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-54
+Test Case Name: Reset filters.
+Preconditions: A search and status filter are active.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Click Reset filters.
+Expected Result: Search and status return to the full permission list.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-55
+Test Case Name: Verify no matching results behaviour.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Search for a value that matches nothing.
+Expected Result: A clean empty state is shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-56
+Test Case Name: Expand individual advanced sections.
+Preconditions: A module has advanced permissions.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Click Advanced for that module.
+Expected Result: The advanced section expands and shows read-only details.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-57
+Test Case Name: Expand all advanced sections.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Click Expand All.
+Expected Result: Every advanced section expands.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-58
+Test Case Name: Collapse all advanced sections.
+Preconditions: Advanced sections are expanded.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Click Collapse All.
+Expected Result: Every advanced section collapses.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-59
+Test Case Name: Verify overall counts remain unchanged during filtering.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Apply a search or status filter.
+Expected Result: Summary counts stay the same. The filtered result count changes.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-60
+Test Case Name: Verify the desktop, tablet and mobile layout.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Resize the browser to desktop, tablet, and mobile widths.
+Expected Result: The employee card, summary, and matrix remain usable.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-61
+Test Case Name: Verify AgencyAdmin can preview their employees.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open View Permissions for an employee of that agency.
+Expected Result: The preview opens.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-62
+Test Case Name: Verify Agent cannot access their own permission preview.
+Preconditions: An Agent is signed in.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open /SubUsers/ViewPermissions/{ownUserId}.
+Expected Result: Access is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-63
+Test Case Name: Verify Agent cannot preview another employee.
+Preconditions: An Agent is signed in.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open another employee's preview URL.
+Expected Result: Access is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-64
+Test Case Name: Verify SuperAdmin cannot access employee previews.
+Preconditions: SuperAdmin is signed in.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open an employee preview URL.
+Expected Result: Access is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-65
+Test Case Name: Verify anonymous access is rejected.
+Preconditions: No user is signed in.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open an employee preview URL.
+Expected Result: The user is sent to login or access is rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-66
+Test Case Name: Verify invalid employee identifiers are rejected.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open /SubUsers/ViewPermissions/0 and a non-numeric id if the route allows it.
+Expected Result: The request is rejected or returns to the listing.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-67
+Test Case Name: Verify Agency A cannot preview Agency B employees.
+Preconditions: Two agencies exist.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Sign in as Agency A and open Agency B's employee preview URL.
+Expected Result: The other agency's employee is not revealed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-68
+Test Case Name: Verify matching RoleIds across agencies remain isolated.
+Preconditions: Two agencies each have a role with the same RoleId value.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Preview an employee in each agency.
+Expected Result: Each preview uses that agency's own role grants.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-69
+Test Case Name: Verify direct URL manipulation does not bypass authorization.
+Preconditions: An unauthorized user is signed in.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Paste a valid preview URL.
+Expected Result: Authorization still rejects the request.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-70
+Test Case Name: Verify the preview contains no editable permission controls.
+Preconditions: The preview is open.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Inspect the matrix and page actions.
+Expected Result: There are no permission checkboxes, Select All, or Save Permissions controls.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-71
+Test Case Name: Verify opening the preview does not perform queries per permission.
+Preconditions: SQL tracing or logs are available in development.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open one employee preview.
+Expected Result: Queries stay bounded and do not run once per permission or module.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-72
+Test Case Name: Verify repeated resolution within one request avoids duplicate retrieval.
+Preconditions: A development request can resolve the same employee twice.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Trigger the preview request.
+Expected Result: The same agency and employee reuse the request-scoped result.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-73
+Test Case Name: Verify searching and filtering generate no database requests.
+Preconditions: The preview is open and the browser network tab is visible.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Search and change the status filter.
+Expected Result: No new permission database requests are sent.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-74
+Test Case Name: Verify the Sub Users listing does not resolve every employee's effective permissions.
+Preconditions: The listing has several employees.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Load the listing.
+Expected Result: The grid still uses the batched assignment lookup and does not calculate each employee's effective permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-75
+Test Case Name: Verify refreshing the preview retrieves current assignments.
+Preconditions: An employee's role is changed after the preview was opened.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Refresh the preview.
+Expected Result: The page shows the current assignment and grants.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-76
+Test Case Name: Verify database failure displays an unavailable state.
+Preconditions: A development tenant lookup can be made to fail.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open the preview.
+Expected Result: An unavailable error is shown. The page does not report Unassigned or Not Granted as a successful result.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-77
+Test Case Name: Verify preview does not modify assignment RowVersion.
+Preconditions: Record the assignment RowVersion.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open and refresh the preview.
+Expected Result: The assignment RowVersion is unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-78
+Test Case Name: Verify preview does not create permission audit entries.
+Preconditions: Record the latest AgencyPermissionAuditLog rows.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open, search, filter, and refresh the preview.
+Expected Result: No new permission audit rows are written.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-79
+Test Case Name: Verify existing Manage Permissions and Clone Role screens remain functional.
+Preconditions: AgencyAdmin is signed in.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Open Manage Permissions and Clone Role for a role.
+Expected Result: Both screens still show editable checkboxes and keep their existing save or create behaviour.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+Test Case ID: TC-80
+Test Case Name: Verify existing employee business accessibility remains unchanged.
+Preconditions: An Agent can sign in and open existing business pages.
+Test Data: Use the sample employees and roles in section 19.2 unless the case names other data.
+Steps:
+1. Sign in as the Agent and open customers, leads, or policies as before.
+Expected Result: Existing employee access is unchanged. Phase 09 does not enforce the previewed permissions.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+19.10 Developer database verification
+============================================================
+
+These queries are read-only. Do not retrieve password hashes, salts, or credentials.
+Catalogue definitions and dependency rules live in application code. SQL mappings alone do not reproduce every effective permission decision.
+
+Master database:
+
+-- Employee identity, agency membership, platform role, and status.
+SELECT UserId, AgencyId, Role, IsSubUser, IsActive, IsDeleted, Username
+FROM dbo.AgencyUsers
+WHERE UserId = @UserId;
+
+Tenant database:
+
+-- Current assignment.
+SELECT UserId, RoleId, AssignedByUserId, AssignedOn, ModifiedByUserId, ModifiedOn, RowVersion
+FROM dbo.AgencyUserRoles
+WHERE UserId = @UserId;
+
+-- Assigned role name and status.
+SELECT RoleId, RoleName, IsActive, IsDeleted, RowVersion
+FROM dbo.AgencyRoles
+WHERE RoleId = @RoleId;
+
+-- Stored permission grants and configured count.
+SELECT PermissionCode, GrantedByUserId, GrantedOn
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = @RoleId
+ORDER BY PermissionCode;
+
+SELECT COUNT(*) AS ConfiguredPermissionCount
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = @RoleId;
+
+-- Existing audit history for the role or employee.
+SELECT AuditLogId, RoleId, TargetUserId, ActionType, PermissionCode, ChangedByUserId, ChangedOn, ChangeSetId
+FROM dbo.AgencyPermissionAuditLog
+WHERE RoleId = @RoleId OR TargetUserId = @UserId
+ORDER BY ChangedOn DESC;
+
+How to compare stored grants with calculated effective permissions:
+1. Read the employee's Master status and agency membership.
+2. Read the tenant assignment and role status.
+3. Read stored grants.
+4. Ignore stored codes that are no longer in PermissionCatalog.
+5. If the employee is inactive, unassigned, or the role is inactive, missing, or deleted, effective permissions are zero.
+6. Otherwise a recognized grant is effective only when every prerequisite from PermissionDependencyResolver is also granted.
+7. Refresh the preview after a role permission change and confirm the page matches this calculation.
+
+Before-and-after example:
+- Before: Sales Executive grants Customers.View and Customers.Create. Rahul Patel is active. Both permissions are effective.
+- After: revoke Customers.Create and refresh. Customers.Create is Not Granted. Customers.View stays effective.
+- After: deactivate Sales Executive. Configured grants remain visible. Effective permissions become zero. Assignment RowVersion stays the same.
+
+============================================================
+19.12 Troubleshooting
+============================================================
+
+View Permissions action is missing
+- Confirm the signed-in user is AgencyAdmin.
+- Confirm the listing script is employee-permission or _subusers.min.js after a rebuild.
+- Confirm the employee row is present and not deleted.
+
+Assigned role is unavailable
+- Check AgencyUserRoles and AgencyRoles for the employee.
+- A missing or deleted role is shown as Unavailable and is not repaired automatically.
+
+Permission counts are incorrect
+- Confirm Total Available Permissions matches the current catalogue.
+- Confirm obsolete stored codes are excluded.
+- Confirm unsupported matrix cells are not counted.
+
+An employee displays zero effective permissions
+- Check whether the employee is inactive, unassigned, or assigned to an inactive, missing, or deleted role.
+- Check whether every granted permission is missing a prerequisite.
+
+Configured permissions appear unavailable
+- Read the tooltip. The role may be inactive, the employee may be inactive, or a prerequisite may be missing.
+
+Missing dependency warnings
+- Compare stored grants with PermissionCatalog prerequisites.
+- The preview does not add the missing grants. Update the role on Manage Permissions.
+
+Recently updated role permissions are not reflected
+- Refresh the preview. The page reads current grants on each request.
+- Confirm the role save succeeded.
+
+Advanced permissions are missing
+- Expand the module Advanced section or click Expand All.
+- Confirm the catalogue still registers those advanced permissions.
+
+Incorrect search or filter results
+- Clear search and reset filters.
+- Confirm the status filter matches Granted, Not Granted, or Configured but Unavailable.
+
+Tenant role assignment retrieval failure
+- The preview must show an unavailable error, not Unassigned.
+- Check tenant connectivity and the Phase 08 tables.
+
+JavaScript minification or browser caching issues
+- Rebuild so employee-permission-preview.min.js and _subusers.min.js are regenerated.
+- Hard-refresh the browser.

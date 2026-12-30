@@ -1,0 +1,177 @@
+@using InsuranceSys.Domain
+@model Insurancesys.web.Models.EmployeePermissionPreviewViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Constants.EmployeePermissions.PageTitle;
+}
+<!--begin::Subheader-->
+<div class="subheader py-2 py-lg-4 subheader-solid" id="kt_subheader">
+    <div class="container-fluid d-flex align-items-center justify-content-between flex-wrap flex-sm-nowrap">
+        <div class="d-flex align-items-center flex-wrap mr-1 justify-content-between w-100">
+            <div class="d-flex align-items-baseline mr-5">
+                <ul class="breadcrumb breadcrumb-transparent breadcrumb-dot font-weight-bold p-0 my-2 font-size-sm">
+                    <li class="breadcrumb-item">
+                        <a asp-controller="SubUsers" asp-action="SubUsersList" class="text-muted">Sub Users</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <h5 class="text-dark font-weight-bold my-2 mr-5">@ViewData["Title"]</h5>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-toolbar">
+                <a asp-controller="SubUsers" asp-action="SubUsersList" class="btn btn-light-primary font-weight-bolder">
+                    <i class="flaticon2-left-arrow-1 icon-sm"></i>
+                    Back to Sub Users
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+<!--end::Subheader-->
+
+<div class="d-flex flex-column-fluid">
+    <div class="container-fluid">
+        @if (Model.RetrievalFailed)
+        {
+            <div class="alert alert-custom alert-light-danger fade show mb-5" role="alert">
+                <div class="alert-icon"><i class="flaticon-warning"></i></div>
+                <div class="alert-text">@Model.RetrievalFailureMessage</div>
+            </div>
+        }
+        else
+        {
+            <div class="card card-custom gutter-b">
+                <div class="card-body py-5">
+                    <div class="d-flex flex-wrap justify-content-between">
+                        <div class="mb-3 mr-5">
+                            <div class="text-muted font-size-sm">Employee Name</div>
+                            <div class="font-weight-bolder font-size-h5 text-break">@Model.EmployeeDisplayName</div>
+                        </div>
+                        <div class="mb-3 mr-5">
+                            <div class="text-muted font-size-sm">Username</div>
+                            <div class="font-weight-bolder text-break">@Model.Username</div>
+                        </div>
+                        <div class="mb-3 mr-5">
+                            <div class="text-muted font-size-sm">Employee Status</div>
+                            @if (Model.EmployeeIsActive)
+                            {
+                                <span class="label font-weight-bold label-lg label-light-primary label-inline">Active</span>
+                            }
+                            else
+                            {
+                                <span class="label font-weight-bold label-lg label-light-danger label-inline">Inactive</span>
+                            }
+                        </div>
+                        <div class="mb-3 mr-5">
+                            <div class="text-muted font-size-sm">Assigned Role</div>
+                            @if (string.Equals(Model.AssignedRoleName, Constants.AgencyUserRoles.UnassignedLabel, StringComparison.Ordinal))
+                            {
+                                <span class="label font-weight-bold label-lg label-light-secondary label-inline text-muted">Unassigned</span>
+                            }
+                            else if (!Model.AssignedRoleIsActive)
+                            {
+                                <span class="label font-weight-bold label-lg label-light-warning label-inline">@Model.AssignedRoleName</span>
+                            }
+                            else
+                            {
+                                <span class="font-weight-bolder text-break">@Model.AssignedRoleName</span>
+                            }
+                        </div>
+                        <div class="mb-3 mr-5">
+                            <div class="text-muted font-size-sm">Role Status</div>
+                            @if (string.Equals(Model.AssignedRoleName, Constants.AgencyUserRoles.UnassignedLabel, StringComparison.Ordinal))
+                            {
+                                <span class="label font-weight-bold label-lg label-light-secondary label-inline text-muted">Unassigned</span>
+                            }
+                            else if (Model.AssignedRoleIsActive)
+                            {
+                                <span class="label font-weight-bold label-lg label-light-primary label-inline">Active</span>
+                            }
+                            else
+                            {
+                                <span class="label font-weight-bold label-lg label-light-warning label-inline">Inactive</span>
+                            }
+                        </div>
+                        <div class="mb-3">
+                            <div class="text-muted font-size-sm">Permission Source</div>
+                            <div class="font-weight-bolder">@Model.PermissionSource</div>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap mt-3">
+                        <a asp-controller="SubUsers" asp-action="AddEditSubUser" asp-route-id="@Model.EmployeeUserId" class="btn btn-light-primary font-weight-bolder mr-2 mb-2">
+                            Edit Employee
+                        </a>
+                        @if (Model.HasManageableRole && Model.AssignedRoleId is > 0)
+                        {
+                            <a asp-controller="AgencyRole"
+                               asp-action="ManagePermissions"
+                               asp-route-id="@Model.AssignedRoleId"
+                               class="btn btn-light-primary font-weight-bolder mr-2 mb-2"
+                               title="@Constants.EmployeePermissions.ManageRolePermissionsHelp">
+                                @Constants.EmployeePermissions.ManageRolePermissions
+                            </a>
+                            <span class="text-muted align-self-center mb-2">@Constants.EmployeePermissions.ManageRolePermissionsHelp</span>
+                        }
+                        else if (string.Equals(Model.AssignedRoleName, Constants.AgencyUserRoles.UnassignedLabel, StringComparison.Ordinal))
+                        {
+                            <a asp-controller="SubUsers" asp-action="AddEditSubUser" asp-route-id="@Model.EmployeeUserId" class="btn btn-light-primary font-weight-bolder mr-2 mb-2">
+                                @Constants.EmployeePermissions.AssignRole
+                            </a>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="alert alert-custom alert-light-primary fade show mb-5" role="alert">
+                <div class="alert-icon"><i class="flaticon-information"></i></div>
+                <div class="alert-text">@Constants.EmployeePermissions.PreviewNotice</div>
+            </div>
+            @foreach (var warning in Model.ConfigurationWarnings)
+            {
+                <div class="alert alert-custom alert-light-warning fade show mb-5" role="alert">
+                    <div class="alert-icon"><i class="flaticon-warning"></i></div>
+                    <div class="alert-text">@warning</div>
+                </div>
+            }
+
+            <div class="card card-custom gutter-b">
+                <div class="card-body py-5">
+                    <div class="d-flex flex-wrap">
+                        <div class="mr-8 mb-2">
+                            <span class="text-muted">Total Available Permissions:</span>
+                            <span class="font-weight-bolder">@Model.TotalPermissions</span>
+                        </div>
+                        <div class="mr-8 mb-2">
+                            <span class="text-muted">Granted Permissions:</span>
+                            <span class="font-weight-bolder">@Model.EffectivePermissionCount</span>
+                        </div>
+                        <div class="mr-8 mb-2">
+                            <span class="text-muted">Not Granted / Unavailable Permissions:</span>
+                            <span class="font-weight-bolder">@Model.UnavailablePermissionCount</span>
+                        </div>
+                        <div class="mr-8 mb-2">
+                            <span class="text-muted">Accessible Modules:</span>
+                            <span class="font-weight-bolder">@Model.AccessibleModuleCount of @Model.TotalModuleCount</span>
+                        </div>
+                        @if (Model.ConfiguredPermissionCount != Model.EffectivePermissionCount)
+                        {
+                            <div class="mb-2">
+                                <span class="text-muted">Configured Role Permissions:</span>
+                                <span class="font-weight-bolder">@Model.ConfiguredPermissionCount</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            @await Html.PartialAsync("~/Views/AgencyRole/_PermissionMatrix.cshtml", Model.PermissionMatrix)
+        }
+    </div>
+</div>
+
+@section Scripts {
+    @if (!Model.RetrievalFailed)
+    {
+        <script src="~/js/pages/subusersmaster/employee-permission-preview.min.js" asp-append-version="true"></script>
+    }
+}

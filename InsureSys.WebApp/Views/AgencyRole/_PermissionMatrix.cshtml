@@ -3,6 +3,7 @@
 @{
     var currentGroupKey = string.Empty;
     var columnCount = Model.StandardActions.Count + 2;
+    var isReadOnly = Model.IsReadOnly;
 }
 @functions {
     /// <summary>Matrix column caption. Create is shown as Add.</summary>
@@ -25,6 +26,12 @@
         string.IsNullOrWhiteSpace(permission.DependencyDescription)
             ? permission.Description
             : permission.Description + " " + permission.DependencyDescription;
+
+    /// <summary>Read-only preview tooltip that prefers the calculated source or reason.</summary>
+    private static string PreviewTitle(Insurancesys.web.Models.PermissionItemViewModel permission) =>
+        string.IsNullOrWhiteSpace(permission.PreviewExplanation)
+            ? PermissionTitle(permission)
+            : permission.PreviewExplanation;
 }
 <style>
     .permission-matrix-wrap {
@@ -85,17 +92,42 @@
         font-size: 0.85rem;
         font-weight: 600;
     }
+
+    .permission-preview-granted {
+        color: #1bc5bd;
+        font-size: 1.15rem;
+    }
+
+    .permission-preview-not-granted {
+        color: #f64e60;
+        font-size: 1.15rem;
+    }
+
+    .permission-preview-unavailable {
+        color: #ffa800;
+        font-size: 1.15rem;
+    }
 </style>
 <script type="application/json" id="permissionDependencyData">@Html.Raw(Model.DependencyMetadataJson)</script>
-<div class="alert alert-custom alert-light-danger fade show mb-5 @(Model.HasDependencyInconsistencies ? null : "d-none")" role="alert" id="permissionDependencyWarning">
-    <div class="alert-icon"><i class="flaticon-warning"></i></div>
-    <div class="alert-text">
-        @InsuranceSys.Domain.Constants.AgencyRoles.PermissionDependencyWarning
-        <button type="button" class="btn btn-sm btn-light-danger font-weight-bolder ml-3" id="btnResolveMissingDependencies">
-            @InsuranceSys.Domain.Constants.AgencyRoles.ResolveMissingDependencies
-        </button>
+@if (!isReadOnly)
+{
+    <div class="alert alert-custom alert-light-danger fade show mb-5 @(Model.HasDependencyInconsistencies ? null : "d-none")" role="alert" id="permissionDependencyWarning">
+        <div class="alert-icon"><i class="flaticon-warning"></i></div>
+        <div class="alert-text">
+            @InsuranceSys.Domain.Constants.AgencyRoles.PermissionDependencyWarning
+            <button type="button" class="btn btn-sm btn-light-danger font-weight-bolder ml-3" id="btnResolveMissingDependencies">
+                @InsuranceSys.Domain.Constants.AgencyRoles.ResolveMissingDependencies
+            </button>
+        </div>
     </div>
-</div>
+}
+else if (Model.HasDependencyInconsistencies)
+{
+    <div class="alert alert-custom alert-light-warning fade show mb-5" role="alert" id="permissionDependencyWarning">
+        <div class="alert-icon"><i class="flaticon-warning"></i></div>
+        <div class="alert-text">@InsuranceSys.Domain.Constants.EmployeePermissions.MissingDependencyWarning</div>
+    </div>
+}
 <div class="card card-custom">
     <div class="card-body">
         <div class="permission-toolbar mb-5">
@@ -105,6 +137,19 @@
                     <input type="text" class="form-control" id="txtPermissionSearch" placeholder="Search modules or permissions..." autocomplete="off" />
                     <span><i class="flaticon2-search-1 text-muted"></i></span>
                 </div>
+                @if (isReadOnly)
+                {
+                    <div class="mr-3 mb-2">
+                        <label class="sr-only" for="drpPermissionStatusFilter">Permission status</label>
+                        <select class="form-control" id="drpPermissionStatusFilter">
+                            <option value="all">All Permissions</option>
+                            <option value="granted">Granted Permissions</option>
+                            <option value="not-granted">Not Granted Permissions</option>
+                            <option value="unavailable">Configured but Unavailable</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-light-primary font-weight-bolder mr-2 mb-2" id="btnResetPermissionFilters">Reset filters</button>
+                }
                 <button type="button" class="btn btn-light-primary font-weight-bolder mr-2 mb-2" id="btnClearPermissionSearch">Clear search</button>
                 <button type="button" class="btn btn-light-primary font-weight-bolder mr-2 mb-2" id="btnExpandAllPermissions">
                     <i class="fas fa-chevron-down icon-sm"></i> Expand All
@@ -114,18 +159,28 @@
                 </button>
             </div>
             <div class="d-flex flex-wrap align-items-center">
-                <label class="checkbox mb-2 mr-5" for="chkSelectAllPermissions">
-                    <input type="checkbox" id="chkSelectAllPermissions" />
-                    <span></span>
-                    <span class="ml-2" id="permissionSelectAllLabel">Select All</span>
-                </label>
-                <div class="mb-2 mr-5">
-                    <span class="text-muted">Selected Permissions:</span>
-                    <span class="font-weight-bolder" id="permissionToolbarSelectedCount">@Model.SelectedCount of @Model.TotalPermissions</span>
-                </div>
-                <div class="mb-2 d-none" id="permissionToolbarUnsaved">
-                    <span class="label font-weight-bold label-lg label-light-warning label-inline">Unsaved changes</span>
-                </div>
+                @if (!isReadOnly)
+                {
+                    <label class="checkbox mb-2 mr-5" for="chkSelectAllPermissions">
+                        <input type="checkbox" id="chkSelectAllPermissions" />
+                        <span></span>
+                        <span class="ml-2" id="permissionSelectAllLabel">Select All</span>
+                    </label>
+                    <div class="mb-2 mr-5">
+                        <span class="text-muted">Selected Permissions:</span>
+                        <span class="font-weight-bolder" id="permissionToolbarSelectedCount">@Model.SelectedCount of @Model.TotalPermissions</span>
+                    </div>
+                    <div class="mb-2 d-none" id="permissionToolbarUnsaved">
+                        <span class="label font-weight-bold label-lg label-light-warning label-inline">Unsaved changes</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="mb-2 mr-5">
+                        <span class="text-muted">Effective Permissions:</span>
+                        <span class="font-weight-bolder">@Model.SelectedCount of @Model.TotalPermissions</span>
+                    </div>
+                }
                 <div class="mb-2 ml-auto text-muted d-none" id="permissionSearchCount"></div>
             </div>
             <div class="alert alert-custom alert-light-warning fade show mt-3 d-none" role="alert" id="permissionSearchEmpty">
@@ -140,14 +195,17 @@
                         @foreach (var action in Model.StandardActions)
                         {
                             <th class="permission-action-cell">
-                                <label class="checkbox checkbox-single justify-content-center mb-1" for="column-@action">
-                                    <input type="checkbox"
-                                           class="js-permission-column"
-                                           id="column-@action"
-                                           data-permission-action="@action"
-                                           aria-label="Select all @ColumnLabel(action) permissions" />
-                                    <span></span>
-                                </label>
+                                @if (!isReadOnly)
+                                {
+                                    <label class="checkbox checkbox-single justify-content-center mb-1" for="column-@action">
+                                        <input type="checkbox"
+                                               class="js-permission-column"
+                                               id="column-@action"
+                                               data-permission-action="@action"
+                                               aria-label="Select all @ColumnLabel(action) permissions" />
+                                        <span></span>
+                                    </label>
+                                }
                                 <div>@ColumnLabel(action)</div>
                             </th>
                         }
@@ -166,21 +224,34 @@
                     }
 
                     var advancedPanelId = "advanced-" + module.ModuleKey;
+                    var moduleEffectiveCount = module.StandardPermissions.Count(permission => permission.IsEffective)
+                        + module.AdvancedPermissions.Count(permission => permission.IsEffective);
+                    var modulePermissionCount = module.StandardPermissions.Count + module.AdvancedPermissions.Count;
                     <tr class="permission-module-row"
                         data-module-key="@module.ModuleKey"
                         data-module-name="@module.DisplayName">
                         <td class="permission-module-cell">
-                            <label class="checkbox mb-0 mr-2" for="module-@module.ModuleKey">
-                                <input type="checkbox"
-                                       class="js-permission-module"
-                                       id="module-@module.ModuleKey"
-                                       data-module-key="@module.ModuleKey"
-                                       aria-label="Select all @module.DisplayName permissions" />
-                                <span></span>
-                            </label>
+                            @if (!isReadOnly)
+                            {
+                                <label class="checkbox mb-0 mr-2" for="module-@module.ModuleKey">
+                                    <input type="checkbox"
+                                           class="js-permission-module"
+                                           id="module-@module.ModuleKey"
+                                           data-module-key="@module.ModuleKey"
+                                           aria-label="Select all @module.DisplayName permissions" />
+                                    <span></span>
+                                </label>
+                            }
                             <span class="mr-2"><i class="@module.IconClass text-primary"></i></span>
                             <span class="font-weight-bold" title="@module.Description">@module.DisplayName</span>
-                            <span class="permission-module-count ml-2 js-permission-module-count" data-module-key="@module.ModuleKey"></span>
+                            @if (isReadOnly)
+                            {
+                                <span class="permission-module-count ml-2">(@moduleEffectiveCount/@modulePermissionCount)</span>
+                            }
+                            else
+                            {
+                                <span class="permission-module-count ml-2 js-permission-module-count" data-module-key="@module.ModuleKey"></span>
+                            }
                         </td>
                         @foreach (var action in Model.StandardActions)
                         {
@@ -190,6 +261,42 @@
                                 {
                                     <span class="permission-unavailable" aria-hidden="true">—</span>
                                     <span class="sr-only">@module.DisplayName @ColumnLabel(action) is not available</span>
+                                }
+                                else if (isReadOnly)
+                                {
+                                    var previewClass = permission.PreviewStatus switch
+                                    {
+                                        "granted" => "permission-preview-granted",
+                                        "unavailable" => "permission-preview-unavailable",
+                                        _ => "permission-preview-not-granted"
+                                    };
+                                    var previewIcon = permission.PreviewStatus switch
+                                    {
+                                        "granted" => "fas fa-check",
+                                        "unavailable" => "fas fa-lock",
+                                        _ => "fas fa-times"
+                                    };
+                                    var previewLabel = permission.PreviewStatus switch
+                                    {
+                                        "granted" => "Granted",
+                                        "unavailable" => "Configured but unavailable",
+                                        _ => "Not granted"
+                                    };
+                                    <span class="js-permission-preview-item @previewClass"
+                                          title="@PreviewTitle(permission)"
+                                          data-toggle="tooltip"
+                                          data-permission-code="@permission.Code"
+                                          data-permission-name="@permission.DisplayName"
+                                          data-permission-description="@permission.Description"
+                                          data-module-key="@module.ModuleKey"
+                                          data-module-name="@module.DisplayName"
+                                          data-permission-action="@permission.Action"
+                                          data-permission-category="@permission.Category"
+                                          data-preview-status="@permission.PreviewStatus"
+                                          aria-label="@permission.DisplayName: @previewLabel">
+                                        <i class="@previewIcon" aria-hidden="true"></i>
+                                        <span class="sr-only">@previewLabel</span>
+                                    </span>
                                 }
                                 else
                                 {
@@ -227,6 +334,7 @@
                             }
                             else
                             {
+                                var advancedEffective = module.AdvancedPermissions.Count(permission => permission.IsEffective);
                                 <button type="button"
                                         class="btn btn-sm btn-light-primary js-permission-advanced"
                                         data-target="#@advancedPanelId"
@@ -234,7 +342,14 @@
                                         aria-expanded="false"
                                         aria-controls="@advancedPanelId">
                                     <i class="fas fa-chevron-down js-permission-advanced-icon"></i>
-                                    Advanced (@module.AdvancedPermissions.Count)
+                                    @if (isReadOnly)
+                                    {
+                                        <text>Advanced (@advancedEffective/@module.AdvancedPermissions.Count)</text>
+                                    }
+                                    else
+                                    {
+                                        <text>Advanced (@module.AdvancedPermissions.Count)</text>
+                                    }
                                 </button>
                             }
                         </td>
@@ -246,37 +361,84 @@
                             data-module-key="@module.ModuleKey"
                             data-module-name="@module.DisplayName">
                             <td colspan="@columnCount">
-                                <div class="font-weight-bold mb-3">@module.DisplayName.ToUpperInvariant() — Advanced Permissions</div>
+                                <div class="font-weight-bold mb-3">
+                                    @if (isReadOnly)
+                                    {
+                                        var advancedEffective = module.AdvancedPermissions.Count(permission => permission.IsEffective);
+                                        <text>@module.DisplayName.ToUpperInvariant() — Advanced Permissions (@advancedEffective/@module.AdvancedPermissions.Count)</text>
+                                    }
+                                    else
+                                    {
+                                        <text>@module.DisplayName.ToUpperInvariant() — Advanced Permissions</text>
+                                    }
+                                </div>
                                 <div class="row">
                                     @foreach (var permission in module.AdvancedPermissions)
                                     {
-                                        var checkboxId = CheckboxId(permission.Code);
                                         <div class="col-md-6 col-lg-4 mb-3 js-permission-advanced-item"
                                              data-permission-code="@permission.Code"
                                              data-permission-name="@permission.DisplayName"
                                              data-permission-description="@permission.Description"
                                              data-module-key="@module.ModuleKey"
-                                             data-module-name="@module.DisplayName">
-                                            <label class="checkbox @(permission.HasMissingDependencies ? "permission-missing-dependency" : null)"
-                                                   for="@checkboxId"
-                                                   title="@PermissionTitle(permission)"
-                                                   data-toggle="tooltip">
-                                                <input type="checkbox"
-                                                       class="js-permission-checkbox"
-                                                       id="@checkboxId"
-                                                       data-permission-code="@permission.Code"
-                                                       data-module-key="@module.ModuleKey"
-                                                       data-permission-action="@permission.Action"
-                                                       data-permission-category="@permission.Category"
-                                                       aria-label="@permission.DisplayName"
-                                                       @(permission.IsSelected ? "checked" : null) />
-                                                <span></span>
-                                                <span class="ml-2">@permission.DisplayName</span>
-                                            </label>
-                                            <div class="text-muted font-size-sm ml-8">@permission.Description</div>
-                                            @if (!string.IsNullOrWhiteSpace(permission.DependencyDescription))
+                                             data-module-name="@module.DisplayName"
+                                             data-preview-status="@permission.PreviewStatus">
+                                            @if (isReadOnly)
                                             {
-                                                <div class="text-muted font-size-sm ml-8">@permission.DependencyDescription</div>
+                                                var previewClass = permission.PreviewStatus switch
+                                                {
+                                                    "granted" => "permission-preview-granted",
+                                                    "unavailable" => "permission-preview-unavailable",
+                                                    _ => "permission-preview-not-granted"
+                                                };
+                                                var previewIcon = permission.PreviewStatus switch
+                                                {
+                                                    "granted" => "fas fa-check",
+                                                    "unavailable" => "fas fa-lock",
+                                                    _ => "fas fa-times"
+                                                };
+                                                var configuredLabel = permission.IsGrantedByRole ? "Granted" : "Not Granted";
+                                                var effectiveLabel = permission.IsEffective ? "Granted" : (permission.IsGrantedByRole ? "Unavailable" : "Not Granted");
+                                                <div class="js-permission-preview-item"
+                                                     title="@PreviewTitle(permission)"
+                                                     data-toggle="tooltip"
+                                                     data-permission-code="@permission.Code"
+                                                     data-permission-name="@permission.DisplayName"
+                                                     data-permission-description="@permission.Description"
+                                                     data-module-key="@module.ModuleKey"
+                                                     data-module-name="@module.DisplayName"
+                                                     data-preview-status="@permission.PreviewStatus">
+                                                    <span class="@previewClass mr-2"><i class="@previewIcon" aria-hidden="true"></i></span>
+                                                    <span class="font-weight-bold">@permission.DisplayName</span>
+                                                </div>
+                                                <div class="text-muted font-size-sm ml-8">@permission.Description</div>
+                                                <div class="text-muted font-size-sm ml-8">Configured = @configuredLabel</div>
+                                                <div class="text-muted font-size-sm ml-8">Effective = @effectiveLabel</div>
+                                                <div class="text-muted font-size-sm ml-8">@permission.PreviewExplanation</div>
+                                            }
+                                            else
+                                            {
+                                                var checkboxId = CheckboxId(permission.Code);
+                                                <label class="checkbox @(permission.HasMissingDependencies ? "permission-missing-dependency" : null)"
+                                                       for="@checkboxId"
+                                                       title="@PermissionTitle(permission)"
+                                                       data-toggle="tooltip">
+                                                    <input type="checkbox"
+                                                           class="js-permission-checkbox"
+                                                           id="@checkboxId"
+                                                           data-permission-code="@permission.Code"
+                                                           data-module-key="@module.ModuleKey"
+                                                           data-permission-action="@permission.Action"
+                                                           data-permission-category="@permission.Category"
+                                                           aria-label="@permission.DisplayName"
+                                                           @(permission.IsSelected ? "checked" : null) />
+                                                    <span></span>
+                                                    <span class="ml-2">@permission.DisplayName</span>
+                                                </label>
+                                                <div class="text-muted font-size-sm ml-8">@permission.Description</div>
+                                                @if (!string.IsNullOrWhiteSpace(permission.DependencyDescription))
+                                                {
+                                                    <div class="text-muted font-size-sm ml-8">@permission.DependencyDescription</div>
+                                                }
                                             }
                                         </div>
                                     }

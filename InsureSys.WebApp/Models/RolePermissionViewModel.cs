@@ -46,4 +46,7 @@ public sealed class RolePermissionViewModel
 
     /// <summary>Server-generated dependency metadata consumed by the permission matrix script.</summary>
     public string DependencyMetadataJson { get; init; } = "{}";
+
+    /// <summary>True when the matrix is rendered as a read-only employee preview.</summary>
+    public bool IsReadOnly { get; init; }
 }

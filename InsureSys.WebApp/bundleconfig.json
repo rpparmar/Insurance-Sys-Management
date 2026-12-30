@@ -273,5 +273,16 @@
       "renameLocals": true,
       "removeComments": true
     }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/subusersmaster/employee-permission-preview.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/subusersmaster/employee-permission-preview.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
   }
 ]
