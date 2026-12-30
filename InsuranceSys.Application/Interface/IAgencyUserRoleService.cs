@@ -52,6 +52,11 @@ namespace InsuranceSys.Application.Interface
         /// Returns Master UserIds currently mapped to the role.
         /// </summary>
         Task<IReadOnlyList<int>> GetAssignedUserIdsAsync(int roleId);
+
+        /// <summary>
+        /// Returns current mapping counts for the supplied role ids in one grouped tenant query.
+        /// </summary>
+        Task<IReadOnlyDictionary<int, int>> GetAssignedCountsByRoleIdsAsync(IReadOnlyCollection<int> roleIds);
         #endregion
     }
 }

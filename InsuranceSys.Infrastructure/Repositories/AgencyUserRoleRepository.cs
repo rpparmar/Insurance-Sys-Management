@@ -228,6 +228,32 @@ namespace InsuranceSys.Infrastructure.Repositories
         }
 
         /// <summary>
+        /// Counts current mappings for the supplied roles in one grouped query.
+        /// </summary>
+        public async Task<IReadOnlyDictionary<int, int>> GetAssignedCountsByRoleIdsAsync(IReadOnlyCollection<int> roleIds)
+        {
+            if (roleIds == null || roleIds.Count == 0)
+                return new Dictionary<int, int>();
+
+            var distinctIds = roleIds.Where(id => id > 0).Distinct().ToArray();
+            if (distinctIds.Length == 0)
+                return new Dictionary<int, int>();
+
+            return await ExecuteReadAsync(async context =>
+            {
+                var rows = await context.EFAgencyUserRoles
+                    .AsNoTracking()
+                    .Where(assignment => distinctIds.Contains(assignment.RoleId))
+                    .GroupBy(assignment => assignment.RoleId)
+                    .Select(group => new { RoleId = group.Key, Count = group.Count() })
+                    .ToListAsync()
+                    .ConfigureAwait(false);
+
+                return (IReadOnlyDictionary<int, int>)rows.ToDictionary(row => row.RoleId, row => row.Count);
+            }).ConfigureAwait(false);
+        }
+
+        /// <summary>
         /// Returns employee ids currently mapped to the role.
         /// </summary>
         public async Task<IReadOnlyList<int>> GetAssignedUserIdsAsync(int roleId)

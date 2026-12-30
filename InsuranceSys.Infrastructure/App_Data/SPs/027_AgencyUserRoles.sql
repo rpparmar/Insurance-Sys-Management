@@ -1,5 +1,5 @@
 -- Phase 08: one current agency role assignment per employee.
--- Creates dbo.AgencyUserRoles when it is missing and refreshes dbo.AgencyRole_GetAll so the Roles listing returns AssignedEmployees.
+-- Creates dbo.AgencyUserRoles when it is missing.
 -- Requires dbo.AgencyRoles from 024_AgencyRoles.sql and dbo.AgencyPermissionAuditLog from 026_AgencyRolePermissions.sql.
 -- Run 024, then 025, then 026, then this script on every existing tenant database.
 -- Idempotent. Safe to re-run. Does not assign roles. Startup does not execute this script.
@@ -8,6 +8,13 @@
 IF OBJECT_ID(N'dbo.AgencyRoles', N'U') IS NULL
 BEGIN
     RAISERROR(N'027_AgencyUserRoles.sql requires dbo.AgencyRoles. Run 024_AgencyRoles.sql first.', 16, 1);
+    RETURN;
+END
+GO
+
+IF OBJECT_ID(N'dbo.AgencyRolePermissions', N'U') IS NULL
+BEGIN
+    RAISERROR(N'027_AgencyUserRoles.sql requires dbo.AgencyRolePermissions. Run 026_AgencyRolePermissions.sql first.', 16, 1);
     RETURN;
 END
 GO
@@ -133,77 +140,5 @@ IF OBJECT_ID(N'dbo.AgencyUserRoles', N'U') IS NOT NULL
 BEGIN
     ALTER TABLE dbo.AgencyUserRoles
         ADD CONSTRAINT DF_AgencyUserRoles_AssignedOn DEFAULT (GETUTCDATE()) FOR AssignedOn;
-END
-GO
-
-CREATE OR ALTER PROCEDURE [dbo].[AgencyRole_GetAll]
-	@PageNumber INT,
-	@PageSize INT,
-	@SearchTerm nvarchar(100) = N'',
-	@SortExp nvarchar(50) = N'RoleName ASC'
-AS
-BEGIN
-	SET NOCOUNT ON;
-
-	IF @PageNumber IS NULL OR @PageNumber < 0 SET @PageNumber = 0;
-	IF @PageSize IS NULL OR @PageSize < 1 SET @PageSize = 10;
-
-	DECLARE @SortToken nvarchar(50) = UPPER(LTRIM(RTRIM(ISNULL(@SortExp, N''))));
-	DECLARE @SortName nvarchar(50) = LEFT(@SortToken, CHARINDEX(N' ', @SortToken + N' ') - 1);
-	DECLARE @SortDir nvarchar(4) = CASE WHEN RIGHT(RTRIM(@SortToken), 4) = N'DESC' THEN N'DESC' ELSE N'ASC' END;
-	DECLARE @OrderBy nvarchar(80) = CASE @SortName
-		WHEN N'ROLENAME' THEN N'RoleName'
-		WHEN N'DESCRIPTION' THEN N'Description'
-		WHEN N'ISACTIVE' THEN N'IsActive'
-		ELSE N''
-	END;
-	IF @OrderBy = N''
-		SET @OrderBy = N'RoleName ASC, RoleId ASC';
-	ELSE
-		SET @OrderBy = @OrderBy + N' ' + @SortDir + N', RoleId ASC';
-
-	DECLARE @sql nvarchar(max);
-	DECLARE @params nvarchar(max) = N'@PageNumber INT, @PageSize INT, @SearchTerm nvarchar(100)';
-
-	SELECT COUNT(*) AS TotalRecords
-	FROM dbo.AgencyRoles
-	WHERE ISNULL(IsDeleted, 0) = 0
-		AND (
-			@SearchTerm IS NULL
-			OR LEN(LTRIM(RTRIM(@SearchTerm))) = 0
-			OR RoleName LIKE N'%' + @SearchTerm + N'%'
-			OR Description LIKE N'%' + @SearchTerm + N'%'
-		);
-
-	SET @sql = N'
-	SELECT
-		r.RoleId,
-		r.RoleName,
-		r.Description,
-		r.IsActive,
-		r.RowVersion,
-		ISNULL(assigned.AssignedEmployees, 0) AS AssignedEmployees
-	FROM dbo.AgencyRoles AS r
-	LEFT JOIN (
-		SELECT RoleId, COUNT(*) AS AssignedEmployees
-		FROM dbo.AgencyUserRoles
-		GROUP BY RoleId
-	) AS assigned ON assigned.RoleId = r.RoleId
-	WHERE ISNULL(r.IsDeleted, 0) = 0
-		AND (
-			@SearchTerm IS NULL
-			OR LEN(LTRIM(RTRIM(@SearchTerm))) = 0
-			OR r.RoleName LIKE N''%'' + @SearchTerm + N''%''
-			OR r.Description LIKE N''%'' + @SearchTerm + N''%''
-		)
-	ORDER BY ' + @OrderBy + N'
-	OFFSET @PageNumber ROWS FETCH NEXT @PageSize ROWS ONLY';
-
-	EXEC sp_executesql
-		@sql,
-		@params,
-		@PageNumber = @PageNumber,
-		@PageSize = @PageSize,
-		@SearchTerm = @SearchTerm;
 END
 GO

@@ -1059,7 +1059,7 @@ Assigned role cannot be deleted
 - If a deleted employee left a stale mapping, run assignment cleanup, then retry delete.
 
 Incorrect employee assignment counts
-- Confirm 027 updated AgencyRole_GetAll.
+- Confirm AgencyRole_GetAll is unchanged and the listing adds Assigned Employees after the page returns.
 - Counts include mappings retained for inactive employees.
 
 Missing assignment audit history

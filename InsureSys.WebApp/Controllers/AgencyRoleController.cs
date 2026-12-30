@@ -21,6 +21,7 @@ namespace Insurancesys.web.Controllers
         private readonly IAgencyRoleService _agencyRoleService;
         private readonly IAgencyRolePermissionService _agencyRolePermissionService;
         private readonly IAgencyUserRoleAssignmentService _assignmentService;
+        private readonly IAgencyUserRoleService _agencyUserRoleService;
 
         /// <summary>
         /// Creates the controller with the tenant role, role-permission, and employee assignment services.
@@ -28,11 +29,13 @@ namespace Insurancesys.web.Controllers
         public AgencyRoleController(
             IAgencyRoleService agencyRoleService,
             IAgencyRolePermissionService agencyRolePermissionService,
-            IAgencyUserRoleAssignmentService assignmentService)
+            IAgencyUserRoleAssignmentService assignmentService,
+            IAgencyUserRoleService agencyUserRoleService)
         {
             _agencyRoleService = agencyRoleService;
             _agencyRolePermissionService = agencyRolePermissionService;
             _assignmentService = assignmentService;
+            _agencyUserRoleService = agencyUserRoleService;
         }
 
         #region Public API Endpoints
@@ -54,6 +57,7 @@ namespace Insurancesys.web.Controllers
         {
             var result = await DataTableHelper.BuildGridResponseAsync(Request, _agencyRoleService.GetAllAsync);
             EncodeListingRowVersions(result);
+            await AttachAssignedEmployeeCountsAsync(result);
             return Json(result);
         }
 
@@ -415,6 +419,28 @@ namespace Insurancesys.web.Controllers
         {
             TempData["RowsAffected"] = 0;
             TempData["Message"] = Constants.AlertMessages.MsgNoRecords;
+        }
+
+        /// <summary>
+        /// Adds Assigned Employees for the current page in one grouped tenant query.
+        /// </summary>
+        private async Task AttachAssignedEmployeeCountsAsync(DataTableResponse result)
+        {
+            var roleIds = result.data
+                .Select(row => row.TryGetValue("RoleId", out var value) && int.TryParse(Convert.ToString(value), out var roleId) ? roleId : 0)
+                .Where(roleId => roleId > 0)
+                .Distinct()
+                .ToArray();
+
+            IReadOnlyDictionary<int, int> counts = roleIds.Length == 0
+                ? new Dictionary<int, int>()
+                : await _agencyUserRoleService.GetAssignedCountsByRoleIdsAsync(roleIds);
+
+            foreach (var row in result.data)
+            {
+                var roleId = row.TryGetValue("RoleId", out var value) && int.TryParse(Convert.ToString(value), out var parsed) ? parsed : 0;
+                row["AssignedEmployees"] = roleId > 0 && counts.TryGetValue(roleId, out var count) ? count : 0;
+            }
         }
 
         /// <summary>
