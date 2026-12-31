@@ -11,11 +11,11 @@ public sealed class PermissionCacheOptions
     public const string SectionName = PermissionCacheConstants.SectionName;
 
     /// <summary>
-    /// Requested activation switch. Reuse stays off unless this is true and Provider is Memory.
+    /// Requested activation switch. Reuse stays off unless this is true and Provider is Memory or Redis.
     /// </summary>
     public bool Enabled { get; set; }
 
-    /// <summary>Provider name. Supported values are Memory and Disabled.</summary>
+    /// <summary>Provider name. Supported values are Memory, Redis and Disabled.</summary>
     public string Provider { get; set; } = PermissionCacheConstants.DisabledProvider;
 
     /// <summary>Maximum number of permission cache entries.</summary>

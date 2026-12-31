@@ -82,8 +82,7 @@ namespace Insurancesys.web
                 .AddXmlSerializerFormatters();
             //.AddRazorRuntimeCompilation(); // Optional - allows cshtml runtime updates (dev)
 
-            builder.Services.AddDistributedMemoryCache();
-            builder.Services.AddMemoryCache();
+            var cacheSelection = builder.Services.AddConfiguredCaches(builder.Configuration, builder.Environment.EnvironmentName, builder.Environment.ContentRootPath);
             builder.Services.AddHttpContextAccessor();
 
             builder.Services.AddSession(options =>
@@ -223,6 +222,8 @@ namespace Insurancesys.web
                 .CreateLogger();
             #endregion
 
+            Log.Information(CacheRegistration.StartupMessage, cacheSelection.Provider, cacheSelection.PermissionProvider, cacheSelection.Enabled);
+
             #region Object storage startup validation
             // Resolve validated options after the SQL sink is active so a missing key fails with a named message.
             // Access keys are never logged.
@@ -271,9 +272,7 @@ namespace Insurancesys.web
             // JWT token generation service (singleton — stateless, uses IConfiguration)
             builder.Services.AddSingleton<JwtService>();
 
-            // Tenant infrastructure (Singleton for cache, Scoped for per-request components)
-            builder.Services.AddSingleton<ITenantConnectionCache, TenantConnectionCache>();
-            builder.Services.AddScoped<ITenantConnectionResolver, TenantConnectionResolver>();
+            // Scoped tenant database providers share the configured resolver.
 
             // Connection providers (Scoped - one per request, tenant-aware)
             builder.Services.AddScoped<IEFdbContextProvider, EFdbContextProvider>();
@@ -310,14 +309,6 @@ namespace Insurancesys.web
                 });
             builder.Services.AddSingleton(serviceProvider =>
                 serviceProvider.GetRequiredService<IOptions<PermissionCacheOptions>>().Value);
-            builder.Services.AddSingleton<IPermissionCacheStore>(serviceProvider =>
-            {
-                var options = serviceProvider.GetRequiredService<PermissionCacheOptions>();
-                if (string.Equals(options.Provider, PermissionCacheConstants.MemoryProvider, StringComparison.OrdinalIgnoreCase))
-                    return new MemoryPermissionCacheStore(options);
-
-                return new DisabledPermissionCacheStore();
-            });
             builder.Services.AddScoped<IPermissionCacheCoordinator, PermissionCacheCoordinator>();
             builder.Services.AddScoped<IPermissionCacheTenantBinding, PermissionCacheTenantBinding>();
             builder.Services.AddScoped<ISignedInAgencyAccessor, SignedInAgencyAccessor>();

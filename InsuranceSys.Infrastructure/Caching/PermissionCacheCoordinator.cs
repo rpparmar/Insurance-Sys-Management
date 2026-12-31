@@ -7,7 +7,7 @@ using InsuranceSys.Domain.Permissions;
 namespace InsuranceSys.Infrastructure.Caching
 {
     /// <summary>
-    /// Validates permission cache keys and snapshots. Cross-request reuse requires Memory mode and a verified tenant binding.
+    /// Validates permission cache keys and snapshots. Cross-request reuse requires an enabled store and a verified tenant binding.
     /// </summary>
     public sealed class PermissionCacheCoordinator : IPermissionCacheCoordinator
     {
@@ -33,7 +33,8 @@ namespace InsuranceSys.Infrastructure.Caching
         public bool IsCrossRequestReuseEnabled =>
             PermissionCacheConstants.AllowCrossRequestReuse
             && _options.Enabled
-            && string.Equals(_options.Provider, PermissionCacheConstants.MemoryProvider, StringComparison.OrdinalIgnoreCase)
+            && (string.Equals(_options.Provider, PermissionCacheConstants.MemoryProvider, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(_options.Provider, PermissionCacheConstants.RedisProvider, StringComparison.OrdinalIgnoreCase))
             && !string.IsNullOrWhiteSpace(_tenantBinding.RoutingIdentity);
 
         /// <inheritdoc />
