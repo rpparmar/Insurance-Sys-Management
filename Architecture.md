@@ -361,15 +361,13 @@ Each attempt writes one `CustomerNotificationLog` row per customer, policy, chan
 
 ### Caching
 
-- **Tenant connection strings** are cached using `IMemoryCache` via `TenantConnectionCache` (registered as Singleton)
-- Cache key pattern: `tenant_conn_{agencyId}`
-- Sliding expiration: 15 minutes, absolute expiration: 60 minutes (configurable in `appsettings.json` → `TenantCache`)
-- Cache is invalidated when an agency is deactivated or credentials change
-- Designed behind `ITenantConnectionCache` interface for future swap to Redis when scaling to multiple instances
-- **Permission snapshots** use a separate dedicated cache. They do not share `TenantConnectionCache` or the application `IMemoryCache`
-- `PermissionCache` defaults to `Enabled = false` and `Provider = Disabled`. Capacity is 2,000 entries. Absolute expiry is 5 minutes. There is no sliding expiry
-- Supported providers in this phase are Memory and Disabled. Redis is not installed and is not claimed
-- Cross-request reuse stays off by default. Phase 11B connects the live resolver to the cache only when `PermissionCache:Enabled` is true and `Provider` is Memory. A warm request still verifies Master membership, tenant routing, and current assignment versions before it reuses grants or overrides
+Startup selects one singleton `ITenantConnectionCache` and one scoped resolver. Missing `Caching:Provider` means Memory. Selecting Redis requires a restart and shared deployment prerequisites. See [Configuration-driven caching](Developer%20Guide/Configuration_Driven_Caching_Guide.txt) for setup, costs, rollback and 65 pending checks.
+
+- Memory keeps `TenantConnectionCache`, high-priority `tenant_conn_{agencyId}`, 15-minute sliding and 60-minute absolute expiry, and local distributed session. Existing Memory hits do not query Master for ordinary resolution.
+- Redis uses a separate scoped resolver. Read the agency pointer and protected candidate, then verify active, non-deleted Master routing with the same SQL builder. Never use Redis to establish authority. Permission binding rejects a mismatch. Normal resolution may return the authoritative replacement. Even a warm hit costs one Master read.
+- A random pointer observed before SQL must still match at publication. Only an atomic pointer swap exposes the new expiring value. Invalidation unlinks one pointer. Stale in-flight candidates expire out of reach. A failed unlink or restored pointer cannot bypass Master. Drain existing requests before remapping databases.
+- Global Redis shares session through the default distributed cache. Explicit permission-only Redis keeps sessions local. Configure the optional external key directory and matching discriminator together or keep existing Data Protection defaults.
+- Permission reuse remains off by default. The dedicated Memory store retains its 2,000-entry bound. Explicit Redis protects the same versioned snapshots with the existing five-minute absolute policy. Neither provider replaces current membership, verified routing, live version reads or post-read consistency checks. Keep reuse off until regression verification.
 
 ### Encryption & Security
 
@@ -500,7 +498,7 @@ All service registrations are in `Program.cs → RegisterDependency()`. When add
 
 Key registrations:
 - `JwtService` — **Singleton** (stateless, uses IConfiguration)
-- `ITenantConnectionCache` — **Singleton** (thread-safe IMemoryCache wrapper)
+- `ITenantConnectionCache` — **Singleton** (Memory by default or protected Redis)
 - `ITenantConnectionResolver` — **Scoped** (uses MasterDbContext which is scoped)
 - `IEFdbContextProvider`, `ISqlConnectionProvider`, `IAdoNetDBContext` — **Scoped** (one per request, tenant-aware)
 - `MasterDbContext` — **Scoped** via `AddDbContext` (Master DB operations, EF retry on failure enabled)
@@ -799,7 +797,7 @@ Three compact snapshots are defined:
 
 Effective access is still computed in the request by `EmployeePermissionCalculator`. The shared cache never stores a principal, `HttpContext`, scoped service, EF entity, connection, personal DTO, rendered HTML, preview view model, catalogue copy, or per-user effective result.
 
-`IPermissionCacheStore` is the async store contract. `MemoryPermissionCacheStore` uses a dedicated `MemoryCache` with `SizeLimit` equal to `PermissionCache:Capacity` and absolute expiry only. `DisabledPermissionCacheStore` is the default. `PermissionCacheKeyFactory` and `PermissionCacheCoordinator` live in Infrastructure. The coordinator validates metadata. Reuse is active only when `PermissionCacheConstants.AllowCrossRequestReuse` is true, `PermissionCache:Enabled` is true, `Provider` is Memory, and the current tenant routing identity is verified. Redis is not present.
+`IPermissionCacheStore` is the async store contract. `MemoryPermissionCacheStore` uses a dedicated `MemoryCache` with `SizeLimit` equal to `PermissionCache:Capacity` and absolute expiry only. `DisabledPermissionCacheStore` is the default. `PermissionCacheKeyFactory` and `PermissionCacheCoordinator` live in Infrastructure. The coordinator validates metadata. Reuse is active only when `PermissionCacheConstants.AllowCrossRequestReuse` is true, `PermissionCache:Enabled` is true, `Provider` is Memory or Redis, and the current tenant routing identity is verified.
 
 Key composition is environment, application namespace `InsureSysManagement`, format version `2`, `PermissionCatalog.Version`, trusted agency id, tenant id, tenant generation, tenant routing identity, snapshot kind, employee or role id, assignment RowVersion hex, role RowVersion hex, and OverrideRevision. RowVersion bytes are encoded with `Convert.ToHexString`. The routing identity is a SHA-256 fingerprint of the current Master database server and database name. Connection strings are never included. A payload with the wrong agency, catalogue version, format version, routing identity, kind, or token is ignored.
 

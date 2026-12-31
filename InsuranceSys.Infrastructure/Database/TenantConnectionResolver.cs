@@ -14,7 +14,8 @@ namespace InsuranceSys.Infrastructure.Database
     public class TenantConnectionResolver : ITenantConnectionResolver
     {
         private readonly ITenantConnectionCache _cache;
-        private readonly MasterDbContext _masterDb;
+        /// <summary>Scoped Master authority for route verification.</summary>
+        protected MasterDbContext MasterDatabase { get; }
         private readonly IConfiguration _configuration;
         private readonly ILogger<TenantConnectionResolver> _logger;
         private const string MasterConnection = "MasterConnection";
@@ -33,7 +34,7 @@ namespace InsuranceSys.Infrastructure.Database
             ILogger<TenantConnectionResolver> logger)
         {
             _cache = cache;
-            _masterDb = masterDb;
+            MasterDatabase = masterDb;
             _configuration = configuration;
             _logger = logger;
         }
@@ -44,7 +45,7 @@ namespace InsuranceSys.Infrastructure.Database
         /// <param name="agencyId">The unique identifier of the agency (tenant).</param>
         /// <returns>The resolved connection string pointing to the tenant's database.</returns>
         /// <exception cref="InvalidOperationException">Thrown when the agency is inactive, not found, or master connection string is missing.</exception>
-        public async Task<string> GetConnectionStringAsync(int agencyId)
+        public virtual async Task<string> GetConnectionStringAsync(int agencyId)
         {
             var cached = await _cache.GetConnectionStringAsync(agencyId);
             if (cached != null)
@@ -55,7 +56,7 @@ namespace InsuranceSys.Infrastructure.Database
 
             //_logger.LogInformation("Cache miss for AgencyId {AgencyId}. Resolving connection string in real-time from Master DB.", agencyId);
 
-            var tenant = await _masterDb.AgencyDetails
+            var tenant = await MasterDatabase.AgencyDetails
                 .AsNoTracking()
                 .FirstOrDefaultAsync(t => t.AgencyId == agencyId && t.IsActive);
 
@@ -86,12 +87,12 @@ namespace InsuranceSys.Infrastructure.Database
         /// <summary>
         /// Confirms the Master agency is active and that a cached connection still matches that registration.
         /// </summary>
-        public async Task<string?> GetVerifiedTenantRoutingIdentityAsync(int agencyId)
+        public virtual async Task<string?> GetVerifiedTenantRoutingIdentityAsync(int agencyId)
         {
             if (agencyId <= 0)
                 return null;
 
-            var tenant = await _masterDb.AgencyDetails
+            var tenant = await MasterDatabase.AgencyDetails
                 .AsNoTracking()
                 .FirstOrDefaultAsync(item => item.AgencyId == agencyId && item.IsActive && !item.IsDeleted)
                 .ConfigureAwait(false);
@@ -110,7 +111,8 @@ namespace InsuranceSys.Infrastructure.Database
             return CreateRoutingIdentity(tenant.DatabaseServer, tenant.DatabaseName);
         }
 
-        private string BuildTenantConnectionString(int agencyId, string databaseName, string? databaseServer)
+        /// <summary>Applies the same tenant catalog, server and pool policy for both stores.</summary>
+        protected string BuildTenantConnectionString(int agencyId, string databaseName, string? databaseServer)
         {
             var masterConnStr = _configuration.GetConnectionString(MasterConnection)
                 ?? throw new InvalidOperationException("MasterConnection not configured.");
@@ -133,7 +135,8 @@ namespace InsuranceSys.Infrastructure.Database
             return builder.ConnectionString;
         }
 
-        private static string CreateRoutingIdentity(string? databaseServer, string databaseName)
+        /// <summary>Computes the existing routing fingerprint for permission binding.</summary>
+        protected static string CreateRoutingIdentity(string? databaseServer, string databaseName)
         {
             var material = $"{databaseServer?.Trim() ?? string.Empty}|{databaseName.Trim()}";
             var hash = SHA256.HashData(Encoding.UTF8.GetBytes(material));

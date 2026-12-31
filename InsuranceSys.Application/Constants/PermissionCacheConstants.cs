@@ -13,6 +13,9 @@ public static class PermissionCacheConstants
     /// <summary>In-process memory provider name.</summary>
     public const string MemoryProvider = DomainConstants.PermissionCache.MemoryProvider;
 
+    /// <summary>Explicit shared permission snapshot provider.</summary>
+    public const string RedisProvider = "Redis";
+
     /// <summary>No-op provider name.</summary>
     public const string DisabledProvider = DomainConstants.PermissionCache.DisabledProvider;
 
@@ -35,7 +38,7 @@ public static class PermissionCacheConstants
     public const string DefaultTenantGeneration = DomainConstants.PermissionCache.DefaultTenantGeneration;
 
     /// <summary>
-    /// Cross-request reuse is allowed when configuration enables the Memory provider.
+    /// Cross-request reuse is allowed when configuration enables an approved snapshot provider.
     /// The default configuration keeps reuse off.
     /// </summary>
     public const bool AllowCrossRequestReuse = true;
