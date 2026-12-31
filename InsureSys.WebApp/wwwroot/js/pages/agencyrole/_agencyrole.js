@@ -135,9 +135,6 @@ const columnsConfig = [
 $(function () {
 	if (!globalvar.IsformView) {
 		initDataTable();
-		$("#txtSearch").on("keyup", function () {
-			initDataTable();
-		});
 		bindAgencyRoleLifecycleActions();
 	}
 
@@ -149,6 +146,7 @@ $(function () {
 
 function initDataTable() {
 	LoadGridData({
+		searchSelector: "#txtSearch",
 		tableId: "#dt_agencyRoles",
 		url: globalvar.listingURL,
 		columns: columnsConfig,
@@ -248,6 +246,7 @@ function postAgencyRoleLifecycle(url, payload, afterDelete) {
 		return;
 
 	agencyRoleLifecycleBusy = true;
+	var refresh;
 	setAgencyRoleActionsDisabled(true);
 
 	var token = $('input[name="__RequestVerificationToken"]').val();
@@ -261,18 +260,22 @@ function postAgencyRoleLifecycle(url, payload, afterDelete) {
 			if (response && response.success) {
 				toastr.success(message);
 				refreshAgencyRoleGrid(afterDelete);
+				refresh = LoadGridData.whenSettled("#dt_agencyRoles");
 				return;
 			}
 
 			toastr.error(message);
 			refreshAgencyRoleGrid(false);
+			refresh = LoadGridData.whenSettled("#dt_agencyRoles");
 		},
 		error: function () {
 			toastr.error(afterDelete ? "Unable to delete the role." : "Unable to update the role status.");
 		},
 		complete: function () {
-			agencyRoleLifecycleBusy = false;
-			setAgencyRoleActionsDisabled(false);
+			Promise.resolve(refresh).then(function () {
+				agencyRoleLifecycleBusy = false;
+				setAgencyRoleActionsDisabled(false);
+			});
 		}
 	});
 }

@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Listing grid regression</title>
+<!-- Open locally after building. Uses repository assets and never sends a request. -->
+<base href="../InsureSys.WebApp/wwwroot/">
+<link rel="stylesheet" href="css/listing-grid-loading.css">
+<pre id="result">Running…</pre>
+<input id="query" aria-label="Search">
+<div class="dt-listing-host" id="host">
+    <div class="dt-listing-overlay" aria-hidden="true">Loading</div>
+    <table id="grid"><thead><tr><th>Name</th></tr></thead></table>
+</div>
+<script src="assets/plugins/global/plugins.bundle.min.js"></script>
+<script>
+    // DataTables' theme hooks normally come from the layout.
+    window.KTUtil = { isRTL: () => false };
+    window.KTApp = { initAbsoluteDropdown: () => {} };
+</script>
+<script src="assets/plugins/custom/datatables/datatables.bundle.min.js"></script>
+<script src="js/_genericDTBinder.min.js"></script>
+<script>
+    const result = document.querySelector("#result");
+    const requests = [];
+    const expect = (value, message) => { if (!value) throw Error(message); };
+    const busy = () => $("#host").hasClass("is-loading");
+    const completion = () => LoadGridData.whenSettled("#grid");
+    const respond = (index, name) => requests[index].resolve({
+        iTotalRecords: 1, iTotalDisplayRecords: 1, data: [{ name: name }]
+    });
+    $.ajax = function (options) {
+        expect(options.async && options.type === "POST", "Expected an asynchronous POST");
+        const deferred = $.Deferred();
+        requests.push(deferred);
+        // Simulate a transport that still delivers a late response after abort.
+        return deferred.promise({ abort: function () {} });
+    };
+    async function run() {
+        LoadGridData({
+            tableId: "#grid", url: "/mock", columns: [{ data: "name" }],
+            extraParams: [{ name: "searchText", value: "" }], searchSelector: "#query",
+            loadingHostSelector: "#host", scrollX: false, scrollY: "240px"
+        });
+        const api = $("#grid").DataTable();
+        expect(api.settings()[0].oScroll.sY === "240px" && !api.settings()[0].oScroll.sX, "Scroll options lost");
+        const first = completion();
+        expect(busy() && requests.length === 1, "Missing initial loader");
+        api.ajax.reload();
+        expect(await first === "superseded", "Old request still active");
+        respond(1, "latest");
+        respond(0, "late");
+        expect(await completion() === "success" && !busy(), "Draw did not settle");
+        expect($("#grid tbody").text() === "latest" && requests.length === 2, "Stale or duplicate draw");
+        $("#query").val("a").trigger("input").val("ab").trigger("input");
+        const search = completion();
+        await new Promise(resolve => setTimeout(resolve, 450));
+        expect(requests.length === 3 && busy(), "Search debounce failed");
+        requests[2].reject({ status: 500 }, "error");
+        expect(await search === "failed" && !busy(), "Failure did not settle");
+        api.ajax.reload();
+        const pending = completion();
+        api.destroy();
+        respond(3, "destroyed");
+        expect(await pending === "cancelled" && !busy(), "Destroy did not cancel");
+    }
+    run().then(() => { document.title = result.textContent = "PASS listing lifecycle"; })
+        .catch(error => { document.title = result.textContent = "FAIL " + error.message; });
+</script>

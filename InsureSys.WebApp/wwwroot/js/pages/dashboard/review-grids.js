@@ -214,6 +214,7 @@ var leadFollowUpColumns = [
 
 function initPolicyGrid() {
     LoadGridData({
+        searchSelector: "#txtPolicySearch",
         tableId: "#dt_dashboard_policies",
         url: dashboardGrids.policyUrl,
         columns: policyColumns,
@@ -226,6 +227,7 @@ function initPolicyGrid() {
 
 function initLeadFollowUpGrid() {
     LoadGridData({
+        searchSelector: "#txtLeadFollowUpSearch",
         tableId: "#dt_dashboard_lead_followups",
         url: dashboardGrids.leadFollowUpUrl,
         columns: leadFollowUpColumns,
@@ -238,6 +240,7 @@ function initLeadFollowUpGrid() {
 
 function initOccasionGrid() {
     LoadGridData({
+        searchSelector: "#txtOccasionSearch",
         tableId: "#dt_dashboard_occasions",
         url: dashboardGrids.occasionUrl,
         columns: occasionColumns,
@@ -290,18 +293,6 @@ $(function () {
     initLeadFollowUpGrid();
 });
 
-$("#txtPolicySearch").on("keyup", function () {
-    initPolicyGrid();
-});
-
-$("#txtOccasionSearch").on("keyup", function () {
-    initOccasionGrid();
-});
-
-$("#txtLeadFollowUpSearch").on("keyup", function () {
-    initLeadFollowUpGrid();
-});
-
 $("#ddlOccasionFilter").on("change", function () {
     initOccasionGrid();
 });
@@ -311,6 +302,8 @@ $(document).on("click", ".js-dashboard-send-reminder", function (event) {
     var button = this;
     var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
     var token = tokenInput ? tokenInput.value : "";
+    var refresh;
+    var table = button.closest("table");
     var url = window.dashboardGrids ? dashboardGrids.sendUrl : "";
     if (!url || !token) {
         showReviewToast("error", "Unable to send the reminder.");
@@ -345,6 +338,7 @@ $(document).on("click", ".js-dashboard-send-reminder", function (event) {
             var loader = reviewGridLoaders[button.getAttribute("data-grid")];
             if (loader) {
                 loader();
+                refresh = LoadGridData.whenSettled(table);
             }
             return;
         }
@@ -353,6 +347,6 @@ $(document).on("click", ".js-dashboard-send-reminder", function (event) {
     }).fail(function () {
         showReviewToast("error", "Unable to send the reminder.");
     }).always(function () {
-        button.disabled = false;
+        Promise.resolve(refresh).then(function () { button.disabled = false; });
     });
 });

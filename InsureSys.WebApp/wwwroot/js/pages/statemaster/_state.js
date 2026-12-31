@@ -48,13 +48,10 @@ $(function () {
 
 function initStateDataTable() {
     LoadGridData({
+        searchSelector: "#txtSearch",
         tableId: "#dt_state",
         url: globalvar.listingURL,
         columns: stateColumnsConfig,
         extraParams: [{ name: "searchText", value: $("#txtSearch").val() }]
     });
 }
-
-$("#txtSearch").on("keyup", function () {
-    initStateDataTable();
-});

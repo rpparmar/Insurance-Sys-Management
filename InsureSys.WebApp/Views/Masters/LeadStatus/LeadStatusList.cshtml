@@ -2,6 +2,7 @@
 @section Styles {
     <link href="~/assets/plugins/custom/datatables/datatables.bundle.min.css" rel="stylesheet" type="text/css" />
     <link href="~/css/custom-datatable.css" rel="stylesheet" type="text/css" />
+    <link href="~/css/listing-grid-loading.css" rel="stylesheet" asp-append-version="true" />
 }
 @{
     Layout = "_Layout";
@@ -65,7 +66,8 @@
                         </div>                        
                     </div>
                 </div>
-                <div class="theme-default-table-wrapper">
+                <div class="theme-default-table-wrapper dt-listing-host is-loading" aria-busy="true">
+                    @await Html.PartialAsync("_ListingLoadingOverlay")
                     <!--begin: Datatable-->
                     <table class="table table-separate table-head-custom table-checkable" id="dt_leadStatus">
                         <thead>
