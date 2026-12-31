@@ -47,13 +47,10 @@ $(function () {
 
 function initCountryDataTable() {
     LoadGridData({
+        searchSelector: "#txtSearch",
         tableId: "#dt_country",
         url: globalvar.listingURL,
         columns: countryColumnsConfig,
         extraParams: [{ name: "searchText", value: $("#txtSearch").val() }]
     });
 }
-
-$("#txtSearch").on("keyup", function () {
-    initCountryDataTable();
-});

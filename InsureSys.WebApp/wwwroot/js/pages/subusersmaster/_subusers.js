@@ -82,9 +82,6 @@ const columnsConfig = [
 $(function () {        
     if (!globalvar.IsformView) {
         initDataTable();
-        $("#txtSearch").on("keyup", function () {
-            initDataTable();
-        });
     }
     else if (globalvar.IsformView && globalvar.IsEditMode=='False') {
         (function () {
@@ -124,6 +121,7 @@ $(function () {
 
 function initDataTable() {
     LoadGridData({
+        searchSelector: "#txtSearch",
         tableId: "#dt_subusers",
         url: globalvar.listingURL,
         columns: columnsConfig,

@@ -89,6 +89,7 @@ $(function () {
 });
 function initDataTable() {
     LoadGridData({
+        searchSelector: "#txtSearch",
         tableId: "#dt_customers",
         url: globalvar.listingURL,
         columns: columnsConfig,
@@ -99,9 +100,6 @@ function initDataTable() {
 		loadingHostSelector: '#dvCustomerListing'
     });
 }
-$("#txtSearch").on('keyup', function () {
-    initDataTable();
-});
 $("#ddlCustomerStatus").on('change', function () {
     initDataTable();
 });

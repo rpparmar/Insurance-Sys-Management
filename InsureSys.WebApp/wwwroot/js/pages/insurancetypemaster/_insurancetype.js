@@ -63,15 +63,13 @@ $(function () {
 });
 function initDataTable() {
     LoadGridData({
+        searchSelector: "#txtSearch",
         tableId: "#dt_insurancetype",
         url: globalvar.listingURL,
         columns: columnsConfig,
         extraParams: [{ name: "searchText", value: $('#txtSearch').val() }]
     });
 }
-$("#txtSearch").on('keyup', function () {
-    initDataTable();
-});
 function SetIDs() {    
     var stationID = $('#drpCompanies').val();
     $('#AssociationWithCompanyIDs').val(stationID)

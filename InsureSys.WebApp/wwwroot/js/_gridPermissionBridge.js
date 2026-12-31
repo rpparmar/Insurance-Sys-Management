@@ -160,7 +160,9 @@
 	}
 
 	function clearGridProcessing(tableSelector, loadingHostSelector) {
-		$(tableSelector).trigger("processing.dt", [false]);
+		// The binder owns in-flight requests, including while a delete is pending.
+		if ($(tableSelector).data("listingGrid")) return;
+		$(tableSelector).closest(".dataTables_wrapper").find(".dataTables_processing").hide();
 		if (loadingHostSelector) {
 			var $host = $(loadingHostSelector);
 			$host.removeClass("is-loading");
@@ -183,7 +185,11 @@
 			$(tableSelector).find("tbody").empty();
 			return;
 		}
-		$(tableSelector).DataTable().clear().draw(false);
+		// A server-side draw would issue the same forbidden request again.
+		var grid = $(tableSelector).data("listingGrid");
+		if (grid) grid.cancel();
+		$(tableSelector).DataTable().clear();
+		$(tableSelector).find("tbody").empty();
 	}
 
 	function parseFailureOutcome(xhr) {

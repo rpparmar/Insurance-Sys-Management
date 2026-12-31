@@ -76,6 +76,7 @@ $(function () {
 });
 function initDataTable() {
     LoadGridData({
+        searchSelector: "#txtSearch",
         tableId: "#dt_company",
         url: globalvar.listingURL,
         columns: columnsConfig,
@@ -83,9 +84,6 @@ function initDataTable() {
         permissionGrid: true
     });
 }
-$("#txtSearch").on('keyup', function () {
-    initDataTable();
-});
 /*
 $('.switch_status').on('change', function (event) {
     let activerdb = $(this);
