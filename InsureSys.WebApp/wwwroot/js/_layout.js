@@ -1,7 +1,23 @@
 ﻿$(function () {});
-jQuery(window).on('beforeunload', function () {
-    $('.loading').addClass('show');
-});
+(function () {
+    let $navigationLoaders = $();
+
+    jQuery(window)
+        .off('.layoutNavigationLoader')
+        .on('beforeunload.layoutNavigationLoader', function () {
+            // Leave overlays already shown by other operations under their control.
+            const $hidden = $('.loading').not('.show');
+            $navigationLoaders = $navigationLoaders.add($hidden);
+            $hidden.addClass('show');
+        })
+        .on('pageshow.layoutNavigationLoader', function (event) {
+            if (event.persisted || (event.originalEvent && event.originalEvent.persisted)) {
+                $navigationLoaders.removeClass('show');
+            }
+            $navigationLoaders = $();
+        });
+})();
+
 jQuery(window).on('load', function () {
     let $parent_div = $('li.menu-item-active').closest('div.menu-submenu');
     $parent_div.show();
