@@ -50,11 +50,13 @@
                 <span></span>
             </button>
             <!--end::Aside Mobile Toggle-->            
-            <!--begin::Topbar Mobile Toggle-->
-            <button class="btn btn-hover-text-primary p-0 ml-2" id="kt_header_mobile_topbar_toggle123" onclick="hideshow_mobile_toggle()">
+            <!--begin::Profile Mobile Toggle-->
+            <button type="button" class="btn btn-icon btn-hover-text-primary p-0 ml-2 min-w-45px min-h-45px"
+                    id="kt_quick_user_mobile_toggle" aria-label="My Profile"
+                    aria-controls="kt_quick_user" aria-expanded="false">
                 <i class="fas fa-user icon-lg"></i>
             </button>
-            <!--end::Topbar Mobile Toggle-->
+            <!--end::Profile Mobile Toggle-->
         </div>
         <!--end::Toolbar-->
     </div>
@@ -357,7 +359,7 @@
             <h3 class="font-weight-bold m-0">
                 My Profile
             </h3>
-            <a href="#" class="btn btn-xs btn-icon btn-light btn-hover-primary" id="kt_quick_user_close">
+            <a href="#" class="btn btn-xs btn-icon btn-light btn-hover-primary" id="kt_quick_user_close" aria-label="Close My Profile">
                 <i class="ki ki-close icon-xs text-muted"></i>
             </a>
         </div>
