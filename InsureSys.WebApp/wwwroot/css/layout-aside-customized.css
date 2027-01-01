@@ -416,3 +416,10 @@
         display: none;
     }
 }
+
+/* Keep long account names and email addresses inside the mobile profile. */
+@media (max-width: 991.98px) {
+    #kt_quick_user .offcanvas-content {
+        overflow-wrap: anywhere;
+    }
+}
