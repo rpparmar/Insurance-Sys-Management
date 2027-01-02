@@ -6,7 +6,7 @@
 	scrollY = '50vh',
 	scrollX = true,
 	loadingHostSelector = null,
-	order = null
+	order: initialOrder = null
 }) {
 	const $loadingHost = loadingHostSelector ? $(loadingHostSelector) : $();
 
@@ -36,7 +36,7 @@
 		autoWidth: false,
 		sPaginationType: "full_numbers",
 		sAjaxSource: url,
-		aaSorting: Array.isArray(order) ? order : undefined,
+		order: Array.isArray(initialOrder) ? initialOrder : undefined,
 		dom: '<"top"iflp>rt<"bottom"iflp>',
 		lengthMenu: [10, 30, 50, 100],
 		language: {
@@ -99,8 +99,8 @@
 		},
 		drawCallback: function () {
 			// Page size stays disabled while this table has nothing to page, matching the disabled paging buttons.
-			var api = this.api();
-			var $length = $(api.table().container()).find('.dataTables_length select');
+			let api = this.api();
+			let $length = $(api.table().container()).find('.dataTables_length select');
 			if (api.page.info().recordsDisplay === 0) {
 				$length.prop('disabled', true).attr('aria-disabled', 'true').addClass('dt-length-disabled');
 			} else {
