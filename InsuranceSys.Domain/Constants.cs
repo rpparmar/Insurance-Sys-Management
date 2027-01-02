@@ -670,6 +670,48 @@ namespace InsuranceSys.Domain
         }
 
         /// <summary>
+        /// Limits and messages for agency-defined role create and edit.
+        /// </summary>
+        public static class AgencyRoles
+        {
+            /// <summary>Maximum stored length of RoleName.</summary>
+            public const int RoleNameMaxLength = 100;
+
+            /// <summary>Maximum stored length of Description.</summary>
+            public const int DescriptionMaxLength = 500;
+
+            /// <summary>SQL Server rowversion token length in bytes.</summary>
+            public const int RowVersionLength = 8;
+
+            /// <summary>Shown when Role Name is empty or whitespace.</summary>
+            public const string RoleNameRequired = "Role name is required.";
+
+            /// <summary>Shown when Role Name exceeds 100 characters.</summary>
+            public const string RoleNameTooLong = "Role name cannot exceed 100 characters.";
+
+            /// <summary>Shown when another non-deleted role in this tenant already uses the name.</summary>
+            public const string RoleNameDuplicate = "A role with this name already exists.";
+
+            /// <summary>Shown when Description exceeds 500 characters.</summary>
+            public const string DescriptionTooLong = "Description cannot exceed 500 characters.";
+
+            /// <summary>Shown after a role is created.</summary>
+            public const string Created = "Role created successfully.";
+
+            /// <summary>Shown after a role is updated.</summary>
+            public const string Updated = "Role updated successfully.";
+
+            /// <summary>Shown when an edit uses a stale RowVersion.</summary>
+            public const string ConcurrencyConflict = "This role has been modified by another user. Please reload the page and try again.";
+
+            /// <summary>Shown when the concurrency token is missing or not a valid rowversion.</summary>
+            public const string InvalidConcurrencyToken = "The role could not be updated. Please reload the page and try again.";
+
+            /// <summary>Shown when the signed-in agency or user cannot be read.</summary>
+            public const string CallerMissing = "The signed-in agency or user could not be read. Sign in again.";
+        }
+
+        /// <summary>
         /// Labels and messages for the executive dashboard sales charts and lead follow-up grid.
         /// </summary>
         public static class Dashboard

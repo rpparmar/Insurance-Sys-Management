@@ -35,6 +35,12 @@
                 <!--end::Breadcrumb-->
             </div>
             <!--end::Page Heading-->
+            <div class="card-toolbar">
+                <a asp-controller="AgencyRole" asp-action="AddEditRole" class="btn btn-primary font-weight-bolder">
+                    <i class="fas fa-plus icon-sm"></i>
+                    Add Role
+                </a>
+            </div>
         </div>
         <!--end::Info-->
     </div>
@@ -71,6 +77,7 @@
                                 <th>Role Name</th>
                                 <th>Description</th>
                                 <th>Status</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                     </table>
@@ -89,7 +96,9 @@
     <script type="text/javascript">
         var globalvar = {
             listingURL: "@Html.Raw(Url.Action("GetData", "AgencyRole"))",
-            IsformView: false
+            IsformView: false,
+            tostarMsg: "@TempData["Message"]",
+            rowsaffected: "@TempData["RowsAffected"]"
         }
     </script>
     <script src="~/js/pages/agencyrole/_agencyrole.min.js" asp-append-version="true"></script>
