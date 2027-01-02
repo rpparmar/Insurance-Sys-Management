@@ -23,7 +23,7 @@ namespace InsuranceSys.Domain.Entities
         [MaxLength(120)]
         public string? PermissionCode { get; set; }
 
-        /// <summary>PermissionGranted or PermissionRevoked.</summary>
+        /// <summary>PermissionGranted, PermissionRevoked, or RoleCloned.</summary>
         [Required]
         [MaxLength(50)]
         public string ActionType { get; set; } = string.Empty;

@@ -18,6 +18,18 @@ namespace InsuranceSys.Application
         /// Validates the submitted selection and persists only the grant and revoke differences.
         /// </summary>
         Task<RolePermissionSaveResult> SaveRolePermissionsAsync(SaveAgencyRolePermissionsDto dto);
+
+        /// <summary>
+        /// Loads a non-deleted source role and its grants for Clone Role. Soft-deleted roles return null.
+        /// Opening this read does not create a role or change the source role.
+        /// </summary>
+        Task<AgencyRolePermissionDto?> GetRoleForCloneAsync(int sourceRoleId);
+
+        /// <summary>
+        /// Creates a new active role and its validated permission grants in one tenant transaction.
+        /// The source role and its grants stay unchanged.
+        /// </summary>
+        Task<CloneAgencyRoleResult> CloneRoleAsync(CloneAgencyRoleDto dto);
         #endregion
     }
 }

@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Insurancesys.web.Controllers
 {
     /// <summary>
-    /// AgencyAdmin listing, create, edit, activation, deactivation, soft delete, and permission grants of agency-defined roles.
+    /// AgencyAdmin listing, create, edit, clone, activation, deactivation, soft delete, and permission grants of agency-defined roles.
     /// </summary>
     [Authorize(Roles = "AgencyAdmin", AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme)]
     public class AgencyRoleController : Controller
@@ -260,6 +260,86 @@ namespace Insurancesys.web.Controllers
             });
 
             return MapPermissionSaveResult(result, request.RoleId);
+        }
+
+        /// <summary>
+        /// Opens Clone Role for a non-deleted source role, including an inactive role.
+        /// The new role name starts blank. The source role is not changed.
+        /// </summary>
+        [HttpGet("Roles/Clone/{id:int}")]
+        public async Task<IActionResult> CloneRole(int id)
+        {
+            if (!TryGetCaller(out _, out _))
+                return Forbid();
+
+            if (id <= 0)
+            {
+                SetTempDataForNoRecord();
+                return RedirectToAction(nameof(ListOfRoles));
+            }
+
+            var source = await _agencyRolePermissionService.GetRoleForCloneAsync(id);
+            if (source == null)
+            {
+                SetTempDataForNoRecord();
+                return RedirectToAction(nameof(ListOfRoles));
+            }
+
+            var matrix = BuildPermissionMatrix(source);
+            var hasObsoleteSourcePermissions = source.GrantedPermissionCodes.Any(code => !PermissionCatalog.Exists(code));
+
+            return View(new CloneAgencyRoleViewModel
+            {
+                SourceRoleId = source.RoleId,
+                SourceRoleName = source.RoleName,
+                SourceRoleDescription = source.Description,
+                SourceRoleIsActive = source.IsActive,
+                SourceRoleRowVersion = Convert.ToBase64String(source.RowVersion),
+                SourcePermissionCount = matrix.SelectedCount,
+                HasObsoleteSourcePermissions = hasObsoleteSourcePermissions,
+                RoleId = 0,
+                NewRoleName = string.Empty,
+                Description = source.Description,
+                CatalogVersion = matrix.CatalogVersion,
+                PermissionMatrix = matrix
+            });
+        }
+
+        /// <summary>
+        /// Creates a new active role and its selected permission grants from a source role.
+        /// The administrator identity and tenant are taken from the signed-in principal.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CloneRole([FromBody] CloneRoleRequest? request)
+        {
+            if (!TryGetCaller(out _, out var userId))
+                return Forbid();
+
+            if (request is null
+                || request.SourceRoleId <= 0
+                || request.SelectedPermissionCodes is null
+                || !TryDecodeRowVersion(request.SourceRoleRowVersion, out var rowVersion))
+            {
+                return JsonCloneRole(
+                    false,
+                    Constants.AgencyRoles.CloneInvalidRequest,
+                    StatusCodes.Status400BadRequest);
+            }
+
+            var result = await _agencyRolePermissionService.CloneRoleAsync(new CloneAgencyRoleDto
+            {
+                SourceRoleId = request.SourceRoleId,
+                SourceRoleRowVersion = rowVersion,
+                NewRoleName = request.NewRoleName ?? string.Empty,
+                Description = request.Description,
+                SelectedPermissionCodes = request.SelectedPermissionCodes,
+                ConfirmCreateWithoutPermissions = request.ConfirmCreateWithoutPermissions,
+                CatalogVersion = request.CatalogVersion,
+                ActorUserId = userId
+            });
+
+            return MapCloneRoleResult(result, request.SourceRoleId);
         }
         #endregion
 
@@ -606,6 +686,120 @@ namespace Insurancesys.web.Controllers
                         StatusCodes.Status500InternalServerError,
                         reloadUrl: reloadUrl);
             }
+        }
+
+        /// <summary>
+        /// Maps a clone result onto the standardized AJAX payload.
+        /// </summary>
+        private IActionResult MapCloneRoleResult(CloneAgencyRoleResult result, int sourceRoleId)
+        {
+            var reloadUrl = Url.Action(nameof(CloneRole), new { id = sourceRoleId });
+            var listingUrl = Url.Action(nameof(ListOfRoles));
+            switch (result.Status)
+            {
+                case CloneAgencyRoleStatus.Success:
+                    TempData["RowsAffected"] = 1;
+                    TempData["Message"] = Constants.AgencyRoles.Cloned;
+                    return JsonCloneRole(
+                        true,
+                        Constants.AgencyRoles.Cloned,
+                        StatusCodes.Status200OK,
+                        result,
+                        listingUrl);
+
+                case CloneAgencyRoleStatus.DuplicateName:
+                    return JsonCloneRole(
+                        false,
+                        string.IsNullOrWhiteSpace(result.Message)
+                            ? Constants.AgencyRoles.RoleNameDuplicate
+                            : result.Message,
+                        StatusCodes.Status400BadRequest,
+                        redirectUrl: reloadUrl);
+
+                case CloneAgencyRoleStatus.InvalidRoleName:
+                    return JsonCloneRole(
+                        false,
+                        Constants.AgencyRoles.RoleNameRequired,
+                        StatusCodes.Status400BadRequest,
+                        redirectUrl: reloadUrl);
+
+                case CloneAgencyRoleStatus.InvalidSourceRole:
+                    return JsonCloneRole(
+                        false,
+                        Constants.AgencyRoles.NotFound,
+                        StatusCodes.Status404NotFound,
+                        redirectUrl: listingUrl);
+
+                case CloneAgencyRoleStatus.InvalidPermissionSelection:
+                    return JsonCloneRole(
+                        false,
+                        Constants.AgencyRoles.PermissionSaveInvalidSelection,
+                        StatusCodes.Status400BadRequest,
+                        redirectUrl: reloadUrl);
+
+                case CloneAgencyRoleStatus.DependencyViolation:
+                    return JsonCloneRole(
+                        false,
+                        string.IsNullOrWhiteSpace(result.Message)
+                            ? Constants.AgencyRoles.PermissionSaveInvalidSelection
+                            : result.Message,
+                        StatusCodes.Status400BadRequest,
+                        result,
+                        reloadUrl);
+
+                case CloneAgencyRoleStatus.ConcurrencyConflict:
+                    return JsonCloneRole(
+                        false,
+                        Constants.AgencyRoles.CloneConcurrencyConflict,
+                        StatusCodes.Status409Conflict,
+                        redirectUrl: reloadUrl);
+
+                case CloneAgencyRoleStatus.CatalogChanged:
+                    return JsonCloneRole(
+                        false,
+                        Constants.AgencyRoles.PermissionCatalogChanged,
+                        StatusCodes.Status409Conflict,
+                        redirectUrl: reloadUrl);
+
+                case CloneAgencyRoleStatus.InvalidRequest:
+                    return JsonCloneRole(
+                        false,
+                        string.IsNullOrWhiteSpace(result.Message)
+                            ? Constants.AgencyRoles.CloneInvalidRequest
+                            : result.Message,
+                        StatusCodes.Status400BadRequest,
+                        redirectUrl: reloadUrl);
+
+                default:
+                    return JsonCloneRole(
+                        false,
+                        Constants.AgencyRoles.CloneFailure,
+                        StatusCodes.Status500InternalServerError,
+                        redirectUrl: reloadUrl);
+            }
+        }
+
+        /// <summary>
+        /// Returns the clone AJAX contract, including the new role id and listing redirect when creation succeeded.
+        /// </summary>
+        private JsonResult JsonCloneRole(
+            bool success,
+            string message,
+            int statusCode,
+            CloneAgencyRoleResult? result = null,
+            string? redirectUrl = null)
+        {
+            return new JsonResult(new
+            {
+                success,
+                message,
+                roleId = result?.RoleId ?? 0,
+                grantedPermissionCount = result?.GrantedPermissionCount ?? 0,
+                redirectUrl
+            })
+            {
+                StatusCode = statusCode
+            };
         }
 
         /// <summary>
