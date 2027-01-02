@@ -45,7 +45,8 @@ BEGIN
 		RoleId,
 		RoleName,
 		Description,
-		IsActive
+		IsActive,
+		RowVersion
 	FROM dbo.AgencyRoles
 	WHERE ISNULL(IsDeleted, 0) = 0
 		AND (
@@ -113,7 +114,8 @@ BEGIN
 		RoleId,
 		RoleName,
 		Description,
-		IsActive
+		IsActive,
+		RowVersion
 	FROM dbo.AgencyRoles
 	WHERE ISNULL(IsDeleted, 0) = 0
 		AND (

@@ -6,7 +6,7 @@ using System.Data;
 namespace InsuranceSys.Application
 {
     /// <summary>
-    /// Tenant contract for agency-defined role listing, lookup, uniqueness, create, and update.
+    /// Tenant contract for agency-defined role listing, lookup, uniqueness, create, update, status, and soft delete.
     /// </summary>
     public interface IAgencyRoleService
     {
@@ -35,6 +35,16 @@ namespace InsuranceSys.Application
         /// Updates RoleName and Description of a non-deleted role when the submitted RowVersion matches.
         /// </summary>
         Task<AgencyRoleSaveResult> UpdateAsync(AgencyRoleUpsertDto dto);
+
+        /// <summary>
+        /// Sets IsActive on a non-deleted role when the submitted RowVersion matches. Name and description stay unchanged.
+        /// </summary>
+        Task<AgencyRoleSaveResult> SetActiveAsync(int roleId, bool isActive, byte[] rowVersion, int actorUserId);
+
+        /// <summary>
+        /// Soft-deletes a non-deleted role when the submitted RowVersion matches. The historical row is retained.
+        /// </summary>
+        Task<AgencyRoleSaveResult> SoftDeleteAsync(int roleId, byte[] rowVersion, int actorUserId);
         #endregion
     }
 }

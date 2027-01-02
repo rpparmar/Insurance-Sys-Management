@@ -18,7 +18,16 @@ namespace InsuranceSys.Application.DTO
         ConcurrencyConflict = 3,
 
         /// <summary>The request is missing a required identifier, actor, or concurrency token.</summary>
-        InvalidRequest = 4
+        InvalidRequest = 4,
+
+        /// <summary>The role exists in this tenant but is already soft-deleted.</summary>
+        AlreadyDeleted = 5,
+
+        /// <summary>Activation was requested for a role that is already active.</summary>
+        AlreadyActive = 6,
+
+        /// <summary>Deactivation was requested for a role that is already inactive.</summary>
+        AlreadyInactive = 7
     }
 
     /// <summary>

@@ -1,0 +1,849 @@
+T-117 Agency role activation, deactivation, and soft delete
+Phase 03 — Role Activation, Deactivation and Soft Deletion
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the screens as they are implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+11.1 Feature overview
+============================================================
+
+Purpose of role activation
+- An Agency Admin can make an inactive agency role active again from the Roles listing.
+- The role keeps its current name and description.
+
+Purpose of role deactivation
+- An Agency Admin can make an active agency role inactive from the Roles listing.
+- The role stays on the listing. Its name and description stay the same.
+- Deactivation does not remove the role and does not change employee login rights in this phase.
+
+Purpose of soft deletion
+- An Agency Admin can remove a role from the available Roles listing.
+- The database row stays in dbo.AgencyRoles with IsDeleted = 1 and IsActive = 0.
+- The old name can be used again for a new role.
+
+Difference between inactive and deleted roles
+- Inactive: still listed, still editable, name still reserved, can be activated again.
+- Deleted: hidden from the listing, cannot be edited or reactivated, name can be reused, historical row remains.
+
+Relationship with Phase 01 and Phase 02
+- Phase 01 lists non-deleted roles with search, sort, paging, and Active or Inactive badges.
+- Phase 02 adds Add Role and Edit Role. Editing a role still changes only name and description.
+- Phase 03 adds Activate, Deactivate, and Delete on the same listing.
+
+Limitations until later phases
+- Employee role assignment is not implemented. This phase does not check whether a role is assigned.
+- Permission enforcement is not implemented. Deactivating a role does not revoke employee business permissions.
+- Clone, Manage Permissions, restore, and permanent delete are not available.
+
+Implemented listing actions
+- Active role: Edit, Deactivate, Delete.
+- Inactive role: Edit, Activate, Delete.
+- Edit opens /Roles/Edit/{RoleId}.
+- Deactivate and Activate post to AgencyRole/SetActive.
+- Delete posts to AgencyRole/Delete.
+
+Confirmation captions
+- Activate Role? / Yes, Activate / Cancel
+- Deactivate Role? / Yes, Deactivate / Cancel
+- Delete Role? / Yes, Delete / Cancel
+
+Success messages
+- Role activated successfully.
+- Role deactivated successfully.
+- Role deleted successfully.
+
+============================================================
+11.2 Prerequisites
+============================================================
+
+- Phase 01 and Phase 02 are already deployed.
+- dbo.AgencyRoles exists, including IsActive, IsDeleted, CreatedByUserId, CreatedOn, ModifiedByUserId, ModifiedOn, and RowVersion.
+- dbo.AgencyRole_GetAll returns RoleId, RoleName, Description, IsActive, and RowVersion.
+- On an existing tenant, run InsuranceSys.Infrastructure/App_Data/SPs/024_AgencyRoles.sql if the table is missing.
+- Then run InsuranceSys.Infrastructure/App_Data/SPs/025_AgencyRole_GetAll_RowVersion.sql by hand.
+- A new tenant created from 001_TenentDB_Schema.sql already has the updated procedure.
+- Startup does not run these scripts. Do not run them against a live production database from this guide.
+- Sign in as AgencyAdmin of the agency under test.
+- Use at least two tenant databases when you test isolation.
+- Use a current browser. After a JavaScript change, hard-refresh so _agencyrole.min.js is not taken from cache.
+- Use development or testing databases only.
+- Do not put passwords, connection strings, or other secrets in test notes.
+
+Required login types
+- AgencyAdmin of Agency A
+- AgencyAdmin of Agency B
+- Agent of Agency A
+- SuperAdmin
+- A signed-out browser
+
+============================================================
+11.3 Suggested test data
+============================================================
+
+Role Name                 Description
+Sales Executive           Handles new motor and health sales.
+Senior Sales Executive    Leads the sales team.
+Back Office Executive     Prepares policy documents.
+Accountant                Records premium receipts.
+Branch Manager            Supervises one branch.
+
+Create enough extra roles to fill more than one listing page when you test paging.
+
+============================================================
+11.4 Functional test cases
+============================================================
+
+Common setup unless a case says otherwise:
+1. Sign in as AgencyAdmin.
+2. Open Access Management, then Roles.
+
+------------------------------------------------------------
+TC-01 — Open the Roles listing and verify the Actions column
+Preconditions: AgencyAdmin is signed in. At least one non-deleted role exists.
+Test Data: none
+Steps:
+1. Open Access Management, then Roles.
+2. Look at the grid headers and the Actions column.
+Expected Result:
+- The page title is Roles.
+- Columns are Sr. No., Role Name, Description, Status, and Actions.
+- Actions is not used for sort or search.
+- RowVersion is not shown as a column.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-02 — Verify available actions for an active role
+Preconditions: Sales Executive is Active.
+Test Data: Sales Executive
+Steps:
+1. Find Sales Executive on the listing.
+2. Hover each action button.
+Expected Result:
+- Edit, Deactivate, and Delete are shown.
+- Activate is not shown.
+- Tooltips read Edit, Deactivate, and Delete.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-03 — Verify available actions for an inactive role
+Preconditions: Sales Executive has been deactivated.
+Test Data: Sales Executive
+Steps:
+1. Find Sales Executive on the listing.
+2. Hover each action button.
+Expected Result:
+- The status badge is Inactive.
+- Edit, Activate, and Delete are shown.
+- Deactivate is not shown.
+- Tooltips read Edit, Activate, and Delete.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-04 — Deactivate an active role successfully
+Preconditions: Sales Executive is Active.
+Test Data: Sales Executive
+Steps:
+1. Click Deactivate.
+2. Read the confirmation.
+3. Click Yes, Deactivate.
+Expected Result:
+- The confirmation title is Deactivate Role?
+- The message is: Are you sure you want to deactivate the role "Sales Executive"? Its existing configuration will be preserved.
+- Toastr shows Role deactivated successfully.
+- The listing refreshes without a full browser reload.
+- Sales Executive stays listed with the Inactive badge.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-05 — Cancel role deactivation
+Preconditions: Senior Sales Executive is Active.
+Test Data: Senior Sales Executive
+Steps:
+1. Click Deactivate.
+2. Click Cancel.
+Expected Result:
+- The confirmation closes.
+- No status request is sent.
+- The role stays Active.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-06 — Verify an inactive role remains visible in the listing
+Preconditions: Sales Executive is Inactive.
+Test Data: Sales Executive
+Steps:
+1. Search for Sales Executive.
+2. Clear the search and page through the listing if needed.
+Expected Result:
+- Sales Executive is still listed.
+- The badge is Inactive.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-07 — Reactivate an inactive role
+Preconditions: Sales Executive is Inactive.
+Test Data: Sales Executive
+Steps:
+1. Click Activate.
+2. Click Yes, Activate.
+Expected Result:
+- The confirmation title is Activate Role?
+- The message is: Are you sure you want to activate the role "Sales Executive"?
+- Toastr shows Role activated successfully.
+- The listing refreshes and the badge is Active.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-08 — Cancel role activation
+Preconditions: Accountant is Inactive.
+Test Data: Accountant
+Steps:
+1. Click Activate.
+2. Click Cancel.
+Expected Result:
+- The confirmation closes.
+- No status request is sent.
+- The role stays Inactive.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-09 — Edit an inactive role and verify its status remains inactive
+Preconditions: Back Office Executive is Inactive.
+Test Data: Description = Prepares policy documents and endorsements.
+Steps:
+1. Click Edit on Back Office Executive.
+2. Change Description and save.
+3. Return to the listing.
+Expected Result:
+- The save succeeds.
+- The role is still Inactive.
+- The new description is shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-10 — Attempt to create another role using an inactive role's name
+Preconditions: Back Office Executive exists and is Inactive.
+Test Data: Role Name = Back Office Executive
+Steps:
+1. Click Add Role.
+2. Enter Back Office Executive and save.
+Expected Result:
+- The save is rejected.
+- The message is A role with this name already exists.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-11 — Soft-delete an active role
+Preconditions: Branch Manager is Active.
+Test Data: Branch Manager
+Steps:
+1. Click Delete.
+2. Click Yes, Delete.
+Expected Result:
+- The confirmation title is Delete Role?
+- The message is: Are you sure you want to delete the role "Branch Manager"? This role will be removed from the available roles.
+- Toastr shows Role deleted successfully.
+- Branch Manager disappears from the listing.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-12 — Soft-delete an inactive role
+Preconditions: Accountant is Inactive.
+Test Data: Accountant
+Steps:
+1. Click Delete.
+2. Click Yes, Delete.
+Expected Result:
+- Toastr shows Role deleted successfully.
+- Accountant disappears from the listing.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-13 — Cancel role deletion
+Preconditions: Senior Sales Executive is listed.
+Test Data: Senior Sales Executive
+Steps:
+1. Click Delete.
+2. Click Cancel.
+Expected Result:
+- The confirmation closes.
+- No delete request is sent.
+- The role stays listed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-14 — Verify deleted roles disappear from the listing
+Preconditions: TC-11 or TC-12 has deleted a role.
+Test Data: the deleted role name
+Steps:
+1. Search for the deleted role name.
+2. Clear search and scan the listing.
+Expected Result:
+- The deleted role is not listed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-15 — Verify a deleted role cannot be opened through its previous Edit URL
+Preconditions: Note the RoleId of a role, then delete that role.
+Test Data: /Roles/Edit/{RoleId} of the deleted role
+Steps:
+1. Paste the old Edit URL into the browser.
+Expected Result:
+- The Edit form is not shown.
+- The browser returns to the Roles listing with No such record exists.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-16 — Create a new role using a previously deleted role's name
+Preconditions: Branch Manager was soft-deleted.
+Test Data: Role Name = Branch Manager
+Steps:
+1. Click Add Role.
+2. Create Branch Manager again.
+Expected Result:
+- The save succeeds.
+- Branch Manager appears on the listing as Active.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-17 — Verify the newly created role receives a new RoleId
+Preconditions: TC-16 succeeded. The deleted Branch Manager RoleId was recorded.
+Test Data: old RoleId and new RoleId
+Steps:
+1. Open Edit for the new Branch Manager and note the URL RoleId.
+2. Compare it with the deleted RoleId.
+Expected Result:
+- The new RoleId is different from the deleted RoleId.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-18 — Verify activation preserves Role Name and Description
+Preconditions: Sales Executive is Inactive. Record its name and description.
+Test Data: Sales Executive
+Steps:
+1. Activate Sales Executive.
+2. Open Edit, or read the listing row.
+Expected Result:
+- Role Name and Description match the values recorded before activation.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-19 — Verify deactivation preserves Role Name and Description
+Preconditions: Sales Executive is Active. Record its name and description.
+Test Data: Sales Executive
+Steps:
+1. Deactivate Sales Executive.
+2. Open Edit, or read the listing row.
+Expected Result:
+- Role Name and Description match the values recorded before deactivation.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-20 — Verify repeated clicking does not submit duplicate requests
+Preconditions: Sales Executive is Active.
+Test Data: Sales Executive
+Steps:
+1. Click Deactivate and confirm Yes, Deactivate.
+2. Immediately click the same action again while the first request is still running.
+Expected Result:
+- Only one status request is sent.
+- The listing ends in one consistent Inactive state.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+11.5 DataTables behaviour
+============================================================
+
+------------------------------------------------------------
+TC-21 — Verify search text is preserved after activation
+Preconditions: At least one inactive role matches a search.
+Test Data: search text = Sales
+Steps:
+1. Type Sales in Search.
+2. Activate a matching inactive role.
+Expected Result:
+- The search box still contains Sales.
+- The grid still shows the filtered result.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-22 — Verify sorting is preserved after deactivation
+Preconditions: Several roles exist.
+Test Data: sort by Role Name descending
+Steps:
+1. Sort Role Name descending.
+2. Deactivate one listed role.
+Expected Result:
+- The grid stays sorted by Role Name descending.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-23 — Verify pagination is preserved after a status change
+Preconditions: Enough roles exist to fill more than one page.
+Test Data: page size 10, page 2
+Steps:
+1. Go to page 2.
+2. Deactivate or activate a role on that page.
+Expected Result:
+- The grid stays on page 2 when that page still has rows.
+- Page size stays 10.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-24 — Delete the final row on a paginated grid page
+Preconditions: The last page contains exactly one role.
+Test Data: the only role on the last page
+Steps:
+1. Open the last page.
+2. Delete that role and confirm.
+Expected Result:
+- The grid moves to the previous page.
+- The deleted role is gone.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-25 — Delete the final available role and verify empty-grid behaviour
+Preconditions: Only one non-deleted role remains. Use a dedicated test tenant if needed.
+Test Data: the last remaining role
+Steps:
+1. Delete the last role and confirm.
+Expected Result:
+- The grid shows No data available.
+- Search and paging controls remain on the page.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-26 — Verify loading indicators are cleared after success and failure
+Preconditions: One active role exists.
+Test Data: Sales Executive
+Steps:
+1. Deactivate the role and wait for success.
+2. Repeat a request that fails, for example by using a stale listing tab as in TC-27.
+Expected Result:
+- The grid processing spinner appears during reload and then disappears.
+- Action buttons can be used again after success and after failure.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+11.6 Concurrency and data integrity
+============================================================
+
+------------------------------------------------------------
+TC-27 — Open the same role in two browser tabs and verify stale deactivation is rejected after editing
+Preconditions: Sales Executive is Active.
+Test Data: Sales Executive
+Steps:
+1. Open Roles in tab A and tab B.
+2. In tab B, edit Sales Executive and save a description change.
+3. In tab A, without refreshing, deactivate Sales Executive and confirm.
+Expected Result:
+- Tab A shows: This role has been modified by another user. Please review the latest details and try again.
+- The listing refreshes.
+- Tab B's description remains.
+- The role is not deactivated by the stale request.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-28 — Verify stale deletion is rejected after another user modifies the role
+Preconditions: Senior Sales Executive is listed. Two AgencyAdmin sessions can be used.
+Test Data: Senior Sales Executive
+Steps:
+1. Open the listing in session A and session B.
+2. In session B, edit the role and save.
+3. In session A, delete the role without refreshing.
+Expected Result:
+- Session A shows the concurrency message.
+- The role stays listed with session B's saved values.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-29 — Verify a stale Edit submission cannot overwrite a role status change
+Preconditions: Sales Executive is Active.
+Test Data: Sales Executive
+Steps:
+1. Open Edit in tab A and leave it open.
+2. In tab B, deactivate Sales Executive from the listing.
+3. In tab A, change Description and save.
+Expected Result:
+- Tab A shows the Phase 02 concurrency message and does not save.
+- The role stays Inactive.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-30 — Verify an already deleted role cannot be reactivated
+Preconditions: Delete a role in tab B while tab A still shows the old listing.
+Test Data: the deleted role
+Steps:
+1. In tab A, click Activate or Deactivate on the stale row and confirm.
+Expected Result:
+- The request is rejected with This role has already been deleted.
+- The listing refreshes and the role is gone.
+- The deleted row is not reactivated.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-31 — Verify the original creation audit values remain unchanged
+Preconditions: Record CreatedByUserId and CreatedOn for a role.
+Test Data: Sales Executive
+Steps:
+1. Deactivate, activate, or delete the role.
+2. Query the tenant database with the statements in section 11.8.
+Expected Result:
+- CreatedByUserId and CreatedOn match the original values.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-32 — Verify modification audit values are updated correctly
+Preconditions: Record the signed-in AgencyUsers.UserId.
+Test Data: Sales Executive
+Steps:
+1. Deactivate or delete the role.
+2. Query ModifiedByUserId and ModifiedOn.
+Expected Result:
+- ModifiedByUserId is the signed-in AgencyAdmin user id.
+- ModifiedOn is set.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-33 — Verify RowVersion changes after successful status changes
+Preconditions: Record RowVersion for an active role.
+Test Data: Sales Executive
+Steps:
+1. Deactivate the role.
+2. Query RowVersion again.
+Expected Result:
+- RowVersion is different from the value recorded before the change.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+11.7 Authorization and tenant isolation
+============================================================
+
+------------------------------------------------------------
+TC-34 — Verify AgencyAdmin can activate, deactivate and delete roles
+Preconditions: AgencyAdmin is signed in.
+Test Data: Sales Executive
+Steps:
+1. Deactivate, activate, and delete a test role from the listing.
+Expected Result:
+- All three operations succeed for AgencyAdmin.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-35 — Verify Agent cannot access role lifecycle operations
+Preconditions: Sign in as Agent.
+Test Data: POST AgencyRole/SetActive and POST AgencyRole/Delete
+Steps:
+1. Confirm Access Management, then Roles, is not available.
+2. Post the lifecycle URLs directly if a test tool is available.
+Expected Result:
+- Agent cannot open the Roles listing.
+- Direct lifecycle posts are rejected.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-36 — Verify SuperAdmin cannot access tenant role lifecycle operations
+Preconditions: Sign in as SuperAdmin.
+Test Data: POST AgencyRole/SetActive and POST AgencyRole/Delete
+Steps:
+1. Confirm the tenant Roles listing is not the SuperAdmin screen.
+2. Post the lifecycle URLs directly if a test tool is available.
+Expected Result:
+- SuperAdmin cannot execute tenant role lifecycle operations.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-37 — Verify anonymous requests cannot perform lifecycle operations
+Preconditions: Sign out.
+Test Data: POST AgencyRole/SetActive and POST AgencyRole/Delete
+Steps:
+1. Post the lifecycle URLs while signed out.
+Expected Result:
+- The requests are rejected and no tenant role is changed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-38 — Verify missing or invalid anti-forgery tokens are rejected
+Preconditions: AgencyAdmin is signed in.
+Test Data: POST AgencyRole/SetActive without a valid token
+Steps:
+1. Send SetActive or Delete without the anti-forgery token, or with a wrong token.
+Expected Result:
+- The request is rejected.
+- The role is unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-39 — Verify invalid RoleId values are handled safely
+Preconditions: AgencyAdmin is signed in.
+Test Data: RoleId = 0 or a negative number
+Steps:
+1. Post SetActive or Delete with RoleId 0.
+Expected Result:
+- The request is rejected.
+- No role is changed.
+- The response does not show SQL or stack details.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-40 — Verify missing or invalid RowVersion values are rejected
+Preconditions: AgencyAdmin is signed in. Sales Executive exists.
+Test Data: empty RowVersion, or a value that is not a valid rowversion
+Steps:
+1. Post SetActive or Delete with a missing or invalid RowVersion.
+Expected Result:
+- The request is rejected.
+- The role is unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-41 — Verify Agency A's status changes do not affect Agency B
+Preconditions: Agency A and Agency B each have a role named Sales Executive.
+Test Data: Sales Executive in both tenants
+Steps:
+1. Sign in as Agency A Admin and deactivate Sales Executive.
+2. Sign in as Agency B Admin and open Roles.
+Expected Result:
+- Agency B Sales Executive keeps its original status.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-42 — Verify deleting a role in Agency A does not delete a role in Agency B, including where both tenants have matching RoleId values
+Preconditions: Both tenants have a role with the same RoleId if the identity values happen to match.
+Test Data: the matching RoleId in Agency A and Agency B
+Steps:
+1. Delete the Agency A role.
+2. Open Agency B Roles and query Agency B dbo.AgencyRoles.
+Expected Result:
+- The Agency B role is still listed and IsDeleted remains 0.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+11.8 Developer database verification
+============================================================
+
+Run these read-only queries in SQL Server Management Studio against the tenant test database for the agency under test.
+Do not run them against the master database.
+Replace the RoleId or RoleName values with the rows you created.
+
+Active roles:
+  SELECT RoleId, RoleName, Description, IsActive, IsDeleted, RowVersion
+  FROM dbo.AgencyRoles
+  WHERE IsDeleted = 0 AND IsActive = 1;
+
+Inactive roles:
+  SELECT RoleId, RoleName, Description, IsActive, IsDeleted, RowVersion
+  FROM dbo.AgencyRoles
+  WHERE IsDeleted = 0 AND IsActive = 0;
+
+Soft-deleted roles:
+  SELECT RoleId, RoleName, Description, IsActive, IsDeleted, CreatedByUserId, CreatedOn, ModifiedByUserId, ModifiedOn, RowVersion
+  FROM dbo.AgencyRoles
+  WHERE IsDeleted = 1;
+
+Original creation audit:
+  SELECT RoleId, CreatedByUserId, CreatedOn
+  FROM dbo.AgencyRoles
+  WHERE RoleId = 1;
+
+Modification audit:
+  SELECT RoleId, ModifiedByUserId, ModifiedOn
+  FROM dbo.AgencyRoles
+  WHERE RoleId = 1;
+
+RowVersion:
+  SELECT RoleId, RowVersion
+  FROM dbo.AgencyRoles
+  WHERE RoleId = 1;
+
+Original row after deletion:
+  SELECT RoleId, RoleName, Description, IsActive, IsDeleted
+  FROM dbo.AgencyRoles
+  WHERE RoleName = N'Branch Manager'
+  ORDER BY RoleId;
+  -- The deleted row is still present with IsDeleted = 1 and IsActive = 0.
+
+Reuse of a deleted name:
+  SELECT RoleId, RoleName, IsDeleted
+  FROM dbo.AgencyRoles
+  WHERE RoleName = N'Branch Manager'
+  ORDER BY RoleId;
+  -- Expect the old deleted RoleId and a newer RoleId with IsDeleted = 0.
+
+Expected values
+- After create: IsActive = 1, IsDeleted = 0, ModifiedByUserId and ModifiedOn are null.
+- After deactivate: IsActive = 0, IsDeleted = 0, name and description unchanged, modification audit set, RowVersion changed.
+- After activate: IsActive = 1, IsDeleted = 0, name and description unchanged, modification audit set, RowVersion changed.
+- After delete: IsActive = 0, IsDeleted = 1, the row still exists, creation audit unchanged.
+
+============================================================
+11.9 Test case format
+============================================================
+
+Every case above uses this format:
+- Test Case ID
+- Test Case Name
+- Preconditions
+- Test Data, where applicable
+- Numbered execution steps
+- Expected Result
+- Actual Result: ____________________
+- Status: PASS / FAIL / NOT EXECUTED
+- Remarks: ____________________
+
+============================================================
+11.10 Regression checklist
+============================================================
+
+- [ ] Existing role listing still loads, searches, sorts, and pages.
+- [ ] Add Role still creates an active role.
+- [ ] Edit Role still changes only name and description.
+- [ ] Duplicate role validation still includes inactive names and ignores deleted names.
+- [ ] Phase 02 concurrency protection still rejects a stale Edit save.
+- [ ] Existing login and authentication behaviour is unchanged.
+- [ ] Existing Sub Users functionality is unchanged.
+- [ ] Existing Master database roles are unchanged.
+- [ ] Existing employee access rights are unchanged.
+- [ ] Tenant isolation is unchanged: one agency cannot see or change another agency's roles.
+
+============================================================
+11.11 Troubleshooting
+============================================================
+
+Activate or Deactivate action not appearing
+- Confirm the row is Active or Inactive. A missing or unknown status hides the status button.
+- Confirm AgencyRole_GetAll returns IsActive.
+- Hard-refresh so _agencyrole.min.js is current.
+
+Confirmation popup not opening
+- Confirm SweetAlert2 is loaded by the layout.
+- Confirm the listing script bound .js-agency-role-status and .js-agency-role-delete.
+- Confirm the button has RoleId and RowVersion.
+
+Status changes not reflecting in the grid
+- Confirm 025_AgencyRole_GetAll_RowVersion.sql was run on this tenant.
+- Confirm the browser posted AgencyRole/SetActive and received success = true.
+- Confirm the listing reloaded after the toast.
+
+Anti-forgery validation failures
+- Confirm the Roles listing contains __RequestVerificationToken.
+- Confirm the POST sends the RequestVerificationToken header.
+- Sign in again if the cookie or token expired.
+
+Concurrency conflict messages
+- Refresh the listing and repeat the action against the current row.
+- Do not reuse an old tab after someone else edited or changed the same role.
+
+Deleted roles still appearing
+- Confirm the delete returned success.
+- Confirm AgencyRole_GetAll still filters ISNULL(IsDeleted, 0) = 0.
+- Hard-refresh the listing.
+
+Missing RowVersion from listing responses
+- Run 025_AgencyRole_GetAll_RowVersion.sql on the tenant.
+- Confirm AgencyRole/GetData returns RowVersion as a Base64 string.
+- Without RowVersion the Activate, Deactivate, and Delete buttons do not send a request.
+
+Stored procedure definition mismatch
+- Compare dbo.AgencyRole_GetAll with AgencyRole_GetAll.sql.
+- The procedure must still return two result sets: TotalRecords, then the page rows.
+- Search, paging, sorting, and the soft-delete filter must stay in place.
+
+JavaScript minification or browser caching issues
+- Confirm bundleconfig.json still maps _agencyrole.js to _agencyrole.min.js.
+- Rebuild so the minified file is regenerated.
+- Hard-refresh the browser. The view loads the .min.js file.
+
+============================================================
+Notes
+============================================================
+
+- Cancel on a confirmation sends no request.
+- Phase 08 must prevent deletion of a role that is assigned to a non-deleted employee.
+- Manual results above are unexecuted until a person runs them.
