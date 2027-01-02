@@ -1,0 +1,319 @@
+T-126 Permission caching architecture
+Phase 11A — Permission Caching Architecture
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the cache boundary as it is implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+21.1 Feature overview
+============================================================
+
+What this phase adds
+- A bounded permission snapshot cache for the current single-server installation.
+- Three compact data sets: assignment hints, shared role grants, and employee Allows and Denies.
+- Memory and Disabled providers. Redis is not installed.
+
+What stays unchanged on screen
+- View Permissions, Customize Permissions, role permission pages, and employee business screens look and behave as in Phase 10.1.
+- No new menu item, route, diagnostic page, or permission check is added.
+- Existing employee business access is unchanged. Enforcement is not part of this phase.
+
+What intentionally stays off
+- Cross-request reuse stays off until Phase 11B adds invalidation and freshness checks.
+- The live resolver still calculates permissions from Master and tenant reads on each request, with request-scoped reuse only.
+- Setting PermissionCache:Enabled to true does not make the live path serve shared snapshots.
+
+Why assignment snapshots are defined but not published by the live path
+- GetAssignedRoleAsync already returns RoleId, assignment RowVersion, OverrideRevision, and role status in the request.
+- A second cross-request assignment entry would not save a read while reuse is off.
+- The assignment snapshot remains a lookup hint for a later phase. It can never prove membership by itself.
+
+============================================================
+21.2 Prerequisites
+============================================================
+
+- Phases 01 through 10.1 are already deployed.
+- Required AgencyAdmin account.
+- Required Agent accounts.
+- Two test agencies.
+- Existing tenant deployment order still ends with 028_AgencyUserPermissionOverrides.sql.
+- Phase 11A needs no new SQL script, EF migration, or .bak change.
+- Do not start this work against production data.
+
+Suggested synthetic accounts:
+- Agency A AgencyAdmin
+- Agency B AgencyAdmin
+- Agency A / Rahul Patel — Sales Executive
+- Agency A / Amit Shah — Sales Executive, same role as Rahul, different override
+- Agency A / Priya Joshi — Back Office, second role
+- Agency A / Neha Sharma — Unassigned
+- Agency B / a role whose local RoleId matches Agency A Sales Executive
+
+Worked comparison:
+- Sales Executive grants Customers.View, Customers.Create, Customers.Edit, Leads.View, and Policies.View.
+- Rahul Patel receives an explicit Allow for Customers.Export after Customers.View is available.
+- Amit Shah receives an explicit Deny for Customers.Edit.
+- Both employees keep the same role. Their effective permissions differ.
+
+============================================================
+21.3 Developer setup
+============================================================
+
+Configuration lives in InsureSys.WebApp/appsettings.json:
+
+PermissionCache
+- Enabled: false
+- Provider: Disabled
+- Capacity: 2000
+- AbsoluteExpirationMinutes: 5
+
+Supported Provider values are Memory and Disabled.
+An unknown provider, including Redis, is treated as Disabled.
+Capacity is an entry count, not a byte count.
+Expiry is absolute. There is no sliding lifetime.
+
+Build from the repository:
+
+dotnet build InsureSys.WebApp/Insurancesys.web.sln
+
+The solution file is not at the repository root.
+
+Do not start the web application for the isolated provider checks.
+Do not connect the isolated checks to a live database.
+
+============================================================
+21.4 What changed for developers
+============================================================
+
+Application contracts
+- InsuranceSys.Application/Interface/IPermissionCacheStore.cs
+- InsuranceSys.Application/Interface/IPermissionCacheCoordinator.cs
+
+Snapshots and keys
+- InsuranceSys.Application/PermissionCache/EmployeeAssignmentSnapshot.cs
+- InsuranceSys.Application/PermissionCache/RoleGrantSnapshot.cs
+- InsuranceSys.Application/PermissionCache/EmployeeOverrideSnapshot.cs
+Stores and keys
+- InsuranceSys.Infrastructure/Caching/MemoryPermissionCacheStore.cs
+- InsuranceSys.Infrastructure/Caching/DisabledPermissionCacheStore.cs
+- InsuranceSys.Infrastructure/Caching/PermissionCacheKeyFactory.cs
+- InsuranceSys.Infrastructure/Caching/PermissionCacheCoordinator.cs
+
+Live path
+- InsuranceSys.Application/EmployeePermissionResolver.cs still uses request-scoped memoization.
+- Concurrent calls for the same agency and employee share one load.
+- The resolver does not read or write the shared permission cache.
+
+Registration
+- InsureSys.WebApp/Program.cs RegisterDependency()
+- IPermissionCacheStore is Singleton
+- IPermissionCacheCoordinator is Scoped
+- The memory store does not capture a tenant resolver, repository, user, or DbContext
+
+Key composition
+environment | InsureSysManagement | format version | catalogue version | agency id | tenant id | tenant generation | snapshot kind | employee or role id | assignment RowVersion hex | role RowVersion hex | OverrideRevision
+
+RowVersion bytes are encoded with Convert.ToHexString.
+A revision alone is not enough after assignment recreation.
+
+============================================================
+21.5 Observable developer checks
+============================================================
+
+These checks do not need a diagnostic page.
+
+1. Confirm appsettings.json has PermissionCache with Enabled false and Provider Disabled.
+2. Confirm Program.cs registers the store as Singleton and the coordinator as Scoped.
+3. Confirm EmployeePermissionResolver still uses only its request-scoped dictionary and does not take IPermissionCacheStore or IPermissionCacheCoordinator.
+4. Confirm TenantConnectionCache still uses the shared IMemoryCache and key tenant_conn_{agencyId}.
+5. Confirm no new controller action, view, or menu item was added.
+6. Confirm PermissionCacheKeyFactory is in InsuranceSys.Infrastructure/Caching.
+7. Confirm a second agency with the same local RoleId builds a different key.
+
+============================================================
+21.6 Safe fixture setup and cleanup
+============================================================
+
+Use two disposable agencies and the synthetic employees in section 21.2.
+Create roles and overrides through the existing AgencyAdmin screens if a browser check is run later.
+Do not insert grants or overrides with ad-hoc SQL for this phase.
+Do not add a permanent test endpoint or a hidden privilege switch.
+
+Cleanup
+- Restore Inherit or reset overrides created for the check.
+- Leave roles and employees in the state required by later phases, or remove only the disposable test agencies if your environment allows that.
+- Restart is not required to clear the permission cache while Provider is Disabled.
+- If a developer temporarily sets Provider to Memory in a local process, recycle that process to drop the dedicated cache.
+
+Rollback
+- Revert the Phase 11A code and configuration.
+- No database rollback is required.
+- Tenant connection caching is unchanged.
+
+============================================================
+21.7 Troubleshooting
+============================================================
+
+Preview or editor results changed
+- This phase must not change those results. Compare with Phase 10.1 before investigating the cache.
+
+A developer set Enabled to true and expected fewer queries
+- Cross-request reuse is intentionally off. Query counts stay on the request-scoped path.
+
+Tenant logins fail after a cache change
+- Permission cache work must not edit TenantConnectionCache. Restore that class if it was changed.
+
+A cache read returns another agency's grants
+- Keys must include the trusted agency id. Matching local RoleIds in two agencies must not collide.
+
+An empty override snapshot appears for an unassigned employee
+- Empty override collections may be stored only after a verified current assignment.
+
+============================================================
+21.8 Test cases
+============================================================
+
+Test Case ID: 11A-TC-01
+Test Case Name: Compare current preview and editor output with the Phase 10 baseline.
+Check type: Later browser check
+Preconditions: AgencyAdmin is signed in. Phase 10 preview and editor already work.
+Test Data: Rahul Patel with an explicit Allow, Amit Shah with an explicit Deny, and one permission whose prerequisite is missing.
+Steps:
+1. Open View Permissions for Rahul Patel and record inherited, Allow, Deny, and unavailable items.
+2. Open Customize Permissions for Amit Shah and record the same categories.
+3. Compare the results with the Phase 10 baseline for the same employees.
+Expected Result: Inheritance, Allow, Deny, and missing-prerequisite results match the baseline. This phase must not change those results.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11A-TC-02
+Test Case Name: Repeated ResolveAsync calls in one request still reuse the request-scoped result.
+Check type: Source review
+Preconditions: Source from Phase 11A is present.
+Test Data: Rahul Patel and Amit Shah in Agency A.
+Steps:
+1. Read EmployeePermissionResolver.ResolveAsync and confirm the request memo key is AgencyId plus employee UserId.
+2. Confirm a second call for Rahul in the same resolver instance returns the memoized result.
+3. Confirm a call for Amit uses a different key.
+Expected Result: Rahul's result is not reused for Amit. A failed lookup is not stored as an empty grant.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11A-TC-03
+Test Case Name: Role-grant snapshots contain no employee Allow or Deny.
+Check type: Source review, with a later isolated fixture
+Preconditions: RoleGrantSnapshot and EmployeeOverrideSnapshot exist.
+Test Data: One Sales Executive role snapshot. Separate override snapshots for Rahul and Amit.
+Steps:
+1. Confirm RoleGrantSnapshot stores RoleId, role RowVersion, role active state, and stored grant codes only.
+2. Confirm Allow and Deny codes live only on EmployeeOverrideSnapshot.
+3. Confirm two employees can later share one role snapshot and keep separate override snapshots.
+Expected Result: Role-grant snapshots contain no employee Allow or Deny.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11A-TC-04
+Test Case Name: Matching local RoleId values in two agencies produce different keys.
+Check type: Source review, with a later isolated fixture
+Preconditions: PermissionCacheKeyFactory is available.
+Test Data: Agency A and Agency B, both with local RoleId 5. Two catalogue versions.
+Steps:
+1. Build a role-grant key for Agency A RoleId 5.
+2. Build a role-grant key for Agency B RoleId 5 with the same role RowVersion hex.
+3. Build a second Agency A key after changing the catalogue version.
+Expected Result: The three keys are different.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11A-TC-05
+Test Case Name: Empty, absent, corrupted, expired, disabled, and unavailable outcomes stay distinct.
+Check type: Source review, with a later isolated fixture
+Preconditions: Memory and Disabled stores exist.
+Test Data: A verified assignment with zero overrides. A missing key. A payload with the wrong agency id.
+Steps:
+1. Confirm a missing key is Miss.
+2. Confirm a verified empty override snapshot is distinct from a missing mapping.
+3. Confirm mismatched metadata is InvalidPayload.
+4. Confirm DisabledPermissionCacheStore returns Disabled.
+5. Confirm a store fault is Unavailable and is never treated as an Allow.
+Expected Result: None of these outcomes is treated as an Allow.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11A-TC-06
+Test Case Name: Document capacity, absolute expiry, cancellation, and miss coalescing.
+Check type: Source review
+Preconditions: MemoryPermissionCacheStore and TenantConnectionCache are present.
+Test Data: PermissionCache Capacity 2000 and AbsoluteExpirationMinutes 5. TenantCache sliding 15 and absolute 60.
+Steps:
+1. Confirm the permission store uses a dedicated MemoryCache with SizeLimit and absolute expiry only.
+2. Confirm GetAsync observes cancellation.
+3. Confirm miss coalescing, if used, keys the in-flight load and cleans it up on failure or cancellation.
+4. Confirm TenantConnectionCache keys and TenantCache settings are unchanged.
+Expected Result: Permission entries stay bounded. Tenant connection caching is unchanged.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11A-TC-07
+Test Case Name: View Permissions and Customize Permissions still use the current request-scoped reads.
+Check type: Source review
+Preconditions: Phase 11A source is present.
+Test Data: PermissionCache disabled, and also Enabled true as an unsupported early setting.
+Steps:
+1. Confirm PermissionCacheConstants.AllowCrossRequestReuse is false.
+2. Confirm EmployeePermissionResolver still loads membership, assignment, grants, and overrides from the existing services.
+3. Confirm GetEmployeeOverridesAsync still reads authoritative assignment tokens from the tenant store.
+4. Confirm the live resolver ignores PermissionCache activation.
+Expected Result: Preview and editor correctness do not depend on the shared cache.
+Actual Result:
+Status:
+Remarks:
+
+Test Case ID: 11A-TC-08
+Test Case Name: Confirm no new route, menu, script, or enforced business action.
+Check type: Source review
+Preconditions: Phase 11A source is present.
+Test Data: The current solution.
+Steps:
+1. Trace one View Permissions request: GetEmployeeMembershipAsync, GetAssignedRoleAsync, GetRolePermissionsAsync, GetOverridesAsync.
+2. Trace a second ResolveAsync for the same employee in the same request and confirm the memo returns without those reads.
+3. Search for new controller actions, views, menu items, numbered SQL scripts, and enforced business actions.
+Expected Result: Cold path remains one Master read and up to three tenant reads. Repeated request path adds no reads. No new UI or enforced action exists.
+Actual Result:
+Status:
+Remarks:
+
+============================================================
+21.9 Measurement procedure
+============================================================
+
+Do not invent benchmark numbers.
+
+Query counts
+- Cold preview: 1 Master membership read, 1 assignment read, 1 role-grant read, 1 override read.
+- Repeated preview for the same employee in the same request: 0 extra permission reads.
+- Customize Permissions also loads editor tokens through GetEmployeeOverridesAsync. Those reads stay on the authoritative path.
+
+Memory
+- Record process working set or GC.GetTotalMemory before and after publishing a known number of snapshots in an isolated MemoryPermissionCacheStore.
+- Count entries separately from bytes.
+- Treat eviction as a miss.
+
+Counters
+- MemoryPermissionCacheStore exposes HitCount, MissCount, and SetCount.
+- Do not log employee ids or permission lists with those counters.
+
+============================================================
+21.10 Handoff to Phase 11B
+============================================================
+
+Phase 11B must add invalidation and freshness checks before the live resolver may serve shared snapshots.
+Until then, permission editors and assignment writers must keep using authoritative tokens.
+Development readiness of this cache boundary is not permission to deploy reuse or enforcement.
