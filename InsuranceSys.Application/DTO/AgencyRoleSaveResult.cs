@@ -27,7 +27,10 @@ namespace InsuranceSys.Application.DTO
         AlreadyActive = 6,
 
         /// <summary>Deactivation was requested for a role that is already inactive.</summary>
-        AlreadyInactive = 7
+        AlreadyInactive = 7,
+
+        /// <summary>Soft delete was rejected because employees are still assigned to the role.</summary>
+        HasAssignedEmployees = 8
     }
 
     /// <summary>
@@ -36,10 +39,11 @@ namespace InsuranceSys.Application.DTO
     public sealed class AgencyRoleSaveResult
     {
         /// <summary>Creates a result for the given status.</summary>
-        public AgencyRoleSaveResult(AgencyRoleSaveStatus status, int roleId = 0)
+        public AgencyRoleSaveResult(AgencyRoleSaveStatus status, int roleId = 0, int assignedEmployeeCount = 0)
         {
             Status = status;
             RoleId = roleId;
+            AssignedEmployeeCount = assignedEmployeeCount;
         }
 
         /// <summary>What happened.</summary>
@@ -47,6 +51,9 @@ namespace InsuranceSys.Application.DTO
 
         /// <summary>Saved role id when the operation succeeded.</summary>
         public int RoleId { get; }
+
+        /// <summary>Current assigned employee count when delete is blocked.</summary>
+        public int AssignedEmployeeCount { get; }
 
         /// <summary>True when the role was created or updated.</summary>
         public bool Succeeded => Status == AgencyRoleSaveStatus.Success;

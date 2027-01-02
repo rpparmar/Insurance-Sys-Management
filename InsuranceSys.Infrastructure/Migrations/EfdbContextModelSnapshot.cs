@@ -321,6 +321,42 @@ namespace InsuranceSys.Infrastructure.Migrations
                     b.ToTable("AgencyRolePermissions", (string)null);
                 });
 
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.AgencyUserRoleEntity", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AssignedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AssignedOn")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(7)")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<int?>("ModifiedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedOn")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<int>("RoleId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("RoleId")
+                        .HasDatabaseName("IX_AgencyUserRoles_RoleId");
+
+                    b.ToTable("AgencyUserRoles", (string)null);
+                });
+
             modelBuilder.Entity("InsuranceSys.Domain.Entities.AppLogEntity", b =>
                 {
                     b.Property<long>("Id")
@@ -1483,6 +1519,17 @@ namespace InsuranceSys.Infrastructure.Migrations
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("InsuranceSys.Domain.Entities.AgencyUserRoleEntity", b =>
+                {
+                    b.HasOne("InsuranceSys.Domain.Entities.AgencyRoleEntity", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Role");
                 });
 
             modelBuilder.Entity("InsuranceSys.Domain.Entities.BurglaryPolicyRiskDetailsEntity", b =>

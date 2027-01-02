@@ -3,6 +3,7 @@ using Insurancesys.web.Models;
 using Insurancesys.web.Models.Common;
 using InsuranceSys.Application;
 using InsuranceSys.Application.DTO;
+using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain;
 using InsuranceSys.Domain.Permissions;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -19,16 +20,22 @@ namespace Insurancesys.web.Controllers
     {
         private readonly IAgencyRoleService _agencyRoleService;
         private readonly IAgencyRolePermissionService _agencyRolePermissionService;
+        private readonly IAgencyUserRoleAssignmentService _assignmentService;
+        private readonly IAgencyUserRoleService _agencyUserRoleService;
 
         /// <summary>
-        /// Creates the controller with the tenant role and role-permission services.
+        /// Creates the controller with the tenant role, role-permission, and employee assignment services.
         /// </summary>
         public AgencyRoleController(
             IAgencyRoleService agencyRoleService,
-            IAgencyRolePermissionService agencyRolePermissionService)
+            IAgencyRolePermissionService agencyRolePermissionService,
+            IAgencyUserRoleAssignmentService assignmentService,
+            IAgencyUserRoleService agencyUserRoleService)
         {
             _agencyRoleService = agencyRoleService;
             _agencyRolePermissionService = agencyRolePermissionService;
+            _assignmentService = assignmentService;
+            _agencyUserRoleService = agencyUserRoleService;
         }
 
         #region Public API Endpoints
@@ -50,6 +57,7 @@ namespace Insurancesys.web.Controllers
         {
             var result = await DataTableHelper.BuildGridResponseAsync(Request, _agencyRoleService.GetAllAsync);
             EncodeListingRowVersions(result);
+            await AttachAssignedEmployeeCountsAsync(result);
             return Json(result);
         }
 
@@ -191,12 +199,13 @@ namespace Insurancesys.web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(AgencyRoleDeleteRequest request)
         {
-            if (!TryGetCaller(out _, out var userId))
+            if (!TryGetCaller(out var agencyId, out var userId))
                 return Forbid();
 
             if (request.RoleId <= 0 || !TryDecodeRowVersion(request.RowVersion, out var rowVersion))
                 return JsonLifecycle(false, Constants.AgencyRoles.InvalidLifecycleToken);
 
+            await _assignmentService.ReconcileStaleMappingsAsync(agencyId, userId, request.RoleId);
             var result = await _agencyRoleService.SoftDeleteAsync(request.RoleId, rowVersion, userId);
             return MapLifecycleResult(result, requestedActive: null, isDelete: true);
         }
@@ -413,6 +422,28 @@ namespace Insurancesys.web.Controllers
         }
 
         /// <summary>
+        /// Adds Assigned Employees for the current page in one grouped tenant query.
+        /// </summary>
+        private async Task AttachAssignedEmployeeCountsAsync(DataTableResponse result)
+        {
+            var roleIds = result.data
+                .Select(row => row.TryGetValue("RoleId", out var value) && int.TryParse(Convert.ToString(value), out var roleId) ? roleId : 0)
+                .Where(roleId => roleId > 0)
+                .Distinct()
+                .ToArray();
+
+            IReadOnlyDictionary<int, int> counts = roleIds.Length == 0
+                ? new Dictionary<int, int>()
+                : await _agencyUserRoleService.GetAssignedCountsByRoleIdsAsync(roleIds);
+
+            foreach (var row in result.data)
+            {
+                var roleId = row.TryGetValue("RoleId", out var value) && int.TryParse(Convert.ToString(value), out var parsed) ? parsed : 0;
+                row["AssignedEmployees"] = roleId > 0 && counts.TryGetValue(roleId, out var count) ? count : 0;
+            }
+        }
+
+        /// <summary>
         /// Converts listing rowversion bytes to Base64 so the grid can post the original token back.
         /// </summary>
         private static void EncodeListingRowVersions(DataTableResponse result)
@@ -478,6 +509,11 @@ namespace Insurancesys.web.Controllers
 
                 case AgencyRoleSaveStatus.InvalidRequest:
                     return JsonLifecycle(false, Constants.AgencyRoles.InvalidLifecycleToken);
+
+                case AgencyRoleSaveStatus.HasAssignedEmployees:
+                    return JsonLifecycle(
+                        false,
+                        string.Format(Constants.AgencyRoles.DeleteBlockedByAssignments, result.AssignedEmployeeCount));
 
                 default:
                     return JsonLifecycle(

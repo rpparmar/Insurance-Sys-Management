@@ -76,6 +76,38 @@
                                                                         }
                                                                         )
                                     @Html.AccordianBaseDropdown("Role", nameof(Model.Role), roleSelectList, true)
+                                    @Html.HiddenFor(m => m.OriginalAssignedRoleId)
+                                    @Html.HiddenFor(m => m.OriginallyAssigned)
+                                    @Html.HiddenFor(m => m.AssignmentRowVersion)
+                                    @if (Model.AssignmentLookupFailed)
+                                    {
+                                        <div class="alert alert-custom alert-light-warning fade show mb-5" role="alert">
+                                            Assigned Role is unavailable. Employee details can still be saved. The current assignment will not be changed.
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        @Html.AccordianBaseDropdown("Assigned Role", nameof(Model.AssignedRoleId), Model.AvailableRoles, false, optionLabel: "Unassigned")
+                                        <div class="form-group row">
+                                            <div class="col-md-5"></div>
+                                            <div class="col-md-4">
+                                                <span class="form-text text-muted">@InsuranceSys.Domain.Constants.AgencyUserRoles.AssignmentHelpText</span>
+                                                @if (Model.AvailableRoles.Count == 0)
+                                                {
+                                                    <span class="form-text text-muted">
+                                                        @InsuranceSys.Domain.Constants.AgencyUserRoles.NoActiveRoles
+                                                        <a asp-controller="AgencyRole" asp-action="ListOfRoles">Access Management &gt; Roles</a>
+                                                    </span>
+                                                }
+                                                @if (Model.IsEditMode && Model.OriginallyAssigned && !Model.AssignedRoleIsActive)
+                                                {
+                                                    <div class="alert alert-custom alert-light-warning fade show mt-3 mb-0" role="alert">
+                                                        @InsuranceSys.Domain.Constants.AgencyUserRoles.InactiveAssignedRoleWarning
+                                                    </div>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
                                     @Html.AccordianBaseTextBox("First Name", nameof(Model.FirstName), true, "First name", 25, isRegExpression: true)
                                     @Html.AccordianBaseTextBox("Middle Name", nameof(Model.MiddleName), false, "Middle name", 25)
                                     @Html.AccordianBaseTextBox("Last Name", nameof(Model.LastName), true, "Last name", 25, isRegExpression: true)
@@ -109,7 +141,11 @@
             IsformView: true,
             IsEditMode:'@Model.IsEditMode',
             tostarMsg: "@TempData["Message"]",
-            rowsaffected: "@TempData["RowsAffected"]"
+            rowsaffected: "@TempData["RowsAffected"]",
+            originalAssignedRoleId: "@(Model.OriginalAssignedRoleId?.ToString() ?? "")",
+            originalAssignedRoleName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AssignedRoleName ?? "")),
+            employeeDisplayName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(((Model.FirstName ?? "") + " " + (Model.LastName ?? "")).Trim())),
+            assignmentLookupFailed: '@Model.AssignmentLookupFailed'
         }
     </script>          
     <script src="~/js/pages/subusersmaster/_subusers.min.js" asp-append-version="true"></script>

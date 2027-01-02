@@ -56,6 +56,17 @@ const columnsConfig = [
 		}
 	},
 	{
+		data: "AssignedEmployees",
+		bSortable: false,
+		bSearchable: false,
+		className: "text-center",
+		defaultContent: "0",
+		render: function (data) {
+			var count = Number.parseInt(data, 10);
+			return Number.isNaN(count) ? "0" : String(count);
+		}
+	},
+	{
 		data: "IsActive",
 		bSortable: true,
 		defaultContent: "",
@@ -97,20 +108,23 @@ const columnsConfig = [
 
 			var encodedVersion = encodeAgencyRoleText(rowVersion);
 			var encodedName = encodeAgencyRoleText(full.RoleName);
+			var assignedCount = Number.parseInt(full.AssignedEmployees, 10);
+			if (Number.isNaN(assignedCount) || assignedCount < 0)
+				assignedCount = 0;
 			if (isAgencyRoleActive(full.IsActive)) {
 				html += '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-warning btn-hover-light-warning mr-2 js-agency-role-status" title="Deactivate" ' +
-					'data-id="' + roleId + '" data-active="1" data-next-active="0" data-row-version="' + encodedVersion + '" data-role-name="' + encodedName + '">' +
+					'data-id="' + roleId + '" data-active="1" data-next-active="0" data-row-version="' + encodedVersion + '" data-role-name="' + encodedName + '" data-assigned-count="' + assignedCount + '">' +
 					'<i class="fas fa-ban"></i>' +
 					"</a>";
 			} else if (isAgencyRoleInactive(full.IsActive)) {
 				html += '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-success btn-hover-light-success mr-2 js-agency-role-status" title="Activate" ' +
-					'data-id="' + roleId + '" data-active="0" data-next-active="1" data-row-version="' + encodedVersion + '" data-role-name="' + encodedName + '">' +
+					'data-id="' + roleId + '" data-active="0" data-next-active="1" data-row-version="' + encodedVersion + '" data-role-name="' + encodedName + '" data-assigned-count="' + assignedCount + '">' +
 					'<i class="fas fa-check"></i>' +
 					"</a>";
 			}
 
 			html += '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger js-agency-role-delete" title="Delete" ' +
-				'data-id="' + roleId + '" data-active="' + (isAgencyRoleActive(full.IsActive) ? "1" : "0") + '" data-row-version="' + encodedVersion + '" data-role-name="' + encodedName + '">' +
+				'data-id="' + roleId + '" data-active="' + (isAgencyRoleActive(full.IsActive) ? "1" : "0") + '" data-row-version="' + encodedVersion + '" data-role-name="' + encodedName + '" data-assigned-count="' + assignedCount + '">' +
 				'<i class="flaticon-delete"></i>' +
 				"</a>";
 			return html;
@@ -167,10 +181,16 @@ function confirmAgencyRoleStatusChange($button) {
 	if (!roleId || !rowVersion)
 		return;
 
+	var assignedCount = Number.parseInt($button.attr("data-assigned-count"), 10);
+	if (Number.isNaN(assignedCount) || assignedCount < 0)
+		assignedCount = 0;
+
 	var title = nextActive ? "Activate Role?" : "Deactivate Role?";
 	var message = nextActive
 		? 'Are you sure you want to activate the role "' + roleName + '"?'
-		: 'Are you sure you want to deactivate the role "' + roleName + '"? Its existing configuration will be preserved.';
+		: assignedCount > 0
+			? 'Are you sure you want to deactivate the role "' + roleName + '"? ' + assignedCount + ' employee assignment(s) will be kept. The inactive role cannot be newly assigned.'
+			: 'Are you sure you want to deactivate the role "' + roleName + '"? Its existing configuration will be preserved.';
 	var confirmText = nextActive ? "Yes, Activate" : "Yes, Deactivate";
 
 	Swal.fire({
@@ -198,12 +218,17 @@ function confirmAgencyRoleDelete($button) {
 	var roleId = Number.parseInt($button.attr("data-id"), 10);
 	var rowVersion = $button.attr("data-row-version") || "";
 	var roleName = $button.attr("data-role-name") || "";
+	var assignedCount = Number.parseInt($button.attr("data-assigned-count"), 10);
+	if (Number.isNaN(assignedCount) || assignedCount < 0)
+		assignedCount = 0;
 	if (!roleId || !rowVersion)
 		return;
 
 	Swal.fire({
 		title: "Delete Role?",
-		text: 'Are you sure you want to delete the role "' + roleName + '"? This role will be removed from the available roles.',
+		text: assignedCount > 0
+			? 'The role "' + roleName + '" is assigned to ' + assignedCount + ' employee(s). Reassign or remove those assignments before deleting the role.'
+			: 'Are you sure you want to delete the role "' + roleName + '"? This role will be removed from the available roles.',
 		icon: "warning",
 		showCancelButton: true,
 		confirmButtonText: "Yes, Delete",

@@ -193,39 +193,61 @@ namespace InsuranceSys.Infrastructure.Repositories
 
             return await ExecuteWriteAsync(async context =>
             {
-                var entity = await context.EFAgencyRoles
-                    .FirstOrDefaultAsync(role => role.RoleId == roleId)
-                    .ConfigureAwait(false);
-
-                var blocked = EvaluateLifecycleTarget(entity, rowVersion);
-                if (blocked != null)
-                    return blocked;
-
-                if (entity is null)
-                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.NotFound);
-
-                if (entity.IsActive == isActive)
+                var strategy = context.Database.CreateExecutionStrategy();
+                return await strategy.ExecuteAsync(async () =>
                 {
-                    return new AgencyRoleSaveResult(
-                        isActive ? AgencyRoleSaveStatus.AlreadyActive : AgencyRoleSaveStatus.AlreadyInactive,
-                        entity.RoleId);
-                }
+                    await using var transaction = await context.Database.BeginTransactionAsync().ConfigureAwait(false);
+                    try
+                    {
+                        context.ChangeTracker.Clear();
+                        var entity = await context.EFAgencyRoles
+                            .FromSqlInterpolated($"SELECT * FROM dbo.AgencyRoles WITH (UPDLOCK, HOLDLOCK) WHERE RoleId = {roleId}")
+                            .FirstOrDefaultAsync()
+                            .ConfigureAwait(false);
 
-                context.Entry(entity).Property(role => role.RowVersion).OriginalValue = rowVersion;
-                entity.IsActive = isActive;
-                entity.ModifiedByUserId = actorUserId;
-                entity.ModifiedOn = DateTime.UtcNow;
+                        var blocked = EvaluateLifecycleTarget(entity, rowVersion);
+                        if (blocked != null)
+                        {
+                            await transaction.RollbackAsync().ConfigureAwait(false);
+                            return blocked;
+                        }
 
-                try
-                {
-                    await context.SaveChangesAsync().ConfigureAwait(false);
-                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.Success, entity.RoleId);
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    _logger.LogWarning("Agency role {RoleId} status change was rejected because the row version did not match.", roleId);
-                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.ConcurrencyConflict);
-                }
+                        if (entity is null)
+                        {
+                            await transaction.RollbackAsync().ConfigureAwait(false);
+                            return new AgencyRoleSaveResult(AgencyRoleSaveStatus.NotFound);
+                        }
+
+                        if (entity.IsActive == isActive)
+                        {
+                            await transaction.RollbackAsync().ConfigureAwait(false);
+                            return new AgencyRoleSaveResult(
+                                isActive ? AgencyRoleSaveStatus.AlreadyActive : AgencyRoleSaveStatus.AlreadyInactive,
+                                entity.RoleId);
+                        }
+
+                        context.Entry(entity).Property(role => role.RowVersion).OriginalValue = rowVersion;
+                        entity.IsActive = isActive;
+                        entity.ModifiedByUserId = actorUserId;
+                        entity.ModifiedOn = DateTime.UtcNow;
+
+                        await context.SaveChangesAsync().ConfigureAwait(false);
+                        await transaction.CommitAsync().ConfigureAwait(false);
+                        return new AgencyRoleSaveResult(AgencyRoleSaveStatus.Success, entity.RoleId);
+                    }
+                    catch (DbUpdateConcurrencyException)
+                    {
+                        await transaction.RollbackAsync().ConfigureAwait(false);
+                        _logger.LogWarning("Agency role {RoleId} status change was rejected because the row version did not match.", roleId);
+                        return new AgencyRoleSaveResult(AgencyRoleSaveStatus.ConcurrencyConflict);
+                    }
+                    catch (Exception ex)
+                    {
+                        await transaction.RollbackAsync().ConfigureAwait(false);
+                        _logger.LogError(ex, "Agency role {RoleId} status change failed and was rolled back.", roleId);
+                        throw;
+                    }
+                }).ConfigureAwait(false);
             }).ConfigureAwait(false);
         }
 
@@ -239,33 +261,63 @@ namespace InsuranceSys.Infrastructure.Repositories
 
             return await ExecuteWriteAsync(async context =>
             {
-                var entity = await context.EFAgencyRoles
-                    .FirstOrDefaultAsync(role => role.RoleId == roleId)
-                    .ConfigureAwait(false);
-
-                var blocked = EvaluateLifecycleTarget(entity, rowVersion);
-                if (blocked != null)
-                    return blocked;
-
-                if (entity is null)
-                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.NotFound);
-
-                context.Entry(entity).Property(role => role.RowVersion).OriginalValue = rowVersion;
-                entity.IsDeleted = true;
-                entity.IsActive = false;
-                entity.ModifiedByUserId = actorUserId;
-                entity.ModifiedOn = DateTime.UtcNow;
-
-                try
+                var strategy = context.Database.CreateExecutionStrategy();
+                return await strategy.ExecuteAsync(async () =>
                 {
-                    await context.SaveChangesAsync().ConfigureAwait(false);
-                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.Success, entity.RoleId);
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    _logger.LogWarning("Agency role {RoleId} delete was rejected because the row version did not match.", roleId);
-                    return new AgencyRoleSaveResult(AgencyRoleSaveStatus.ConcurrencyConflict);
-                }
+                    await using var transaction = await context.Database.BeginTransactionAsync().ConfigureAwait(false);
+                    try
+                    {
+                        context.ChangeTracker.Clear();
+                        var entity = await context.EFAgencyRoles
+                            .FromSqlInterpolated($"SELECT * FROM dbo.AgencyRoles WITH (UPDLOCK, HOLDLOCK) WHERE RoleId = {roleId}")
+                            .FirstOrDefaultAsync()
+                            .ConfigureAwait(false);
+
+                        var blocked = EvaluateLifecycleTarget(entity, rowVersion);
+                        if (blocked != null)
+                        {
+                            await transaction.RollbackAsync().ConfigureAwait(false);
+                            return blocked;
+                        }
+
+                        if (entity is null)
+                        {
+                            await transaction.RollbackAsync().ConfigureAwait(false);
+                            return new AgencyRoleSaveResult(AgencyRoleSaveStatus.NotFound);
+                        }
+
+                        var assignedCount = await context.EFAgencyUserRoles
+                            .CountAsync(assignment => assignment.RoleId == roleId)
+                            .ConfigureAwait(false);
+                        if (assignedCount > 0)
+                        {
+                            await transaction.RollbackAsync().ConfigureAwait(false);
+                            return new AgencyRoleSaveResult(AgencyRoleSaveStatus.HasAssignedEmployees, entity.RoleId, assignedCount);
+                        }
+
+                        context.Entry(entity).Property(role => role.RowVersion).OriginalValue = rowVersion;
+                        entity.IsDeleted = true;
+                        entity.IsActive = false;
+                        entity.ModifiedByUserId = actorUserId;
+                        entity.ModifiedOn = DateTime.UtcNow;
+
+                        await context.SaveChangesAsync().ConfigureAwait(false);
+                        await transaction.CommitAsync().ConfigureAwait(false);
+                        return new AgencyRoleSaveResult(AgencyRoleSaveStatus.Success, entity.RoleId);
+                    }
+                    catch (DbUpdateConcurrencyException)
+                    {
+                        await transaction.RollbackAsync().ConfigureAwait(false);
+                        _logger.LogWarning("Agency role {RoleId} delete was rejected because the row version did not match.", roleId);
+                        return new AgencyRoleSaveResult(AgencyRoleSaveStatus.ConcurrencyConflict);
+                    }
+                    catch (Exception ex)
+                    {
+                        await transaction.RollbackAsync().ConfigureAwait(false);
+                        _logger.LogError(ex, "Agency role {RoleId} delete failed and was rolled back.", roleId);
+                        throw;
+                    }
+                }).ConfigureAwait(false);
             }).ConfigureAwait(false);
         }
         #endregion

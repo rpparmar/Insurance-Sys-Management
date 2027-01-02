@@ -23,6 +23,16 @@ namespace InsuranceSys.Application.Interface
         Task<bool> SetSubUserActiveAsync(int userId, int agencyId, bool isActive);
 
         Task<bool> IsUsernameExistsAsync(string username, int? excludeUserId = null);
+
+        /// <summary>
+        /// Loads one employee membership row for this agency, including deleted employees. Password fields are not read.
+        /// </summary>
+        Task<AssignableEmployeeDto?> GetEmployeeMembershipAsync(int userId, int agencyId);
+
+        /// <summary>
+        /// Loads membership rows for the supplied employee ids in one Master query. Password fields are not read.
+        /// </summary>
+        Task<IReadOnlyList<AssignableEmployeeDto>> GetEmployeeMembershipsAsync(IReadOnlyCollection<int> userIds, int agencyId);
     }
 }
 

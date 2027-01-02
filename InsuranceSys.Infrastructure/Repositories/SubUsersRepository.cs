@@ -282,6 +282,64 @@ namespace InsuranceSys.Infrastructure.Repositories
         }
 
         /// <summary>
+        /// Loads one agency membership row without password hash or salt.
+        /// </summary>
+        public async Task<AssignableEmployeeDto?> GetEmployeeMembershipAsync(int userId, int agencyId)
+        {
+            if (userId <= 0 || agencyId <= 0)
+                return null;
+
+            var rows = await GetEmployeeMembershipsAsync([userId], agencyId).ConfigureAwait(false);
+            return rows.Count == 0 ? null : rows[0];
+        }
+
+        /// <summary>
+        /// Loads membership rows for the supplied ids in this agency, including deleted employees.
+        /// </summary>
+        public async Task<IReadOnlyList<AssignableEmployeeDto>> GetEmployeeMembershipsAsync(IReadOnlyCollection<int> userIds, int agencyId)
+        {
+            if (userIds == null || userIds.Count == 0 || agencyId <= 0)
+                return [];
+
+            var distinctIds = userIds.Where(id => id > 0).Distinct().ToArray();
+            if (distinctIds.Length == 0)
+                return [];
+
+            var rows = await _masterDb.AgencyUsers
+                .AsNoTracking()
+                .Where(agencyUser => distinctIds.Contains(agencyUser.UserId) && agencyUser.AgencyId == agencyId)
+                .Select(agencyUser => new
+                {
+                    agencyUser.UserId,
+                    agencyUser.AgencyId,
+                    agencyUser.Role,
+                    agencyUser.IsSubUser,
+                    agencyUser.IsActive,
+                    agencyUser.IsDeleted,
+                    agencyUser.Username,
+                    agencyUser.FirstName,
+                    agencyUser.LastName,
+                    agencyUser.DisplayName
+                })
+                .ToListAsync()
+                .ConfigureAwait(false);
+
+            return rows
+                .Select(row => new AssignableEmployeeDto
+                {
+                    UserId = row.UserId,
+                    AgencyId = row.AgencyId,
+                    Role = row.Role,
+                    IsSubUser = row.IsSubUser,
+                    IsActive = row.IsActive,
+                    IsDeleted = row.IsDeleted,
+                    Username = row.Username,
+                    DisplayName = BuildSubUserLabel(row.FirstName, row.LastName, row.DisplayName, row.Username)
+                })
+                .ToList();
+        }
+
+        /// <summary>
         /// First and last name when either is present, otherwise the display name, otherwise the username.
         /// </summary>
         private static string BuildSubUserLabel(string? firstName, string? lastName, string? displayName, string? username)
