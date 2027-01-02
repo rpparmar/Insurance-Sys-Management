@@ -1,0 +1,274 @@
+T-133   |   Configuration-driven caching   |   InsureSysManagement
+Target permission-management-phase11G at c3ef06a
+
+Release decision
+Keep Memory active and permission reuse disabled as shipped.
+No Redis endpoint, additional secrets, schema work or operator setup is needed for that mode.
+The source includes Phase 11A–G, beyond the Phase 10.1 baseline. Verification in 11G was
+an assessment, not a completed regression run. Company Master remains the sole pilot.
+No Phase 12 work. Preserve the existing recommendation to leave reuse off until verified.
+
+Validation status
+The .NET 10 SDK is unavailable in the execution workspace. No build or warning comparison
+was possible. The solution path and project references were inspected. Before release, use
+the allowed compile-only build from the repository root in an SDK-equipped environment
+    dotnet build InsureSys.WebApp/Insurancesys.web.sln
+No app, automated tests, Redis service, SQL, EF tooling or Docker were run. All 65 manual
+cases below are pending. Do not assume the branch is ready for production.
+
+Files and dependency
+    Architecture.md
+    Developer Guide/Configuration_Driven_Caching_Guide.txt
+    InsuranceSys.Application/Constants/PermissionCacheConstants.cs
+    InsuranceSys.Application/PermissionCacheOptions.cs
+    InsuranceSys.Infrastructure/Caching/CacheRegistration.cs
+    InsuranceSys.Infrastructure/Caching/PermissionCacheCoordinator.cs
+    InsuranceSys.Infrastructure/Caching/RedisOperations.cs
+    InsuranceSys.Infrastructure/Caching/RedisPermissionCacheStore.cs
+    InsuranceSys.Infrastructure/Caching/RedisTenantConnectionCache.cs
+    InsuranceSys.Infrastructure/Caching/RedisTenantConnectionResolver.cs
+    InsuranceSys.Infrastructure/Constants/RedisConstants.cs
+    InsuranceSys.Infrastructure/Database/TenantConnectionResolver.cs
+    InsuranceSys.Infrastructure/InsuranceSys.Infrastructure.csproj
+    InsureSys.WebApp/Program.cs
+    InsureSys.WebApp/appsettings.json
+Infrastructure adds Microsoft.Extensions.Caching.StackExchangeRedis 10.0.2 for .NET 10,
+matching the existing EF Core patch line. Its transitive StackExchange.Redis client
+handles atomic pointer operations. No second client package or infrastructure project.
+
+Request flow
+    Trusted claim or explicit agency
+      -> scoped EF / SQL provider or explicit CreateForAgencyAsync
+      -> selected scoped resolver
+          Memory -> high-priority local value or active Master lookup
+          Redis  -> observe pointer and candidate -> active, non-deleted Master check
+                 -> compare built connection -> return verified route or fill by token
+    Permission request -> membership and verified routing -> current assignment and role
+      -> versioned snapshots or batched reads -> post-read check -> employee decision
+    Session middleware -> default distributed cache -> local Memory or global Redis
+
+Inventory and source review
+Program selects once before session registration. Requests keep their EF context, compiled
+model, connection reuse and memoized permission decisions. No new controller cache. Existing
+grid session state (including Company, agency, lead and master screens) follows session.
+Cookie TempData, auth cookies, antiforgery and the permission cookie events keep their
+framework behavior. Keep authentication, JWT, SuperAdmin isolation, legitimate Master
+operations and the Development LocalMasterConnection override. No changes to login or
+sub-user repositories, principal creation, SQL credential handling or encryption formats.
+TenantAwareSqlSink may resolve a route in its own scope. Log traffic can add SQL work.
+
+The common SQL builder retains catalog and server override, pools 20/1, timeout 15 and
+InsureSys_Tenant_{agencyId}. Verification compares the exact route and retains the trimmed
+server/catalog fingerprint. Only the resolver may authorize a connection. Never consume
+ITenantConnectionCache directly as routing authority. Its legacy unversioned Set can only
+refresh an identical Redis value or detach a mismatch. The Redis resolver uses the guarded
+PublishAsync overload path for fills. Memory keeps the original implementation unchanged.
+
+Master schema supplies active/deleted flags and database mapping. Onboarding creates a new
+mapping. AgencyOnboardingRepository saves an active-state transition (including reactivation)
+or deactivation/soft deletion before invalidating the route and agency permission state.
+Unrelated edits and admin username changes do not change SQL credentials. No additional
+route mutation needing eviction was identified. For external edits follow the drain and
+generation procedure below. No SQL or snapshot changes. The tenant schema and scripts
+024–028 supply roles, grant records, assignments, overrides, audit and concurrency tokens.
+They do not version Master routes. Preserve separate commit boundaries, post-commit
+invalidators, no-op/rollback behavior, request memo clearing, clone isolation and editor tokens.
+
+PermissionCatalog, frozen collections and policies remain local. Master membership and
+routing, live assignment and role eligibility, version rechecks, retry limits and dependency
+and Deny rules still apply. The key factory encodes environment, application, format, catalogue,
+agency/tenant, TenantGeneration, verified route, kind, subject and relevant assignment/role
+RowVersion or OverrideRevision. Store only approved role grants, employee overrides or
+assignment hints under observed versions. The live resolver publishes grants and overrides,
+not a new assignment or effective-access cache. No new list, principal, UI or per-row cache.
+Cache faults allow only fresh authorized loads. Authority failure never grants access.
+
+Costs per resolution, static estimates only
+* Memory hit uses one IMemoryCache lookup, zero Master route reads and no serialization,
+  protection or network. Miss adds one Master read and set. Key tenant_conn_{id}, High,
+  sliding 15 min, absolute 60 min. Explicit verified identity still costs a Master read.
+* Redis hit costs one Master projection, one pointer script, a distributed read and usually
+  a sliding expiry refresh (roughly three Redis exchanges), one unprotect and JSON decode.
+  Miss costs one Master projection, pointer observation, distributed miss, one protected
+  JSON write and one pointer swap (about four exchanges, excluding connection setup,
+  internal pipelining or retries). Verification alone never fills. Absolute expiry bounds
+  sliding refresh. Pointer and orphan TTLs are finite. Capacity must cover competing fills.
+* Redis outage may cost a connect/command timeout then one Master read. A five-second
+  process backoff skips optional cache work on transport errors. Next attempts recover
+  through the shared multiplexer. Session has its own failure path and no local fallback.
+* Disabled permissions add no snapshot I/O. Memory uses a separate 2,000-entry cache,
+  five minutes absolute. Redis adds about one read/decrypt per requested snapshot and
+  one encrypt/write per published miss, same absolute policy. A warm grant/override pair
+  can avoid two logical data loads, not membership, route or assignment/version checks.
+  Misses need the original loads. Count additional scoped route lookups separately.
+  No latency, throughput, hit-rate or failover measurements were made.
+
+Coherence and limits
+InstanceName is applied once. The deployment prefix includes InsureSys, v1, host environment
+and CacheGeneration. Session uses framework IDs directly under that prefix. Tenant and
+permission keys add their own scope. Data Protection binds typed entries to prefix and key.
+The route key includes agency and random token. Unreadable entries never establish trust.
+A single-key script obtains or creates a random pointer before the Master read. A fill
+writes an expiring candidate then swaps the pointer only on exact token match. Missing,
+expired or replaced tokens lose. Corrupt data or mismatch detaches only the observed version.
+Invalidation deletes only that agency pointer. Unlinked ciphertext ages out. Concurrent
+invalidation can cause an extra miss. A failed write cannot discard a good SQL result.
+Redis and SQL do not commit together. Restored or failed-over state and missed eviction
+cannot substitute for the current Master check. In-flight work can finish on a route valid
+at the time of the check. Drain requests and pooled clients before any destructive remap.
+Redis is not a way to reduce routing DB reads in this design. Size Master accordingly.
+
+Configuration and go-live
+Leave Caching absent or use these defaults in appsettings.json
+    "Caching": {
+      "Provider": "Memory",
+      "Redis": {
+        "InstanceName": "InsureSysManagement:",
+        "CacheGeneration": "1",
+        "ConnectTimeoutMilliseconds": 5000,
+        "OperationTimeoutMilliseconds": 3000,
+        "ConnectRetry": 2
+      }
+    }
+Provider names are case insensitive. Explicit blank or unknown global names fail startup.
+Redis settings bind only if selected. Use 1–96 ASCII letters, digits, dot, dash or underscore
+for environment and generation. InstanceName uses the same rules plus a final colon.
+Timeouts are 1–60000 ms, retries 0–5. Use positive TenantCache minutes up to 525600.
+Invalid settings stop startup. Valid settings do not prove connectivity.
+
+PermissionCache choices (Enabled=false, Provider=Disabled by default)
+* Disabled or Enabled=false keeps reuse off. Global Redis alone does not enable it.
+* Enabled=true and Memory retains the dedicated store. Reserve this for one node.
+* Enabled=true and Redis selects shared snapshots even with local tenants/session. That
+  combination is still single-node for routing and session. No implicit Inherit selection.
+* AllowCrossRequestReuse and verified binding are mandatory. Use Disabled or verified
+  Redis on multiple nodes. Keep TenantGeneration distinct and rotate it on tenant data
+  restore or remapping. Match PermissionCatalog.Version and all keys across nodes.
+
+Manual Hetzner Linux cutover (operator procedure only)
+1. First validate the build and cases in isolation. Provision private authenticated Redis,
+   trusted TLS with hostname verification, firewall limits, memory limits, capacity and
+   permissions for distributed hash/expiry operations and atomic scripts on the app prefix.
+   Keep Redis off public interfaces. Do not expose secrets in commands, logs or tickets.
+2. Match app build, environment, clocks, Master settings, Encryption:MasterKey, JWT settings,
+   catalogue, namespace and generations. Share a durable encrypted volume outside the app
+   and web roots. Restrict directory and file access to the service identity. Do not use
+   symlinks into served content. Filesystem persistence alone does not encrypt the key XML.
+   Preserve the old key ring, discriminator and any wrapping certificates. Back up and
+   migrate keys securely before switching. Test old cookies or schedule reauthentication.
+3. Supply both optional Data Protection values together, or omit both for the old defaults.
+   Use the existing discriminator for continuity. Separate environments and untrusted apps.
+   Use protected systemd service configuration with an access-restricted secret source.
+   Example variable names and placeholders, never literal secrets
+       Caching__Provider=Redis
+       Caching__Redis__InstanceName=InsureSysManagement:
+       Caching__Redis__CacheGeneration=<new-epoch>
+       ConnectionStrings__Redis=<private-host>:<port>,ssl=true,user=<acl-user>,password=<secret>
+       DataProtection__SharedKeyRingPath=<absolute-existing-private-directory>
+       DataProtection__ApplicationName=<matching-discriminator>
+       PermissionCache__Enabled=false
+       PermissionCache__Provider=Disabled
+4. Drain Nginx traffic and stop all old workers. Apply identical settings, reload systemd
+   if unit definitions changed, restart the same build and check SQL startup provider logs
+   before returning traffic. Never mix providers. Expect cold fills and session loss at
+   cutover. Session remains HttpOnly, Essential, idle 30 minutes. Session loss can reset
+   grids or interrupt requests. Never infer an authenticated identity from session state.
+5. Roll back by draining all nodes and restarting one Memory instance with reuse disabled.
+   Preserve durable keys. Plan fresh sessions. Before reusing Redis after any time in
+   Memory, restore, remap, credential or connection change, rotate CacheGeneration on
+   every node. Rotate permission TenantGeneration where data or version history changed.
+   Do not flush unrelated keys. Monitor expiry and capacity during cold start.
+
+Troubleshooting by symptom
+* Startup rejection usually means invalid provider, endpoint, namespace, limits or key
+  directory. Check effective settings privately, then restart. Never print a connection.
+* Timeouts or unavailable snapshots can indicate DNS, firewall, TLS name/CA, ACL, wrong
+  password, database selection or saturation. Check private connectivity and certificate
+  chain with the operator, fix privileges and inspect aggregate latency before tuning.
+* Repeated misses can reflect expiry, eviction, clock skew, inconsistent prefix/generation
+  or protection keys. Compare node settings and memory pressure. Restore trusted keys.
+* A stale route warning means candidate disagreement. Verify Master active/deleted state,
+  server and catalog. Drain and rotate after restore. Investigate failed invalidations
+  and unexpected permission results using live membership and version metadata only.
+* Logout, missing session or antiforgery errors suggest cutover, session outage or
+  discriminator/key-ring mismatch. Restore shared durable keys, check proxy cookies,
+  reauthenticate and refresh forms. Never bypass antiforgery or authorization.
+* Increased DB traffic is expected on Redis hits and during outages. Inspect Master query
+  counts, SQL sink health and provider labels. Warnings are throttled by process. Missing
+  warnings are not proof of health. Avoid per-hit logging, raw values and public diagnostics.
+
+Future caches
+Give each domain a typed contract, separate scope, protected payload and bounded lifetime.
+Establish authority, version reads, commit boundaries, failure policy and measured benefit
+before allowing reuse. Do not export controller decisions or EF instances.
+
+Manual verification   |   all pending
+Use disposable fixtures, two isolated nodes A/B, two agencies and authorized test accounts.
+Inspect debugger types, counts, key metadata, TTL and sanitized outcomes only. Never capture
+credentials, payloads or personal records. Reset fixtures between cases. No cases are N/A
+for this branch. Permission reuse cases require explicit isolated opt-in.
+01. Remove Caching and restart. Expect local tenant and session providers.
+02. Start with checked-in settings. Expect Memory and disabled permission reuse in startup logs.
+03. Set mEmOrY and restart. Expect the same local providers.
+04. Omit the Redis secret in Memory. Expect normal startup.
+05. Observe outbound connections through a Memory request. Expect zero Redis attempts.
+06. Inspect the singleton in a private debugger. Expect TenantConnectionCache.
+07. Resolve an active cold tenant. Expect one Master route read and a local fill.
+08. Resolve it again in a fresh scope. Expect the same route without a route query.
+09. Inspect the local key for a fixture. Expect tenant_conn_{agencyId}.
+10. Access before the sliding deadline. Expect renewal and then eviction after idle expiry.
+11. Keep touching through the absolute deadline. Expect a fresh lookup at the limit.
+12. Inspect entry policy. Expect High priority.
+13. Navigate between session-backed lists. Expect state continuity within 30 minutes.
+14. Sign in as AgencyAdmin. Expect only the assigned agency context.
+15. Sign in as Agent. Expect existing claims and authorized access only.
+16. Open Master administration as SuperAdmin. Expect no invented tenant scope.
+17. Deactivate a cached agency and commit. Expect eviction and no new active resolution.
+18. Toggle active status, then edit an unrelated field. Expect eviction only on transition.
+19. Alternate agencies in separate scopes. Expect correct distinct catalogs.
+20. Use default permission settings. Expect request-only decisions without shared snapshots.
+21. Change a role and an override. Expect fresh effective access and intact editor tokens.
+22. Count ordinary Memory hit queries independently of permission checks. Expect zero Master reads.
+23. Set an unknown then blank provider. Expect sanitized startup failure for each.
+24. Select Redis without a connection. Expect sanitized rejection before requests.
+25. Supply valid isolated Redis settings. Expect Redis selection without changing the build.
+26. Inspect the active singleton. Expect RedisTenantConnectionCache and one scoped resolver.
+27. Resolve a cold active tenant. Expect an expiring pointer and protected data key.
+28. Use an isolated in-process assertion against a synthetic marker. Expect no plaintext credential in stored bytes.
+29. Compare two environments and epochs. Expect isolated prefixes with InstanceName applied once.
+30. Touch then idle a Redis route. Expect sliding renewal bounded by original absolute expiry.
+31. Populate on A. Expect a reachable entry after successful conditional publication.
+32. Resolve on B. Expect protected hit plus authoritative Master verification.
+33. Commit deactivation on B. Expect only that agency pointer unlinked.
+34. Resolve on A after commit. Expect no old route even if detached data remains.
+35. Resolve the second agency. Expect its pointer and valid routing unaffected.
+36. Pause a fill after SQL, invalidate, then resume. Expect the old token swap to lose.
+37. Interrupt Redis reads with Master available. Expect fresh Master routing, no local L1.
+38. Reject a candidate write. Expect the verified SQL result still returned.
+39. Deactivate while Redis is unavailable. Expect later resolutions to reject the inactive agency.
+40. Restore connectivity and wait through backoff. Expect subsequent cache operations to resume.
+41. Restore a stale pointer after a mapping change. Expect current Master routing only.
+42. Corrupt or swap protected entries. Expect rejection, safe detachment and authoritative reload.
+43. Vary namespace, generation, timeouts, retries and endpoint syntax. Expect invalid settings rejected.
+44. Set session state on A and read it on B in global Redis. Expect shared state.
+45. Authenticate on A and visit B with matching ring and identity. Expect cookie acceptance.
+46. Issue a form on A and submit on B. Expect valid antiforgery and rejection of altered tokens.
+47. Drain and restart a single Memory instance. Expect cold local state without Redis access.
+48. Reactivate Redis with a fresh epoch. Expect prior namespace entries unused.
+49. Select Disabled during global Redis. Expect no permission snapshot reuse.
+50. Opt into Memory permissions on one node. Expect bounded capacity and absolute expiry.
+51. Switch global provider only. Expect permission defaults unchanged.
+52. Warm Redis permissions and change a role grant. Expect fresh decisions under the new version.
+53. Add employee Deny to a granted right. Expect Deny to win.
+54. Add a valid employee Allow. Expect only eligible rights with dependencies satisfied.
+55. Reset overrides. Expect role-derived access and a fresh revision.
+56. Reassign an employee. Expect the old role grants excluded.
+57. Unassign the employee. Expect no previous assignment access.
+58. Deactivate the employee. Expect current membership to prevent reuse.
+59. Deactivate the role. Expect no active grants from the old snapshot.
+60. Delete the employee. Expect no access via warmed snapshots.
+61. Present an intact but outdated route during verification. Expect eviction and no verified identity.
+62. Use matching numeric subject IDs in different agencies. Expect no shared decisions.
+63. Change assignment during hydration. Expect bounded retry or unavailable, never old grants.
+64. Interrupt authoritative reads with warm grants. Expect unavailable and no grant.
+65. Exercise Company Master as allowed and denied users including direct requests. Expect server enforcement and unchanged unrelated modules.
