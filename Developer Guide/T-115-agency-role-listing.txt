@@ -1,0 +1,22 @@
+T-115 Agency role listing
+
+Who can open the page
+- Agency Admin can open Access Management, then Roles.
+- Agent cannot see that menu and cannot open the page.
+- Super Admin cannot open the page.
+
+Which script to run
+- On an existing agency database, run InsuranceSys.Infrastructure/App_Data/SPs/024_AgencyRoles.sql by hand.
+- The application does not run that script when it starts.
+- A new database created from 001_TenentDB_Schema.sql already has the table and the list procedure.
+
+What the empty page looks like
+- The Roles page still opens.
+- The table says "No data available".
+- Search, page size, and paging are still on the page.
+- There is no Add Role button.
+
+What this phase does not do yet
+- It does not add, edit, delete, activate, or deactivate a role.
+- It does not set permissions.
+- It does not assign a role to an employee.

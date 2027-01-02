@@ -5,7 +5,8 @@
 	extraParams,
 	scrollY = '50vh',
 	scrollX = true,
-	loadingHostSelector = null
+	loadingHostSelector = null,
+	order = null
 }) {
 	const $loadingHost = loadingHostSelector ? $(loadingHostSelector) : $();
 
@@ -35,6 +36,7 @@
 		autoWidth: false,
 		sPaginationType: "full_numbers",
 		sAjaxSource: url,
+		aaSorting: Array.isArray(order) ? order : undefined,
 		dom: '<"top"iflp>rt<"bottom"iflp>',
 		lengthMenu: [10, 30, 50, 100],
 		language: {
