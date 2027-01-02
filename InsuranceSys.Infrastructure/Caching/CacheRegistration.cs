@@ -16,6 +16,8 @@ namespace InsuranceSys.Infrastructure.Caching;
 /// <summary>Selects cache implementations once, before session services are registered.</summary>
 public static class CacheRegistration
 {
+    private static readonly TimeSpan SettingsRegexTimeout = TimeSpan.FromMilliseconds(100);
+
     /// <summary>Provider selection message for the SQL startup log.</summary>
     public const string StartupMessage = Startup;
 
@@ -54,27 +56,31 @@ public static class CacheRegistration
             services.AddSingleton<IPermissionCacheStore, DisabledPermissionCacheStore>();
 
         if (shared || redisPermissions)
-        {
-            var settings = ReadSettings(configuration, environment, shared);
-            services.AddSingleton(settings);
-            services.AddSingleton<RedisOperations>();
-            if (shared)
-                services.AddStackExchangeRedisCache(settings.Configure);
-            else
-            {
-                // The unkeyed distributed cache must remain local for session.
-                var options = new RedisCacheOptions();
-                settings.Configure(options);
-                services.AddSingleton(_ => new RedisCache(Options.Create(options)));
-            }
-        }
+            RegisterRedisCaches(services, ReadSettings(configuration, environment, shared), shared);
 
+        var localPermissionProvider = memoryPermissions ? PermissionCacheConstants.MemoryProvider : PermissionCacheConstants.DisabledProvider;
         return (shared ? Redis : PermissionCacheConstants.MemoryProvider,
-            redisPermissions ? Redis : memoryPermissions ? PermissionCacheConstants.MemoryProvider : PermissionCacheConstants.DisabledProvider,
+            redisPermissions ? Redis : localPermissionProvider,
             redisPermissions || (memoryPermissions && permissions.Enabled && PermissionCacheConstants.AllowCrossRequestReuse));
     }
 
     #region Private Helpers
+    private static void RegisterRedisCaches(IServiceCollection services, RedisSettings settings, bool shared)
+    {
+        services.AddSingleton(settings);
+        services.AddSingleton<RedisOperations>();
+        if (shared)
+        {
+            services.AddStackExchangeRedisCache(settings.Configure);
+            return;
+        }
+
+        // The unkeyed distributed cache must remain local for session.
+        var options = new RedisCacheOptions();
+        settings.Configure(options);
+        services.AddSingleton(_ => new RedisCache(Options.Create(options)));
+    }
+
     private static void ConfigureKeyRing(IServiceCollection services, IConfiguration configuration, string contentRoot)
     {
         var path = configuration[RingSetting];
@@ -98,19 +104,7 @@ public static class CacheRegistration
         {
             var options = configuration.GetSection($"{Section}:{Redis}").Get<RedisSettings>() ?? new();
             var connection = ConfigurationOptions.Parse(configuration.GetConnectionString(Redis) ?? string.Empty);
-            if (connection.EndPoints.Count == 0 || connection.EndPoints.Any(endpoint => endpoint switch
-                {
-                    System.Net.DnsEndPoint dns => dns.Port == 0 || Uri.CheckHostName(dns.Host) == UriHostNameType.Unknown,
-                    System.Net.IPEndPoint ip => ip.Port == 0,
-                    _ => true
-                })
-                || !Regex.IsMatch(options.InstanceName, PrefixPattern)
-                || !Regex.IsMatch(options.CacheGeneration, Identifier)
-                || !Regex.IsMatch(environment, Identifier)
-                || options.ConnectTimeoutMilliseconds is <= 0 or > MaxTimeout
-                || options.OperationTimeoutMilliseconds is <= 0 or > MaxTimeout
-                || options.ConnectRetry is < 0 or > MaxRetries)
-                throw new InvalidOperationException(InvalidConfiguration);
+            ValidateRedisSettings(connection, options, environment);
 
             if (shared)
             {
@@ -132,10 +126,27 @@ public static class CacheRegistration
             return options;
         }
         catch (Exception error) when (error is ArgumentException or FormatException or InvalidOperationException
-            or OverflowException or NotSupportedException or RedisException)
+            or OverflowException or NotSupportedException or RedisException or RegexMatchTimeoutException)
         {
             throw new InvalidOperationException(InvalidConfiguration);
         }
+    }
+
+    private static void ValidateRedisSettings(ConfigurationOptions connection, RedisSettings options, string environment)
+    {
+        if (connection.EndPoints.Count == 0 || connection.EndPoints.Any(endpoint => endpoint switch
+            {
+                System.Net.DnsEndPoint dns => dns.Port == 0 || Uri.CheckHostName(dns.Host) == UriHostNameType.Unknown,
+                System.Net.IPEndPoint ip => ip.Port == 0,
+                _ => true
+            })
+            || !Regex.IsMatch(options.InstanceName, PrefixPattern, RegexOptions.None, SettingsRegexTimeout)
+            || !Regex.IsMatch(options.CacheGeneration, Identifier, RegexOptions.None, SettingsRegexTimeout)
+            || !Regex.IsMatch(environment, Identifier, RegexOptions.None, SettingsRegexTimeout)
+            || options.ConnectTimeoutMilliseconds is <= 0 or > MaxTimeout
+            || options.OperationTimeoutMilliseconds is <= 0 or > MaxTimeout
+            || options.ConnectRetry is < 0 or > MaxRetries)
+            throw new InvalidOperationException(InvalidConfiguration);
     }
     #endregion
 }
@@ -169,7 +180,7 @@ internal sealed class RedisSettings
     internal void Initialize(ConfigurationOptions configuration, string environment)
     {
         _configuration = configuration;
-        Prefix = $"{InstanceName}{Version}{environment}:{CacheGeneration}:";
+        Prefix = $"{InstanceName}{RedisConstants.Version}{environment}:{CacheGeneration}:";
     }
 
     internal void Configure(RedisCacheOptions options)

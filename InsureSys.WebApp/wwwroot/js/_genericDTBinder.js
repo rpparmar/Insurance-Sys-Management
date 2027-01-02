@@ -5,7 +5,8 @@ function LoadGridData(options) {
 	if (!$table.length) return;
 
 	const existing = $table.data("listingGrid");
-	if (existing && existing.matches(options)) {
+	const canRefresh = existing ? existing.matches(options) : false;
+	if (canRefresh) {
 		existing.refresh(options.extraParams);
 		return;
 	}
@@ -13,6 +14,12 @@ function LoadGridData(options) {
 		$table.DataTable().destroy();
 	}
 
+	initializeListingGrid(options, tableId, $table);
+}
+
+// Keep callback state outside the early-return guards so NUglify preserves its scope.
+// The bundle also disables local renaming to preserve the request callbacks' captures.
+function initializeListingGrid(options, tableId, $table) {
 	const $host = options.loadingHostSelector ? $(options.loadingHostSelector) : $table.closest(".dt-listing-host");
 	const $overlay = $host.children(".dt-listing-overlay");
 	const $search = $(options.searchSelector);
@@ -153,7 +160,8 @@ function LoadGridData(options) {
 	}
 
 	function request(source, data, callback, settings) {
-		const operation = active && active.dispatching ? active : begin();
+		const dispatchingSearch = active ? active.dispatching : false;
+		const operation = dispatchingSearch ? active : begin();
 		operation.dispatching = false;
 		try {
 			ConfigureServerSideSorting(settings, settings.aoColumns, data);
@@ -201,6 +209,7 @@ function LoadGridData(options) {
 				else fail(operation, xhr);
 			});
 		} catch (error) {
+			console.error("DataTable request failed", error);
 			fail(operation, { status: 0 });
 		}
 	}
@@ -249,7 +258,8 @@ function LoadGridData(options) {
 // Additive API: LoadGridData still returns undefined and DataTable() remains synchronous.
 LoadGridData.whenSettled = function (tableId) {
 	const grid = $(tableId).data("listingGrid");
-	return grid && grid.completion || Promise.resolve("cancelled");
+	const completion = grid ? grid.completion : null;
+	return completion || Promise.resolve("cancelled");
 };
 
 function ConfigureServerSideSorting(oSettings, objCols, aoData) {
