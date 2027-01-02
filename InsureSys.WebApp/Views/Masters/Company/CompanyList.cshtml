@@ -1,4 +1,11 @@
 ﻿@using InsuranceSys.Domain
+@using InsuranceSys.Domain.Permissions
+@inject InsuranceSys.Application.Interface.IPageGridCapabilityProjector GridCapabilities
+@{
+    var gridCapabilities = await GridCapabilities.ProjectAsync(
+        Permissions.Companies.Edit,
+        Permissions.Companies.Delete);
+}
 @section Styles {
     <link href="~/assets/plugins/custom/datatables/datatables.bundle.min.css" rel="stylesheet" type="text/css" />
     <link href="~/css/custom-datatable.css" rel="stylesheet" type="text/css" />
@@ -32,7 +39,7 @@
             </div>
             <div class="card-toolbar">
                 <!--begin::Button-->                
-                <a asp-controller="Company" asp-action="AddEditCompany" class="btn btn-primary font-weight-bolder">
+                <a asp-controller="Company" asp-action="AddEditCompany" class="btn btn-primary font-weight-bolder" ins-permission="@Permissions.Companies.Create">
                     <i class="fas fa-plus icon-sm"></i>
                     Add Company
                 </a>
@@ -79,7 +86,8 @@
                 </div>
                 <div class="theme-default-table-wrapper">
                     <!--begin: Datatable-->
-                    <table class="table table-separate table-head-custom table-checkable" id="dt_company">
+                    <table class="table table-separate table-head-custom table-checkable" id="dt_company"
+                           @Insurancesys.web.Helper.GridPermissionHtml.Attributes(gridCapabilities)>
                         <thead>
                             <tr>                                
                                 <th>Company</th>                                
@@ -102,7 +110,10 @@
 <!--end::Entry-->
 
 @section Scripts {
+    @Html.AntiForgeryToken()
+    @await Html.PartialAsync("_GridPermissionProjection", gridCapabilities, new ViewDataDictionary(ViewData) { ["GridSelector"] = "#dt_company" })
     @await Html.PartialAsync("_DataTableEssentials")
+    <script src="~/js/_gridPermissionBridge.min.js" asp-append-version="true"></script>
     <script type="text/javascript">
         var globalvar = {            
             listingURL: "@Html.Raw(Url.Action("GetData", "Company"))",

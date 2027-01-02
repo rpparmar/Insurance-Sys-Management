@@ -1,0 +1,426 @@
+T-131 Company Master enforcement pilot
+Phase 11F — Company Master Enforcement Pilot
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes Company Master enforcement as it is implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+25.1 Feature overview
+============================================================
+
+What this phase adds
+- Live Company Master enforcement for listing, grid, add, edit, save, delete, and the remote name check.
+- Catalogue checks for Companies.View, Companies.Create, Companies.Edit, and Companies.Delete.
+- Razor tag helpers on the Company menu, Add Company link, and form submit buttons.
+- The opted-in DataTables bridge on #dt_company.
+
+What changed on screen
+- An eligible Agent with Companies.View can see Masters > Manage Company and open /Companies.
+- Add, Edit, and Delete appear only when the matching permission is effective.
+- AgencyAdmin of the current agency still sees the previous Company Master actions.
+- SuperAdmin can no longer open Company Master.
+
+What intentionally stays unchanged
+- Country, State, Insurance Type, and Lead Status stay SuperAdmin and AgencyAdmin.
+- Customers, leads, policies, documents, reminders, dashboard, settings, import, roles, employees, and overrides keep their previous access.
+- Lead and policy insurer dropdowns stay on their existing lookup endpoints and do not require Company Master administration rights.
+- Company–insurance-type mappings stay Insurance Type administration.
+- There is no live Company Master status-toggle endpoint. Active or inactive is edited on the company form and requires Companies.Edit.
+- Login, logout, password change, and onboarding stay on their previous routes.
+- No other catalogue module is enforced.
+
+============================================================
+25.2 Prerequisites
+============================================================
+
+- Phases 01 through 11E are already deployed.
+- Required AgencyAdmin account.
+- Required Agent accounts.
+- Two test agencies.
+- Existing tenant deployment order still ends with 028_AgencyUserPermissionOverrides.sql.
+- Phase 11F needs no new SQL script, EF migration, or .bak change.
+- Leave PermissionCache Enabled false and Provider Disabled unless you are repeating a cache case.
+- Do not start this work against production data.
+- Do not start the web application from this guide unless you are executing a later browser case.
+
+Suggested synthetic accounts:
+- Agency A AgencyAdmin
+- Agency B AgencyAdmin
+- Agency A / Rahul Patel — Sales Executive
+- Agency A / Amit Shah — Sales Executive, same role as Rahul, different override
+- Agency A / Priya Joshi — Back Office, second role
+- Agency A / Neha Sharma — Unassigned
+- Agency B / a role whose local RoleId matches Agency A Sales Executive
+
+Worked comparison:
+- Company Reviewer grants Companies.View only.
+- Rahul Patel receives an explicit Allow for Companies.Edit after Companies.View is available.
+- Amit Shah stays at Inherit, then later receives an explicit Deny for Companies.Edit after the shared role also grants Edit.
+- Priya Joshi receives Companies.View only.
+- Both Sales Executive employees keep the same role. Their effective permissions differ.
+
+============================================================
+25.3 Developer setup
+============================================================
+
+Build from the repository root:
+
+dotnet build InsureSys.WebApp/Insurancesys.web.sln
+
+There is no diagnostic page. Production Company Master stays on /Companies.
+
+Registration and files
+- CompanyController.cs allows cookie AgencyAdmin and Agent. SuperAdmin is excluded.
+- RequirePermission protects CompanyList, GetData, and Delete.
+- PermissionOperationAuthorizer protects AddEditCompany, SaveCompany, and IsCompanyExist.
+- Views/Masters/Company/CompanyList.cshtml projects Edit and Delete and loads the grid bridge.
+- Views/Masters/Company/AddEditCompany.cshtml gates submit buttons.
+- Views/Shared/_Layout.cshtml shows Manage Company to an eligible Agent with Companies.View.
+- wwwroot/js/pages/companymaster/_company.js uses InsGridPermissions and permissionGrid: true.
+- bundleconfig.json still maps _company.js to _company.min.js. Rebuild to regenerate the min file. Do not hand-edit the min file.
+
+Exact catalogue constants
+- Permissions.Companies.View equals Companies.View
+- Permissions.Companies.Create equals Companies.Create
+- Permissions.Companies.Edit equals Companies.Edit
+- Permissions.Companies.Delete equals Companies.Delete
+- Create, Edit, and Delete each require Companies.View.
+
+Safe fixture setup
+- Use the real permission management UI in a disposable agency.
+- Create a tenant role named Company Reviewer with View only.
+- Assign it to two employees.
+- Give the first an individual Allow for Edit, keeping View inherited.
+- Leave the second at Inherit.
+- Do not copy production users, grants, or connection values into this guide.
+- There is no permanent test endpoint and no hidden privilege switch.
+
+Cleanup
+- Restore role grants and overrides on the synthetic accounts.
+- Soft-delete disposable companies created for the exercise.
+- Recycle the process after a local Memory cache experiment.
+
+Rollback
+- Revert the Phase 11F branch to permission-management-phase11E.
+- Do not disable a server guard while leaving Agent routes open.
+- No tenant script needs to be undone.
+
+============================================================
+25.4 Endpoint matrix
+============================================================
+
+| Verb | Route | Method | Intent | Prior guard | Catalogue constant | Resource check | Allowed result | Denied result | Callers | Matching UI |
+| GET | /Companies | CompanyList | View listing | SuperAdmin, AgencyAdmin | Companies.View | Tenant cookie session | CompanyList view | Challenge, AccessDenied, or 503 | Sidebar, direct URL | Manage Company menu |
+| POST | /Company/GetData | GetData | View grid, totals, rows | SuperAdmin, AgencyAdmin | Companies.View | Tenant connection | DataTables JSON | 401, 403, or 503 JSON | CompanyList grid | Search, sort, page |
+| GET | /Companies/Add | AddEditCompany | Open add form | SuperAdmin, AgencyAdmin | Companies.Create | None | Add form | Challenge, AccessDenied, or 503 | Add Company | Add Company button |
+| GET | /Companies/Edit/{id} | AddEditCompany | Open edit form | SuperAdmin, AgencyAdmin | Companies.Edit | Load company in current tenant; legacy null AgencyID allowed | Edit form | Challenge, AccessDenied, listing redirect, or 503 | Grid Edit | Edit icon |
+| POST | /Company/SaveCompany | SaveCompany | Create or update | SuperAdmin, AgencyAdmin | Companies.Create or Companies.Edit | Existing row for edit; AgencyID preserved | Redirect after write | 403 or AccessDenied; no write | Add/Edit form | Save or Update buttons |
+| DELETE | /Company/Delete | Delete | Soft delete | SuperAdmin, AgencyAdmin | Companies.Delete | Load eligible company | JSON true or false | 401, 403, or 503 JSON | Grid Delete | Delete icon |
+| GET/POST | /Company/IsCompanyExist | IsCompanyExist | Duplicate name check | SuperAdmin, AgencyAdmin | Companies.Create or Companies.Edit | Session edit context | JSON true or message | 401, 403, or 503 JSON | Remote validation | Company Name field |
+
+Unavailable capabilities
+- No live UpdateStatus action. Commented GET /Company/UpdateStatus in _company.js is not a live route.
+- No Company Master API controller.
+- Mapping_Company_InsuranceType is written by Insurance Type administration, not by Company Master.
+
+Shared lookups that stay outside Company Master administration
+- InsuranceTypeController company dropdown
+- Lead POST /Lead/GetCompaniesByPolicyType
+- Customer policy company select list
+- Customer import FindActiveIdByNameAsync
+- Dashboard sales-by-company queries
+
+============================================================
+25.5 Permission review
+============================================================
+
+| Surface | Existing access boundary | Catalogue constant | Server check | UI behaviour | Denied result |
+| Company listing and grid | SuperAdmin, AgencyAdmin | Companies.View | RequirePermission View; Agent now allowed at class level | Menu and page for eligible View | No page, rows, or totals |
+| Add form and insert | SuperAdmin, AgencyAdmin | Companies.Create | Authorizer Create | Add link and create submit | Form and insert refused |
+| Edit form, update, active flag | SuperAdmin, AgencyAdmin | Companies.Edit | Authorizer Edit | Edit icon and update submit | Form and update refused |
+| Soft delete | SuperAdmin, AgencyAdmin | Companies.Delete | RequirePermission Delete | Delete icon | Delete refused; row stays |
+| Duplicate-name check | SuperAdmin, AgencyAdmin | Create or Edit | Authorizer from session context | Remote validation on the form | Check refused |
+| Lead and policy insurer dropdowns | Existing Lead, Customer, Agent rules | None for Company Master | Unchanged | Unchanged | Unchanged |
+| Other masters | SuperAdmin, AgencyAdmin | Later modules | Unchanged | Hidden from Agent | Unchanged |
+| Role and override administration | AgencyAdmin | Protected administration | Unchanged | Unchanged | Unchanged |
+
+No new permission code was added.
+
+============================================================
+25.6 Repeatable employee exercise
+============================================================
+
+1. Sign in as Agency A AgencyAdmin.
+2. Open Access Management > Roles and create Company Reviewer with Companies.View only.
+3. Assign Company Reviewer to Rahul Patel and Amit Shah.
+4. Open Rahul Patel Customize Permissions and Allow Companies.Edit. Leave Companies.View inherited.
+5. Leave Amit Shah at Inherit.
+6. Confirm both employees can list companies and only Rahul can open Edit.
+7. Grant Companies.Edit to Company Reviewer and Deny Companies.Edit to Amit Shah.
+8. Confirm the Phase 09 preview and the employees' next requests agree.
+9. Restore inheritance, reset fixtures, and keep other users unchanged.
+
+============================================================
+25.7 Read-only tenant checks
+============================================================
+
+Use these read-only statements on the disposable tenant database. Do not run them against production.
+
+SELECT CompanyID, CompanyName, IsActive, IsDeleted, AgencyID, CreatedOn, UpdatedOn
+FROM dbo.CompanyMaster
+WHERE CompanyID = @CompanyID;
+
+SELECT MappingId, InsuranceTypeId, CompanyID, IsActive, AgencyID
+FROM dbo.Mapping_Company_InsuranceType
+WHERE CompanyID = @CompanyID;
+
+Compare the rows before and after a rejected write. A denied Create, Edit, or Delete must leave CompanyName, IsActive, IsDeleted, AgencyID, and mapping rows unchanged.
+
+============================================================
+25.8 Numbered cases
+============================================================
+
+Test Case ID: 11F-TC-01
+Test Case Name: AgencyAdmin keeps own-agency Company Master actions. SuperAdmin, anonymous, and ineligible identities cannot enter.
+Check type: Browser and independent server request
+Preconditions: Agency A AgencyAdmin is active. SuperAdmin has no tenant. One disposable company exists.
+Test Data: /Companies, /Company/GetData, /Companies/Add, /Companies/Edit/{id}, SaveCompany, Delete.
+Steps:
+1. Sign in as Agency A AgencyAdmin and open Company Master.
+2. Add, edit, and delete a disposable company.
+3. Repeat the same URLs as SuperAdmin, as an anonymous caller, and as an inactive AgencyAdmin.
+Expected Result: AgencyAdmin succeeds inside the current agency. SuperAdmin, anonymous, and ineligible identities cannot enter the tenant management flow.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-02
+Test Case Name: Unassigned Agent or Agent without View cannot open Company Master.
+Check type: Browser and independent server request
+Preconditions: Neha Sharma is unassigned. Priya Joshi has a role without Companies.View.
+Test Data: /Companies and POST /Company/GetData.
+Steps:
+1. Sign in as Neha Sharma and inspect the sidebar and mobile aside.
+2. Open /Companies directly.
+3. POST /Company/GetData with a DataTables draw value.
+4. Repeat as Priya Joshi.
+Expected Result: Manage Company is hidden. Direct listing and grid are denied without rows or totals.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-03
+Test Case Name: View only can browse and cannot mutate.
+Check type: Browser and independent server request
+Preconditions: Priya Joshi has Companies.View only.
+Test Data: Listing search, sort, page, /Companies/Add, /Companies/Edit/{id}, SaveCompany, Delete.
+Steps:
+1. Sign in as Priya Joshi and open Manage Company.
+2. Search, sort, and page the grid.
+3. Confirm Add, Edit, and Delete controls are absent after redraw.
+4. Call the add, edit, save, and delete URLs directly.
+Expected Result: Listing works. Modification forms and mutations are denied.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-04
+Test Case Name: View plus Create can add and cannot edit an existing company.
+Check type: Browser and independent server request
+Preconditions: An Agent has Companies.View and Companies.Create only. One existing company is present.
+Test Data: /Companies/Add, SaveCompany create payload, /Companies/Edit/{id}, SaveCompany update payload.
+Steps:
+1. Open Add Company and save a disposable company.
+2. Open /Companies/Edit/{id} for the existing company.
+3. POST SaveCompany with that CompanyID and IsEditMode true.
+Expected Result: Add and valid create succeed. Existing-record edit reads and update submissions fail.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-05
+Test Case Name: View plus Edit can change an existing company and cannot insert or delete.
+Check type: Browser and independent server request
+Preconditions: An Agent has Companies.View and Companies.Edit only.
+Test Data: /Companies/Edit/{id}, SaveCompany update, IsActive change, /Companies/Add, Delete.
+Steps:
+1. Open an existing company, change the name or active flag, and save.
+2. Open /Companies/Add and POST a create payload.
+3. DELETE /Company/Delete for a disposable company.
+Expected Result: Existing form and update work, including activation on the form. New insertion and Delete fail.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-06
+Test Case Name: View plus Delete can remove only an eligible disposable company.
+Check type: Browser and independent server request
+Preconditions: An Agent has Companies.View and Companies.Delete only. One disposable company exists.
+Test Data: Grid Delete, DELETE /Company/Delete, add and edit URLs.
+Steps:
+1. Confirm Edit is hidden and Delete is shown.
+2. Delete the disposable company and confirm the mapping rows for that company are unchanged unless a later Insurance Type action changes them.
+3. Attempt add and edit URLs.
+Expected Result: Only the eligible delete succeeds after confirmation. No other mutation becomes available.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-07
+Test Case Name: Two same-role employees differ after individual Allow and Deny.
+Check type: Browser, preview comparison, and independent server request
+Preconditions: The section 25.6 exercise is prepared.
+Test Data: Rahul Patel, Amit Shah, Companies.View, Companies.Edit.
+Steps:
+1. Confirm both employees can list companies.
+2. Confirm only Rahul can edit after the individual Allow.
+3. Grant Edit to the shared role and Deny Edit to Amit Shah.
+4. Compare Phase 09 preview with each employee's next Company Master request.
+5. Restore inheritance and reset.
+Expected Result: Preview and live requests agree. Restored inheritance returns both employees to the role result.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-08
+Test Case Name: Removing View also removes a dependent explicit Allow.
+Check type: Browser and independent server request
+Preconditions: Rahul Patel has inherited or allowed Companies.View and an explicit Allow for Companies.Edit.
+Test Data: Companies.View, Companies.Edit.
+Steps:
+1. Remove Companies.View from the role and leave the Edit Allow stored.
+2. Open the preview.
+3. Request /Companies and /Companies/Edit/{id} as Rahul Patel.
+Expected Result: Effective Edit is lost despite the stored Allow. No silent grant is created.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-09
+Test Case Name: Revocation while a form or grid is open refuses the next write.
+Check type: Browser and independent server request
+Preconditions: An Agent has View and Edit. The edit form or grid is already open.
+Test Data: SaveCompany and GetData after the admin removes Edit or View.
+Steps:
+1. Open the edit form as the employee.
+2. As AgencyAdmin, remove Edit or View.
+3. Submit the already open form.
+4. Restore the permission and retry without signing in again.
+Expected Result: The subsequent submission is refused without mutation. Restored access works on the next request.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-10
+Test Case Name: Create and edit dispatch reject inconsistent identifiers and missing records.
+Check type: Browser, independent server request, and source review
+Preconditions: Create-only and Edit-only Agents exist. One company id is known.
+Test Data: /Companies/Edit/abc, /Companies/Edit/0, SaveCompany with CompanyID 0 and IsEditMode true, SaveCompany with a missing CompanyID, IsCompanyExist.
+Steps:
+1. Request malformed edit URLs.
+2. POST a create payload marked as edit, and an edit payload marked as create.
+3. POST an update for a missing CompanyID.
+4. Call IsCompanyExist from add and edit contexts.
+Expected Result: Malformed or conflicting identifiers are rejected. A failed edit lookup does not create. Permission denials stay distinct from input failures.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-11
+Test Case Name: Cross-agency isolation uses separate sessions and matching local ids.
+Check type: Isolated fixture with two agencies
+Preconditions: Agency A and Agency B each have a company with the same local CompanyID if the identity values happen to match, or each has its own first company.
+Test Data: Agency A Agent with Edit, Agency B company id.
+Steps:
+1. Sign in as the Agency A Agent and edit the Agency A company.
+2. Request the Agency B company id from the Agency A session.
+3. Read Agency B CompanyMaster and Mapping_Company_InsuranceType rows.
+Expected Result: The non-target agency stays unchanged. The response does not disclose another agency's record.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-12
+Test Case Name: Anti-forgery rejection is separate from a permission denial.
+Check type: Independent server request
+Preconditions: An Agent has Delete. Another Agent has View only.
+Test Data: DELETE /Company/Delete with and without RequestVerificationToken. SaveCompany with and without the form token.
+Steps:
+1. Send Delete with a valid token as the View-only Agent.
+2. Send Delete with a missing or invalid token as the Delete Agent.
+3. Repeat SaveCompany with a missing token and with a valid token lacking Create or Edit.
+4. Compare ordinary navigation, XHR, and fetch response formats.
+Expected Result: Anti-forgery failure is distinct from a valid request that lacks business permission. AJAX callers receive 401, 403, or 503 JSON when authorization fails.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-13
+Test Case Name: Sidebar, mobile navigation, and redrawn grid actions follow the page projection.
+Check type: Browser and source review
+Preconditions: One View-only Agent and one Edit-and-Delete Agent.
+Test Data: Desktop sidebar, mobile aside toggle, #dt_company redraw.
+Steps:
+1. Confirm Manage Company appears for the View Agent and other Masters children stay hidden.
+2. Confirm Add, Edit, and Delete stay absent for View-only after search redraw.
+3. Confirm the page source does not include unauthorized edit or delete URLs for that caller.
+4. Confirm GetData does not query permissions per row.
+Expected Result: Navigation and grid actions match the current permissions. An empty action column does not break ordering. No per-row permission query is added.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-14
+Test Case Name: Unrelated modules and lookups keep their original scope.
+Check type: Browser and independent server request
+Preconditions: AgencyAdmin, a Company View Agent, and an Agent who can open leads or policies under the previous rules.
+Test Data: Lead company dropdown, policy company dropdown, Country Master, Roles, Customize Permissions, login, onboarding.
+Steps:
+1. Open lead or policy forms that load insurers.
+2. Open Country, State, Insurance Type, and Lead Status as AgencyAdmin and as Agent.
+3. Open role and override administration as AgencyAdmin and as Agent.
+4. Sign in, sign out, and open onboarding as SuperAdmin.
+Expected Result: Insurer dropdowns still work without Company Master administration rights. Unrelated masters, administration, account actions, and onboarding stay within their original scope.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11F-TC-15
+Test Case Name: Cache disabled, enabled, expired, failed, and invalidated paths fail closed.
+Check type: Isolated fixture or later runtime check
+Preconditions: PermissionCache can be switched locally. One eligible Agent has Companies.View.
+Test Data: Disabled provider, Memory provider, expired entry, failed lookup, role-grant invalidation.
+Steps:
+1. Repeat a View allow and a View deny with cache disabled.
+2. Repeat with Memory enabled, then after expiry and after a role-grant change.
+3. Force an authorization storage failure if a disposable fixture can do so safely.
+Expected Result: Disabled and enabled modes agree. A failed lookup returns no success response and no Company Master write. Recovery uses the next authoritative read.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+============================================================
+25.9 Pilot boundary and handoff to 11G
+============================================================
+
+Prior access
+- Company Master allowed SuperAdmin and AgencyAdmin.
+- Agent could not open the controller or the Masters menu.
+
+New behaviour
+- AgencyAdmin of the current agency keeps Company Master.
+- SuperAdmin is excluded.
+- Eligible Agents use Companies.View, Create, Edit, and Delete.
+- No other module is converted.
+
+Safe rollback
+- Redeploy permission-management-phase11E.
+- That build restores the previous SuperAdmin and AgencyAdmin restriction and hides Masters from Agent.
+- Do not leave Agent routes open after removing a server guard.
+
+Handoff
+- Phase 11G should execute these cases, the earlier 11C through 11E cases, and a regression pass of unrelated modules.
+- Runtime browser, cache, and cross-agency evidence is still outstanding.
+- Compilation is not a passed runtime test.
+- This phase is ready for the next development step only as a Company Master pilot. It is not permission to deploy.

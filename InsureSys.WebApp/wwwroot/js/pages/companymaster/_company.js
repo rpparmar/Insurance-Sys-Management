@@ -36,15 +36,19 @@
 		defaultContent: "",
 		className: "text-center"
 		, render: function (data, type, full, meta) {
-            let companyID = parseInt(full.CompanyID, 10);
-            return '<a href="/Companies/Edit/' + companyID + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3">' +
-				'<i class="flaticon-edit"></i>' +
-				'</a>' +
-				'<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger" ' +
-                'onclick="DeleteConfirmationWithTypeDelete(' + companyID + ',\'Company\',\'Company\')">' +
-				'<i class="flaticon-delete"></i>' +
-				'</a>'
-				;
+            return InsGridPermissions.renderActions("#dt_company", full, {
+                isEditEligible: function () { return true; },
+                isDeleteEligible: function () { return true; },
+                edit: function (currentRow) {
+                    var companyId = parseInt(currentRow.CompanyID, 10);
+                    return InsGridPermissions.buildEditLink("/Companies/Edit/" + encodeURIComponent(companyId), "Edit");
+                },
+                delete: function (currentRow) {
+                    var companyId = parseInt(currentRow.CompanyID, 10);
+                    return '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger js-protected-company-delete" data-id="' +
+                        InsGridPermissions.encodeText(companyId) + '"><i class="flaticon-delete"></i></a>';
+                }
+            });
 		}
 	}
 ];
@@ -52,6 +56,15 @@
 $(function () {
     if (!globalvar.IsformView) {
         initDataTable();
+        $(document).on("click", ".js-protected-company-delete", function () {
+            var companyId = parseInt($(this).attr("data-id"), 10);
+            InsGridPermissions.deleteRow({
+                tableSelector: "#dt_company",
+                id: companyId,
+                controllerName: "Company",
+                recordLabel: "Company"
+            });
+        });
     }
     else {
         //additional script to be written for Add/Update form if required
@@ -66,7 +79,8 @@ function initDataTable() {
         tableId: "#dt_company",
         url: globalvar.listingURL,
         columns: columnsConfig,
-        extraParams: [{ name: "searchText", value: $('#txtSearch').val() }]
+        extraParams: [{ name: "searchText", value: $('#txtSearch').val() }],
+        permissionGrid: true
     });
 }
 $("#txtSearch").on('keyup', function () {

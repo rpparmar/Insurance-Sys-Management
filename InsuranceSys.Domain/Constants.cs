@@ -746,8 +746,8 @@ namespace InsuranceSys.Domain
             /// <summary>Tooltip and listing action label for the permission preview page.</summary>
             public const string ManagePermissions = "Manage Permissions";
 
-            /// <summary>Banner shown on the permission matrix. Employee enforcement is a later phase.</summary>
-            public const string PermissionSaveNotice = "Permissions saved here will be assigned to this role. Employee access enforcement will be introduced in a subsequent phase.";
+            /// <summary>Banner shown on the permission matrix. Company Master is the only enforced employee module.</summary>
+            public const string PermissionSaveNotice = "Permissions saved here will be assigned to this role. Company Master now enforces employee permissions. Other modules are not enforced yet.";
 
             /// <summary>Shown on the permission matrix when the selected role is inactive.</summary>
             public const string PermissionPreviewInactiveRole = "This role is currently inactive. Opening this page does not activate it.";
@@ -858,7 +858,7 @@ namespace InsuranceSys.Domain
             public const string StaleMappingReason = "StaleMapping";
 
             /// <summary>Help text under the Assigned Role dropdown.</summary>
-            public const string AssignmentHelpText = "The agency role is optional. You can assign it later from Edit user. Employee permission enforcement is not active yet.";
+            public const string AssignmentHelpText = "The agency role is optional. You can assign it later from Edit user. Company Master now enforces employee permissions. Other modules are not enforced yet.";
 
             /// <summary>Shown when the tenant has no active roles to assign.</summary>
             public const string NoActiveRoles = "No active agency roles are available. Create a role under Access Management > Roles, or leave this employee unassigned.";
@@ -899,8 +899,8 @@ namespace InsuranceSys.Domain
             /// <summary>Preview page title.</summary>
             public const string PageTitle = "Employee Permissions";
 
-            /// <summary>Informational banner. Enforcement is a later phase.</summary>
-            public const string PreviewNotice = "This preview shows permissions calculated from the employee's current role configuration and any stored individual overrides. Application-wide permission enforcement has not yet been enabled.";
+            /// <summary>Informational banner. Company Master is the only enforced employee module.</summary>
+            public const string PreviewNotice = "This preview shows permissions calculated from the employee's current role configuration and any stored individual overrides. Company Master now enforces these permissions. Other modules are not enforced yet.";
 
             /// <summary>Permission source label when grants come from the assigned role.</summary>
             public const string InheritedFromRole = "Inherited from Role";
@@ -974,8 +974,8 @@ namespace InsuranceSys.Domain
             /// <summary>Customization page title.</summary>
             public const string PageTitle = "Customize Employee Permissions";
 
-            /// <summary>Informational banner. Enforcement is a later phase.</summary>
-            public const string CustomizeNotice = "Changes on this page apply to this employee only. The assigned role and colleagues who share that role stay unchanged. Application-wide permission enforcement will be introduced in Phase 11.";
+            /// <summary>Informational banner. Company Master is the only enforced employee module.</summary>
+            public const string CustomizeNotice = "Changes on this page apply to this employee only. The assigned role and colleagues who share that role stay unchanged. Company Master now enforces these permissions. Other modules are not enforced yet.";
 
             /// <summary>Shown when the employee cannot be customized because no role is assigned.</summary>
             public const string UnassignedReadOnly = "This employee has no assigned role. Assign an active role before customizing permissions.";
