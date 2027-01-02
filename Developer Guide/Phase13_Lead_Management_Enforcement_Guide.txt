@@ -1,0 +1,393 @@
+﻿InsureSysManagement | Developer Guide
+Phase 13 - Lead Management Enforcement
+
+Overview
+========
+My Leads uses the six existing Lead permissions. Assign and Convert need View and can be granted independently of Edit. The employee's effective permissions depend on role eligibility, inherited grants and individual decisions. Each request uses the current verified tenant. The list is agency-wide and AssignedTo identifies responsibility.
+
+Prerequisites and fixtures
+==========================
+Use an isolated .NET 10 build of Phase 13 on a Phase 12 tenant schema through script 028, including the existing Lead_GetAll with @LeadListMode and ConvertedCustomerID. Start with permission caching Disabled. Use two disposable agencies A and B with separate databases and deliberately matching local IDs for selected Lead and master rows. Record the actual fixture values below. Use a separate browser session for each identity and unique synthetic names. Use a legitimate session cookie and the same session's antiforgery token for direct POST or DELETE requests that require it. Send Accept application/json for direct AJAX tests. Capture response bodies and SQL evidence with only synthetic records.
+
+Fixture labels used in the cases
+- A-Admin and B-Admin are eligible administrators. A1 and A2 are active Agents sharing role R1, initially with Leads.View and Leads.Create. A3 uses role R2 for single-permission tests. A4 is an inactive Agent, A5 is unassigned, A6 is a deleted Agent and B1 is an active Agency B Agent.
+- Alpha and Beta are active insurance types with separate valid company mappings CoA and CoB. New is an active Lead Status. CoA is not mapped to Beta.
+- L1 is an unconverted active Agency A lead. Use synthetic name Phase13 Lead, phone 9876500001, Notes Phase13 note, and L1-assignee A1. L2 is a converted lead. L3 is soft-deleted. L4 has a valid ID above 32767, L5 has null AssignedTo, L6 retains inactive A4, L7 has an inconsistent customer-side link, and L8 has a stored conversion link with no customer token. Prepare separate unconverted leads for tests that mutate state.
+- Use an address longer than 250 characters where noted. Record L1 and B's same-ID lead and check both tenant connections independently. Read nullable stored fields and flags before exercising a write. In direct requests replace fixture labels with recorded IDs. Use the valid form's exact names and ticket for Save. Retain the original cookie and form fields for replay tests.
+
+UI walkthrough
+==============
+1. In Access Management give R1 Leads.View and Leads.Create. Assign R1 to A1 and A2. Individually Allow Leads.Assign for A1 and Leads.Convert for A2. Leave Leads.Edit and general Customer permissions unavailable for both. Compare View Permissions.
+2. Sign in as A1. Create a lead, then assign it to A3 from the grid. Verify Edit is unavailable, and that assignment changed only AssignedTo.
+3. Sign in as A2. Convert the lead and stay in My Leads. Verify the response has no Customer URL, the customer copied A3, and its creator is A2.
+4. Explicitly Deny Leads.View for A1. Check the menu and the next request from the open grid, including the previously allowed assignment. Reset the override to Inherit and verify access on a fresh request. Restore fixtures.
+
+Route inventory and operation matrix
+===================================
+All Lead operations use tenant cookie roles AgencyAdmin and Agent and a current verified Master membership and tenant routing decision. RequirePermission handles fixed actions. PermissionOperationAuthorizer handles selected form operations and the form lookup OR. In the rows below short permission names expand to InsuranceSys.Domain.Permissions.Permissions.Leads.<name>. View is the catalogue prerequisite for all five write operations. Permission failures use the local login or denial flow for navigation, and 401, 403 or 503 for requests classified as AJAX. Invalid binding or an invalid mutation token gives 400. Invalid or ineligible resource targets use 400 or 404 as appropriate. A lost conditional write gives 409. Use a valid antiforgery token whenever a direct test is isolating the permission decision.
+
+Surface / action | Permission and server guard | Scope, UI and denial | Cases
+GET /Leads -> LeadController.ListOfLeads | View, fixed | My Leads sidebar and listing. No markup for denied callers. | 01-04, 12-13, 23-27
+POST /Lead/GetData -> GetData | View, fixed | Agency-wide counts and rows in both modes, no data on denial. DataTables projection and protected binder. | 02-04, 21-25, 27
+GET /Leads/Add -> AddEditLeads | View + Create, selected zero route intent | Add New Lead and Add form. Conflicting identifiers denied before dropdown queries. | 03, 05, 12-15, 23-24
+GET /Leads/Edit/{id} -> AddEditLeads | View + Edit, selected positive Int32 route ID | Edit requires live unconverted agency row. Missing and ineligible rows get 404. | 03, 06, 08, 14, 21, 23-25
+POST /Lead/SaveLead -> SaveLead | View + Create or Edit, selected from explicit LeadID and matching protected ticket, antiforgery | Save and Save & Exit use the same validated intent. Existing fields are allowlisted and references revalidated. Assign checked separately. Invalid fields redisplay after authorization. | 03, 05-06, 09-15, 21, 23-25
+POST /Lead/GetCompaniesByPolicyType -> GetCompaniesByPolicyType | View plus Create or Edit | Lead-only cascade from drpPolicyTypeID to drpCompanyID. Active agency policy type and mapping to a nondeleted company. Only IDs and labels. | 03, 15, 23-25
+DELETE /Lead/Delete?id={id} -> Delete | Delete, fixed, antiforgery | Independent Delete action. One eligible row soft-deleted, true only after an affected row. | 03, 07, 21, 23-25
+GET /Lead/AssignmentOptions?leadId={id} -> AssignmentOptions | Assign, fixed | Assign button loads only active choices and a protected ticket for an eligible row. | 03, 08-11, 21-25
+POST /Lead/Assign -> Assign | Assign, fixed, antiforgery | Dialog submits leadId, assignedTo and assignmentTicket. Same nullable original, eligible lead and employee required, only the assignee can change. | 03, 08-13, 21-25
+POST /Lead/ConvertToCustomer -> ConvertToCustomer | Convert, fixed, antiforgery | Confirmation submits leadId. Locked, nondeleted same-agency Lead, both links checked. Success and already-converted have distinct JSON outcomes. An eligible administrator can get a Customer/Edit URL. | 03, 16-25
+GET /Customer/Edit/{id} -> CustomerController.AddEditCustomer | Existing cookie roles and customer lookup | Customer destination remains independently guarded. Conversion never supplies a Customer URL to an Agent. | 17, 26
+POST /Dashboard/LeadFollowUps -> DashboardController.LeadFollowUps | Existing dashboard tenant role path | No Lead management links. Follow-up contact data and notes remain independently visible under the existing Dashboard rollout. Reminder is a placeholder. Catalogue Dashboard.ViewFollowUps depends on Dashboard.View. | 26
+
+The Add/Edit and list attribute routes above define their URLs. Conventional Lead actions use /Lead/{action} and the default route can bind its optional id segment for Delete. Inspect /Lead/Delete/{id} with either the route ID or query ID, and reject requests that supply both. Conventional form writes and option requests reject conflicting route or query identifiers. There is no separate Lead API, remote validator, status endpoint, import path or alternate conversion route in this checkout. Customer imports and forms keep their own lookup and assignment paths. The Lead companies lookup has only the Lead form consumer.
+
+Implementation and verification limits
+======================================
+Leadcontroller.cs, AddEditLeads.cshtml, ListOfLeads.cshtml, _Layout.cshtml and _lead.js integrate the existing permission framework. Program.cs registers ILeadService to LeadRepository. It uses the request tenant ADO.NET connection for the Lead_GetAll grid and the request tenant EF context for form data and writes. Grid sorting is allowlisted, search is parameterized and paging is bounded at 200. Edit, Delete, Assign and Convert have independent controls. An additional bounded eligibility query for action pages avoids per-row reads and suppresses mutations for legacy customer-side links. Read-only pages do not load the employee directory or use this additional query.
+
+Blank on Create means creator. Blank on Edit preserves even a null or inactive assignment. An unchanged selection is a no-op. New selections must be active, nondeleted same-agency Agents in Master. Ordinary edits omit AssignedTo, and intentional changes compare the original nullable value. Master employee status can change independently after the eligibility query. New dropdown requests use current options. The form and assignment tickets use the application's ASP.NET Core Data Protection keys. Reload a stale or invalid form after recycling or switching a key ring.
+
+Conversion uses the EF execution strategy and one tenant transaction. The Lead key is locked before the duplicate and eligibility checks. The customer uses stored Lead data, current assignee, authenticated converter, and existing reminder defaults. Insert, encrypted reference and Lead link commit together. Check both link directions for replays and inconsistent records. Converted rows remain read-only even with a missing customer token. Existing inconsistent data requires separate reconciliation. Customer destination links are limited to the eligible AgencyAdmin path. Dashboard follow-up access and data projection are a separate rollout.
+
+The build and JavaScript checks are recorded below. Browser, permission-cache and SQL Server evidence requires isolated fixture execution. No live database, app startup or deployment is part of the source verification.
+
+Test records
+============
+
+13-TC-01 Tenant administrator, Master administrator and anonymous
+Preconditions and inputs: A-Admin, B-Admin, SuperAdmin and anonymous sessions, disposable A lead.
+1. As A-Admin open /Leads, add a lead, select A1, edit it, assign it to A2 and convert it. Delete a separate A lead.
+2. As B-Admin read the overlapping local ID through /Lead/GetData.
+3. Repeat the listing and POST /Lead/GetData as SuperAdmin and anonymously.
+Expected UI, HTTP and data: A-Admin sees the permitted controls. B-Admin sees only B data. SuperAdmin receives access denial or AJAX 403. Anonymous receives login navigation or AJAX 401. Those callers never open a Lead tenant connection and write nothing.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-02 Ineligible actor or role
+Preconditions and inputs: A4, A5, A6, B1 and an A3 session opened before changing membership.
+1. As A4, A5 and A6 attempt /Leads and both GetData modes. Use an existing disposable cookie for deactivated or deleted accounts when available.
+2. Deactivate R2, then repeat after deleting or removing the role from A3. Repeat with a fixture A principal whose Master membership or routing disagrees.
+3. Try Save/Assign/Convert with otherwise valid previously issued form inputs and token.
+Expected UI, HTTP and data: No menu or protected data. A still-authenticated denied identity receives 403 and the cookie flow challenges sessions deemed anonymous. No counts or writes. B1 sees only B when eligible there.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-03 Missing View
+Preconditions and inputs: A3 has individual Allows for dependent Lead permissions and an explicit Deny for View, with previously captured authorized inputs.
+1. Reload the layout and inspect Dashboard links.
+2. Try GET /Leads, POST /Lead/GetData mode 0 and 1, /Leads/Add, /Leads/Edit/{L1}, company lookup and assignment options.
+3. Replay Save, Delete, Assign and Convert with valid same-session tokens.
+Expected UI, HTTP and data: My Leads and its actions are absent. Navigation denies access and AJAX returns 403. No business grid count, record, dropdown or write.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-04 View-only listing and projection
+Preconditions and inputs: A3 has Leads.View only, at least 12 unconverted leads and L2.
+1. Open /Leads. Search for Phase13 and sort First Name, Last Name, Inquiry Date and Next Follow-up Date. Page at length 10.
+2. Set leadListMode to 1 with ddlLeadList and repeat. Inspect the JSON and count.
+3. Send iDisplayLength=5000, iDisplayStart=-1, SortingField=unknown and sSortDir_0=unknown to GetData.
+Expected UI, HTTP and data: 200 for both modes and correct counts and paging. Only seven display fields appear for View-only, with no Notes, Address, AssignedTo, LeadID or customer references. Invalid sorting uses server defaults and page size is at most 200. No writes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-05 Create only
+Preconditions and inputs: A3 has View and Create, Alpha/CoA and New are selectable.
+1. Create Phase13 Create A with phone 9876500001, Alpha and CoA. Use Save & Add New.
+2. Create Phase13 Create B with Save & Exit.
+3. Request /Leads/Edit/{L1} and replay a valid previously issued edit ticket after removing Edit.
+Expected UI, HTTP and data: Both inserts succeed. The redirects are /Leads/Add and /Leads. AssignedTo and CreatedByUserId equal A3. Edit navigation or direct valid Edit save is denied. No other record changes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-06 Edit only and server-owned fields
+Preconditions and inputs: A3 has View and Edit. Record L1 creator, assignee, activity, deletion and inquiry date.
+1. Edit notes to Phase13 edit, status to New, next follow-up to a known future local datetime. Use Update & Continue.
+2. Post IsActive=false, IsDeleted=true, a changed InquiryDate and CreatedByUserId with valid edit form fields.
+3. Request /Leads/Add and replay a previously issued Create ticket after revoking Create.
+Expected UI, HTTP and data: Edit redirects to the same Lead and updates only supported fields. Server-owned values and assignment survive. A legacy null AgencyID is stamped to A. Create is denied and no insert occurs.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-07 Delete only
+Preconditions and inputs: A3 has View and Delete. An eligible disposable L1 has no conversion link.
+1. Use Delete, cancel the confirmation and verify the row remains.
+2. Confirm deletion, then repeat DELETE /Lead/Delete?id={L1} with a valid token. Try direct Edit, Assign and Convert.
+3. Read both tenant tables.
+Expected UI, HTTP and data: First confirmed delete returns JSON true. Replay is 404. Add/Edit/Assign/Convert unavailable, with direct access denied. Only L1.IsDeleted changes and no customer row changes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-08 Assign without Edit
+Preconditions and inputs: A3 has View and Assign, with active A1 and A2.
+1. Open Assign on L1 and select A2. Inspect AssignmentOptions and POST Assign.
+2. Directly open /Leads/Edit/{L1}, then replay an otherwise valid Save after removing Edit.
+3. Compare all L1 fields before and after.
+Expected UI, HTTP and data: Assign options and write succeed with 200. Only AssignedTo changes to A2. General Edit is invisible and denied. No role or permission changes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-09 Assign inside Create and Edit
+Preconditions and inputs: A3 has View, Create, Edit and Assign. Use L5 and L6.
+1. Create one lead with a blank choice and another with A2 selected.
+2. Open L5 and L6 and save with Keep current assignee. Open a lead assigned to active A2 and save with its selection unchanged.
+3. Choose A1 on L6 and submit a valid edit.
+Expected UI, HTTP and data: Blank create uses A3 and selected create uses A2. Blank edit preserves null or A4. Unchanged active selection preserves A2. Intentional L6 assignment changes to A1.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-10 Unauthorized or ineligible assignee
+Preconditions and inputs: A3 has View plus Edit initially, then add Assign. Use L1 and A4, A6, B1 IDs.
+1. Without Assign post valid edit fields with a changed note and AssignedTo=A2. Request AssignmentOptions directly.
+2. Grant Assign, obtain new form and dialog tickets, and post each of A4, A6, B1, -1 and 2147483647 as a new choice through each applicable write.
+Expected UI, HTTP and data: Without Assign the write and options are denied. With Assign invalid choices fail validation or receive 400. Neither assignee nor note changes on rejected saves.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-11 Assignment and conversion races
+Preconditions and inputs: Two eligible sessions with Edit and Assign, and a third with Convert. Use fresh unconverted leads.
+1. Open an edit form in A1, assign L1 to A2 in another session, then save only notes in A1.
+2. Open two assignment tickets for the same original value. Commit one new selection, then submit a different selection using the other ticket.
+3. Race a valid Assign with Convert against the same fresh Lead.
+Expected UI, HTTP and data: Ordinary edit preserves the newer assignment. Conflicting intentional change returns 409 and changes no fields. If Assign commits first the customer copies that assignment. If Convert commits first the assignment cannot update the Lead.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-12 Shared role and separate overrides
+Preconditions and inputs: A1/A2 share R1. Allow Assign only for A1 and Convert only for A2.
+1. Compare View Permissions and the controls rendered to each employee.
+2. Have A1 create and assign a Lead, then have A2 convert it. Each attempts the other write directly with a valid token.
+Expected UI, HTTP and data: Both inherit View/Create. Assignment is restricted to A1 and conversion to A2. Cross-operation requests return 403. Customer records show the assignee and A2 as creator.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-13 View denied with dependent Allows stored
+Preconditions and inputs: R1 and A1 from case 12, A1 has an open grid and form.
+1. Set an individual Deny on Leads.View with dependent Allows still present.
+2. Refresh the page and replay a valid prior GetData/Save/Assign through the existing session.
+3. Reset View to Inherit and retry from a fresh page.
+Expected UI, HTTP and data: Dependent permissions appear unavailable, controls disappear and requests deny access. Stored Allows remain present. On reset the next request reflects inheritance and authorized actions return.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-14 Form dispatch and malformed identifiers
+Preconditions and inputs: A3 has View, Create and Edit. Save a valid Add ticket and valid Edit ticket for L4.
+1. Try missing, negative, text, overflow and duplicate LeadID values. Try LeadID=0 with IsEditMode=true and the Edit ticket. Try changing both ID and flag while retaining the original ticket.
+2. Try /Leads/Add?id={L4}, /Leads/Edit/{L4}?LeadID=0, malformed Edit ID, deleted L3 and nonexistent positive ID.
+3. Edit L4 with its valid ID and attempt to post AgencyID, CreatedByUserId, ConvertedCustomerID, InquiryDate, IsDeleted and IsActive.
+Expected UI, HTTP and data: Bad or conflicting identifiers receive 400 or permission denial without falling back to Add. Missing and deleted rows get 404. L4 edits successfully with only allowed changes and no extra rows.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-15 Lookup permission and reference validation
+Preconditions and inputs: Use Create-only and Edit-only A3 profiles with View and no Companies.View, InsuranceTypes.View or LeadStatuses.View.
+1. Open the applicable form and select Alpha, then Beta. Compare company IDs and labels.
+2. Submit Beta with CoA, an unknown LeadStatus, and an invalid phone. Inspect the redisplay, then correct to Beta/CoB and New.
+3. Try the master management endpoints and exercise the existing Customer or Policy lookup in its authorized UI.
+Expected UI, HTTP and data: Narrow company lookup returns valid choices with 200. Invalid references redisplay with validation, no write, and correct lists. Corrected save succeeds. Master rights remain independent.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-16 Conversion alone and field mapping
+Preconditions and inputs: A3 has View and Convert only. Use a lead with stored A1, valid phone, email and an address of 260 characters.
+1. Confirm conversion for L1. Save the response and run the relationship query.
+2. Verify Lead and customer flags, creator, assignee, addresses, phone and reminder defaults.
+3. Repeat with a legacy Lead phone that fails the mobile rule.
+Expected UI, HTTP and data: Confirmed conversion returns 200 success and exactly one customer per eligible lead. Both link columns match. Address splits at 250, valid phone is copied, invalid phone becomes empty, and customer creator is A3. Lead flags are preserved.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-17 Customer URL boundary and sequential replay
+Preconditions and inputs: A3 has View and Convert and no Customer access. A-Admin has its normal Customer access.
+1. As A3 convert L1, then repeat the POST and inspect both payloads and both grid modes.
+2. As A3 attempt the Customer Edit destination using a synthetic fixture URL obtained in the administrator session.
+3. As A-Admin convert a different Lead and repeat the POST with a consistent live customer link.
+Expected UI, HTTP and data: A3 remains in My Leads and receives no customer IDs, encrypted tokens or URLs, even on replay. Customer navigation is denied. Administrator receives a valid Customer/Edit destination for the consistent link and can open it. Replay is 200 with alreadyConverted=true and creates no row.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-18 Missing Convert and canceled confirmation
+Preconditions and inputs: Test View with only each of Create, Edit, Assign and Delete. Also use eligible A-Admin only to exercise cancel.
+1. Under each no-Convert combination inspect the grid and POST ConvertToCustomer with a valid token.
+2. In a fixture Agent session with individual Customer permissions but no Leads.Convert, repeat the conversion request.
+3. Cancel the administrator confirmation before submitting.
+Expected UI, HTTP and data: Convert never appears for unauthorized callers, AJAX permission denial is 403, and cancellation sends no write. Both link directions remain unchanged.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-19 Concurrent conversion
+Preconditions and inputs: Use two authorized sessions, distinct valid tokens and the same unconverted disposable lead.
+1. Capture two valid POST /Lead/ConvertToCustomer bodies with leadId equal to the same fixture ID.
+2. Release both requests together from separate clients. Capture results and count customer rows.
+3. Replay after both responses as a separate sequential request.
+Expected UI, HTTP and data: Exactly one customer and a consistent pair of links. One success and a duplicate outcome are expected. Sequential replay reports already converted and adds no row.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-20 Rollback and partial-link handling
+Preconditions and inputs: Isolated SQL Server and local developer debugger. Use one eligible Lead and L7 with an existing customer-side link.
+1. In the local debugger break immediately after the customer insert SaveChangesAsync. In this isolated checkout inject a one-run exception immediately before the final Lead link, rebuild and retry the request. Remove the temporary change before continuing.
+2. Read both tables and confirm the customer insert rolled back.
+3. Submit conversion for L7 and examine both directions without changing the fixture.
+Expected UI, HTTP and data: Controlled failure returns 500 and leaves no new customer or Lead link. L7 returns already converted without creating a second customer or repairing the inconsistent link. Temporary fault injection is removed.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-21 Converted records and stale forms
+Preconditions and inputs: Capture a current Edit form and Assign ticket against an unconverted Lead, then convert it in a separate eligible session. Also use L8.
+1. Switch both list modes and inspect actions and JSON for newly converted rows and L8.
+2. Replay the captured Save and Assign. Attempt direct Edit, Delete, AssignmentOptions and repeat Convert with valid prerequisites.
+3. Compare the Lead flags and customer links.
+Expected UI, HTTP and data: Converted rows are read-only even without an encrypted customer token. Stale/direct mutations are rejected with 404 or 409. Repeat Convert returns the duplicate outcome. No state changes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-22 DataTables redraw and capability isolation
+Preconditions and inputs: Prepare View plus each individual action and a profile with all actions. Use enough disposable rows for pagination.
+1. Under each profile page, sort, search, expand narrow responsive rows and switch modes rapidly. Reinitialize through repeated mode changes.
+2. Cancel then submit one allowed dialog. Inspect the network for a single write.
+3. In a local browser remove or malform projected capability flags, reload the grid script context and check the rendered actions.
+Expected UI, HTTP and data: Only permitted actions render for eligible rows. Converted mode hides Actions. Latest mode wins, column alignment holds and one confirmation issues one write. Missing or malformed flags stay off.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-23 Route verbs and antiforgery
+Preconditions and inputs: Use A3 with all Lead permissions and a second profile with View only. Use the route inventory and valid data.
+1. Exercise every supported verb, including the Delete route-ID alias. Try POST /Leads, GET /Lead/GetData, GET /Lead/SaveLead, POST /Lead/Delete and GET /Lead/ConvertToCustomer.
+2. For Save, Delete, Assign and Convert omit the antiforgery token, then send an invalid token. Repeat missing-permission tests with a valid token.
+3. For anonymous or wrong-role requests compare ordinary navigation and an AJAX request accepting JSON.
+Expected UI, HTTP and data: Supported routes work, unsupported methods are rejected with 404 or 405, and token errors are 400. Permission errors use the corresponding 401, 403 or 503 responses without writes or HTML in AJAX.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-24 Revocation with an open tab
+Preconditions and inputs: A3 has View, Edit, Assign and Convert. Open a grid, an Edit form and a loaded assignment dialog.
+1. Revoke Assign. Submit the open assignment dialog using a valid ticket and inspect a new options request.
+2. Restore Assign, revoke Convert and submit the existing Convert button. Revoke View and trigger paging and form Save.
+3. Restore permissions and reload using the same session.
+Expected UI, HTTP and data: Each subsequent revoked operation fails. Lost View clears existing grid rows and stops the spinner. No unauthorized mutation occurs. Restored permissions take effect without a new sign-in.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-25 Tenant isolation and posted context
+Preconditions and inputs: A and B have matching local lead IDs and separate authenticated sessions.
+1. Read both grid responses for matching IDs. Verify the sentinel names differ by tenant.
+2. From A submit valid Lead operations with supplementary AgencyID=B and CreatedByUserId=B1 and try the foreign assignee B1. Try using a B ticket in A.
+3. Read both tenant databases independently.
+Expected UI, HTTP and data: Requests act only in the authenticated tenant. Posted context has no effect, mismatched ticket and foreign assignee are rejected. B state is unchanged by A writes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-26 Masters, Customer and Dashboard regression
+Preconditions and inputs: Use Lead-only Agent, Master-only Agent, A-Admin and an ordinary Dashboard session.
+1. Compare the consolidated five Masters entries and independent Lead Status access. Exercise each prior master authorization boundary.
+2. As A-Admin check Customer assignment and edit. As Lead-only Agent attempt Customer navigation.
+3. Open Today?s Lead Follow-ups, inspect direct POST data and links, and click the reminder placeholder.
+Expected UI, HTTP and data: Master and Customer workflows follow existing checks. Leads.View does not unlock the Masters or Customer routes. Dashboard can still display independent follow-up data under the legacy boundary and exposes no Lead-management links or reminder submission.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-27 Permission cache and availability
+Preconditions and inputs: Disposable environment with cache Disabled, then Memory if configured for the fixture. Instrument permission counts without logging contacts.
+1. Measure permission snapshot resolution and business queries on pages of 10 and 200 and after opening Assign.
+2. Apply an override and inspect the next request. In a controlled environment interrupt the authoritative permission lookup and send GET/POST requests, then recover the dependency.
+3. Repeat the comparison in isolated Memory mode if available.
+Expected UI, HTTP and data: At most one resolved current-user snapshot per request and no per-row grant or directory queries. Unavailable is 503 for AJAX and differs from an eligible empty list. On recovery a fresh request succeeds.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+13-TC-28 Administration, shared grid and release evidence
+Preconditions and inputs: Use the Phase 10.1, 11 and 12 guides and a disposable role, employee and Master record.
+1. Repeat role and override administration, Phase 10.1 token and stale edit cases and locked version checks.
+2. Build through bundleconfig and inspect emitted Lead scripts. Recheck a protected master and a legacy grid after sorting, paging and deletion.
+3. Record the unresolved tests for prior phases separately. Rehearse rollback on the isolated deployment.
+Expected UI, HTTP and data: Existing administration and legacy grid behaviour is preserved. Normal build generates both changed script outputs. All evidence and pending cases are recorded by phase. No schema change is needed for application rollback.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+
+Read-only SQL Server evidence
+=============================
+Connect separately to the actual disposable tenant database for each agency. Set @RoleId, @AgentOne, @AgentTwo and @LeadId to the synthetic values recorded during setup. Run before and after writes. Use the same local LeadID in both sessions for 13-TC-25 and compare captured results from the respective connections. Do not join tenant databases or copy production data.
+
+SELECT DB_NAME() AS FixtureDatabase;
+
+-- 13-TC-02, 12, 13, 24, 27, 28
+SELECT RoleId, PermissionCode
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = @RoleId AND PermissionCode LIKE 'Leads.%'
+ORDER BY PermissionCode;
+
+SELECT a.UserId, a.RoleId, a.RowVersion, a.OverrideRevision, r.IsActive, r.IsDeleted
+FROM dbo.AgencyUserRoles a
+LEFT JOIN dbo.AgencyRoles r ON r.RoleId = a.RoleId
+WHERE a.UserId IN (@AgentOne, @AgentTwo);
+
+SELECT UserId, PermissionCode, IsAllowed, RowVersion
+FROM dbo.AgencyUserPermissionOverrides
+WHERE UserId IN (@AgentOne, @AgentTwo) AND PermissionCode LIKE 'Leads.%'
+ORDER BY UserId, PermissionCode;
+
+-- 13-TC-05 through 11, 14 through 16, 19 through 21, 25
+SELECT LeadID, AgencyID, AssignedTo, CreatedByUserId, CompanyID, PolicyTypeID,
+       LeadStatus, Notes, InquiryDate, NextFollowUpDate, IsActive, IsDeleted, ConvertedCustomerID
+FROM dbo.LeadManagement
+WHERE LeadID = @LeadId;
+
+-- 13-TC-16, 17, 19, 20, 21. Report token presence only.
+SELECT l.LeadID, l.ConvertedCustomerID, c.CustomerID, c.LeadID AS CustomerLeadID,
+       c.AgencyID, c.AssignedTo, c.CreatedByUserId, c.Phone, c.AddressLine1, c.AddressLine2,
+       c.IsActive, c.IsDeleted, c.SmsReminderEnabled, c.EmailReminderEnabled, c.WhatsAppReminderEnabled,
+       CASE WHEN NULLIF(c.EncryptedCustomerId, '') IS NULL THEN 0 ELSE 1 END AS HasCustomerToken
+FROM dbo.LeadManagement l
+LEFT JOIN dbo.CustomersInfo c ON c.LeadID = l.LeadID OR c.CustomerID = l.ConvertedCustomerID
+WHERE l.LeadID = @LeadId;
+
+SELECT LeadID, COUNT(*) AS CustomerCount
+FROM dbo.CustomersInfo
+WHERE LeadID = @LeadId
+GROUP BY LeadID
+HAVING COUNT(*) > 1;
+
+SELECT l.LeadID, l.ConvertedCustomerID, c.CustomerID, c.LeadID AS CustomerLeadID
+FROM dbo.LeadManagement l
+FULL JOIN dbo.CustomersInfo c ON c.CustomerID = l.ConvertedCustomerID
+WHERE (l.LeadID = @LeadId OR c.LeadID = @LeadId)
+  AND ((l.ConvertedCustomerID IS NOT NULL AND (c.CustomerID IS NULL OR c.LeadID IS NULL OR c.LeadID <> l.LeadID))
+       OR (c.LeadID IS NOT NULL AND c.CustomerID IS NOT NULL AND l.LeadID IS NULL));
+
+Cleanup and rollback
+====================
+In the disposable environments reset individual overrides to Inherit and restore the original role assignments and states. Remove temporary debugging changes and discard seeded tenant fixtures by restoring their independent snapshots. Preserve earlier phase test records. Roll back Phase 13 by restoring the Phase 12 binaries, Razor views and generated bundles together in an isolated deployment. No Phase 13 SQL scripts need reversal. Existing converted customers and stored Lead data use preexisting columns and survive application rollback. Recheck the Phase 12 authorization matrix before approving any rollback.
+
+Execution record
+================
+Build command from the repository root is dotnet build InsureSys.WebApp/Insurancesys.web.sln --disable-build-servers -m:1 -v minimal. Set DOTNET_CLI_TELEMETRY_OPTOUT=1 for the sandbox shell. The .NET 10 target compiled, with zero warnings and errors on the first successful build. The bundle step generated _lead.min.js and _gridPermissionBridge.min.js. Node syntax checks passed on both source files and their generated outputs. A standalone Node rendering smoke check passed 22 assertions across the original and generated scripts. Build and JavaScript checks are source verification. Runtime cases 13-TC-01 through 13-TC-28 are NOT EXECUTED. There is no checked-in runnable test harness for Lead operations. SQL Server concurrency and rollback, browser verification, tenant isolation, and cache evidence remain pending. Phase 10.1, 11 and 12 pending evidence is tracked in their original guides.

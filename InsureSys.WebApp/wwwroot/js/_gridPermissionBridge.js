@@ -290,7 +290,7 @@
 			return;
 		}
 
-		Swal.fire({
+		return Swal.fire({
 			title: globalconst.deleteConfirmMsg,
 			text: globalconst.deleteConscentMsg,
 			icon: "warning",
@@ -309,7 +309,7 @@
 			}
 
 			var token = readAntiForgeryToken();
-			$.ajax({
+			return $.ajax({
 				type: options.httpMethod === "POST" ? "POST" : "DELETE",
 				url: deleteUrl,
 				contentType: "application/json; charset=utf-8",

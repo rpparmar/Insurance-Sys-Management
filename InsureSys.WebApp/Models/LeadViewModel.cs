@@ -12,24 +12,28 @@ namespace Insurancesys.web.Models
             lstLeadStatus = new();
         }
         public int LeadID { get; set; }
+        public string? FormTicket { get; set; }
         #region Basic Info
         [Required(ErrorMessage = "Enter first name")]
+        [StringLength(20)]
         public string FirstName { get; set; } = string.Empty;
+        [StringLength(20)]
         public string? LastName { get; set; }
+        [StringLength(100)]
         [EmailAddress(ErrorMessage = "Invalid email address")]
         public string? Email { get; set; }
         [Required(ErrorMessage = "Enter phone number")]
         [RegularExpression(@"^[6-9][0-9]{9}$", ErrorMessage = "Please enter a valid 10-digit mobile number")]
         [StringLength(10, MinimumLength = 10, ErrorMessage = "Mobile number must be exactly 10 digits")]
         public string PhoneNumber { get; set; } = string.Empty;
+        [StringLength(500)]
         public string? Address { get; set; }
-        public DateTime? InquiryDate { get; set; }
         #endregion
         public DateTime? NextFollowUpDate { get; set; }
+        [StringLength(255)]
         public string? Notes { get; set; }
         public bool IsEditMode { get; set; }
-        public bool IsActive { get; set; }
-        public bool IsDeleted { get; set; }
+        [StringLength(50)]
         public string? LeadSource { get; set; }        
         #region Dropdown
         public string? CompanyID { get; set; }

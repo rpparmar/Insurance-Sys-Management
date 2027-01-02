@@ -1,4 +1,7 @@
 ﻿@using InsuranceSys.Domain
+@using InsuranceSys.Domain.Permissions
+@inject InsuranceSys.Application.Interface.IPageGridCapabilityProjector GridCapabilities
+@inject InsuranceSys.Application.Interface.ICurrentUserPermissionService CurrentPermissions
 @section Styles {
     <link href="~/assets/plugins/custom/datatables/datatables.bundle.min.css" rel="stylesheet" type="text/css" />
     <link href="~/css/custom-datatable.css" rel="stylesheet" type="text/css" />
@@ -7,6 +10,9 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "My Leads";
+    var gridCapabilities = await GridCapabilities.ProjectAsync(Permissions.Leads.Edit, Permissions.Leads.Delete);
+    var canAssign = (await CurrentPermissions.CheckAsync(Permissions.Leads.Assign)).IsAllowed;
+    var canConvert = (await CurrentPermissions.CheckAsync(Permissions.Leads.Convert)).IsAllowed;
 }
 <style>
     #dt_leads {
@@ -30,7 +36,7 @@
             </div>
             <div class="card-toolbar">
                 <!--begin::Button-->
-                <a asp-controller="Lead" asp-action="AddEditLeads" class="btn btn-primary font-weight-bolder">
+                <a ins-permission="@Permissions.Leads.Create" asp-route="LeadAdd" class="btn btn-primary font-weight-bolder">
                     <i class="fas fa-plus icon-sm"></i>
                     Add New Lead
                 </a>
@@ -73,7 +79,10 @@
                 <div class="theme-default-table-wrapper dt-listing-host is-loading" aria-busy="true">
                     @await Html.PartialAsync("_ListingLoadingOverlay")
                     <!--begin: Datatable-->
-                    <table class="table table-separate table-head-custom table-checkable" id="dt_leads">
+                    <table class="table table-separate table-head-custom table-checkable" id="dt_leads"
+                           data-lead-can-assign="@canAssign.ToString().ToLowerInvariant()"
+                           data-lead-can-convert="@canConvert.ToString().ToLowerInvariant()"
+                           @Insurancesys.web.Helper.GridPermissionHtml.Attributes(gridCapabilities)>
                         <thead>
                             <tr>
                                 <th>First Name</th>
@@ -97,16 +106,21 @@
     <!--end::Container-->
 </div>
 <!--end::Entry-->
-@Html.AntiForgeryToken()
-@section Scripts {    
+@section Scripts {
+    @Html.AntiForgeryToken()
+    @await Html.PartialAsync("_GridPermissionProjection", gridCapabilities, new ViewDataDictionary(ViewData) { ["GridSelector"] = "#dt_leads" })
     @await Html.PartialAsync("_DataTableEssentials")
+    <script src="~/js/_gridPermissionBridge.min.js" asp-append-version="true"></script>
     <script>
         var globalvar = {
             listingURL: "@Html.Raw(Url.Action("GetData", "Lead"))",            
             IsformView: false,
             tostarMsg: "@TempData["Message"]",
             rowsaffected: "@TempData["RowsAffected"]",
-            canConvertLead: @(User.IsInRole("AgencyAdmin") ? "true" : "false"),
+            editUrl: "@Url.RouteUrl("LeadEdit", new { id = 0 })",
+            assignUrl: "@Url.Action("Assign", "Lead")",
+            assignmentOptionsUrl: "@Url.Action("AssignmentOptions", "Lead")",
+            convertUrl: "@Url.Action("ConvertToCustomer", "Lead")",
         }
         var globalconst = {
             activateRecord: "@Constants.ScriptMessages.MsgActivateRecords",

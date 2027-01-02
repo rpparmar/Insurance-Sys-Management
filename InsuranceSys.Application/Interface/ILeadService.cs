@@ -1,27 +1,22 @@
-﻿using InsuranceSys.Application.DTO;
-using InsuranceSys.Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Data;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using InsuranceSys.Application.DTO;
+using InsuranceSys.Domain.Entities;
 
-namespace InsuranceSys.Application.Interface
+namespace InsuranceSys.Application.Interface;
+
+/// <summary>Tenant-local Lead listing, form data, and mutations.</summary>
+public interface ILeadService
 {
-    public interface ILeadService
-    {
-		Task<DataSet> GetAllAsync(ImmutableDictionary<string, object> paramCollections);
-		Task<LeadEntity?> GetByIdAsync(int LeadID);
-		Task<int> AddAsync(LeadEntity lead);
-		Task<int> UpdateAsync(LeadEntity lead);
-		Task<int> DeleteAsync(int LeadID);
-		Task<int> UpdateStatusAsync(int LeadID, bool status);
-
-        /// <summary>
-        /// Stores the customer created from this lead. Only ConvertedCustomerID changes. Returns 0 when the lead is missing or deleted.
-        /// </summary>
-        Task<int> SetConvertedCustomerAsync(int leadId, int customerId);
-    }
+    Task<DataSet> GetAllAsync(ImmutableDictionary<string, object> parameters);
+    Task<LeadEntity?> GetByIdAsync(int leadId, int agencyId);
+    Task<HashSet<int>> GetMutableIdsAsync(int[] leadIds, int agencyId);
+    Task<List<DropdownItemDto>> GetPolicyTypesAsync(int agencyId);
+    Task<List<DropdownItemDto>> GetCompaniesAsync(int policyTypeId, int agencyId);
+    Task<List<DropdownItemDto>> GetStatusesAsync(int agencyId);
+    Task<int> AddAsync(LeadEntity lead);
+    Task<int> UpdateAsync(LeadEntity lead, int agencyId, int? originalAssignee, int? newAssignee);
+    Task<int> DeleteAsync(int leadId, int agencyId);
+    Task<int> AssignAsync(int leadId, int agencyId, int? originalAssignee, int newAssignee);
+    Task<LeadConversionResult> ConvertAsync(int leadId, int agencyId, int converterId, bool canOpenCustomer);
 }
