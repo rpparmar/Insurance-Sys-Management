@@ -16,60 +16,62 @@ public static class PermissionEndpointValidator
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        var endpointSources = app.Services.GetRequiredService<IEnumerable<EndpointDataSource>>();
+        var endpointSources = ((IEndpointRouteBuilder)app).DataSources;
+        var hasAccessDenied = false;
+
         foreach (var endpoint in endpointSources.SelectMany(source => source.Endpoints))
         {
-            foreach (var attribute in endpoint.Metadata.GetOrderedMetadata<RequirePermissionAttribute>())
-            {
-                if (string.IsNullOrWhiteSpace(attribute.PermissionCode))
-                {
-                    throw new InvalidOperationException(
-                        string.Format(
-                            PermissionAuthorizationMessages.StartupEmptyPermission,
-                            endpoint.DisplayName));
-                }
+            ValidatePermissionMetadata(endpoint);
 
-                if (!PermissionCatalog.Exists(attribute.PermissionCode))
-                {
-                    throw new InvalidOperationException(
-                        string.Format(
-                            PermissionAuthorizationMessages.StartupUnknownPermission,
-                            endpoint.DisplayName,
-                            attribute.PermissionCode));
-                }
-            }
-
-            foreach (var authorizeData in endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>())
-            {
-                if (!PermissionPolicyNames.IsPermissionPolicy(authorizeData.Policy)
-                    || string.Equals(
-                        authorizeData.Policy,
-                        PermissionAuthorizationConstants.InvalidPolicyName,
-                        StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var permissionCode = authorizeData.Policy![PermissionAuthorizationConstants.PolicyPrefix.Length..];
-                if (!PermissionCatalog.Exists(permissionCode))
-                {
-                    throw new InvalidOperationException(
-                        string.Format(
-                            PermissionAuthorizationMessages.StartupUnknownPermission,
-                            endpoint.DisplayName,
-                            permissionCode));
-                }
-            }
+            hasAccessDenied = hasAccessDenied
+                || endpoint.DisplayName?.Contains("AccessDenied", StringComparison.OrdinalIgnoreCase) == true
+                || (endpoint is RouteEndpoint routeEndpoint
+                    && routeEndpoint.RoutePattern.RawText?.Contains("AccessDenied", StringComparison.OrdinalIgnoreCase) == true);
         }
 
-        var accessDenied = endpointSources
-            .SelectMany(source => source.Endpoints)
-            .Any(endpoint =>
-                endpoint.DisplayName?.Contains("AccessDenied", StringComparison.OrdinalIgnoreCase) == true
-                || (endpoint is RouteEndpoint routeEndpoint
-                    && routeEndpoint.RoutePattern.RawText?.Contains("AccessDenied", StringComparison.OrdinalIgnoreCase) == true));
-
-        if (!accessDenied)
+        if (!hasAccessDenied)
             throw new InvalidOperationException(PermissionAuthorizationMessages.StartupAccessDeniedMissing);
+    }
+
+    private static void ValidatePermissionMetadata(Endpoint endpoint)
+    {
+        var attributes = endpoint.Metadata.GetOrderedMetadata<RequirePermissionAttribute>();
+        for (var index = 0; index < attributes.Count; index++)
+        {
+            var permissionCode = attributes[index].PermissionCode;
+            if (string.IsNullOrWhiteSpace(permissionCode))
+            {
+                throw new InvalidOperationException(string.Format(
+                    PermissionAuthorizationMessages.StartupEmptyPermission,
+                    endpoint.DisplayName));
+            }
+
+            ValidateRegisteredPermission(endpoint, permissionCode);
+        }
+
+        var authorizationMetadata = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>();
+        for (var index = 0; index < authorizationMetadata.Count; index++)
+        {
+            var policy = authorizationMetadata[index].Policy;
+            if (!PermissionPolicyNames.IsPermissionPolicy(policy)
+                || string.Equals(policy, PermissionAuthorizationConstants.InvalidPolicyName, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var permissionCode = policy![PermissionAuthorizationConstants.PolicyPrefix.Length..];
+            ValidateRegisteredPermission(endpoint, permissionCode);
+        }
+    }
+
+    private static void ValidateRegisteredPermission(Endpoint endpoint, string permissionCode)
+    {
+        if (!PermissionCatalog.Exists(permissionCode))
+        {
+            throw new InvalidOperationException(string.Format(
+                PermissionAuthorizationMessages.StartupUnknownPermission,
+                endpoint.DisplayName,
+                permissionCode));
+        }
     }
 }

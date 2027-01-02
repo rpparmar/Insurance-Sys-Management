@@ -24,10 +24,10 @@ public static class PermissionAuthorizationMessages
     public const string AmbiguousOperation = "The requested operation could not be determined.";
 
     /// <summary>Startup found a permission attribute whose code is not in the catalogue.</summary>
-    public const string StartupUnknownPermission = "Permission authorization startup failed because endpoint '{Endpoint}' requires unregistered permission '{Permission}'.";
+    public const string StartupUnknownPermission = "Permission authorization startup failed because endpoint '{0}' requires unregistered permission '{1}'.";
 
     /// <summary>Startup found empty permission metadata.</summary>
-    public const string StartupEmptyPermission = "Permission authorization startup failed because endpoint '{Endpoint}' has empty permission metadata.";
+    public const string StartupEmptyPermission = "Permission authorization startup failed because endpoint '{0}' has empty permission metadata.";
 
     /// <summary>Startup could not find the configured access-denied route.</summary>
     public const string StartupAccessDeniedMissing = "Permission authorization startup failed because the Access Denied route is missing.";
