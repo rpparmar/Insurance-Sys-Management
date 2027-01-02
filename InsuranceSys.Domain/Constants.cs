@@ -746,14 +746,35 @@ namespace InsuranceSys.Domain
             /// <summary>Tooltip and listing action label for the permission preview page.</summary>
             public const string ManagePermissions = "Manage Permissions";
 
-            /// <summary>Preview banner shown on the permission matrix.</summary>
-            public const string PermissionPreviewNotice = "Permission configuration is currently in preview mode. Selections are temporary and will not be saved or applied to employees.";
+            /// <summary>Banner shown on the permission matrix. Employee enforcement is a later phase.</summary>
+            public const string PermissionSaveNotice = "Permissions saved here will be assigned to this role. Employee access enforcement will be introduced in a subsequent phase.";
 
             /// <summary>Shown on the permission matrix when the selected role is inactive.</summary>
             public const string PermissionPreviewInactiveRole = "This role is currently inactive. Opening this page does not activate it.";
 
-            /// <summary>Explains why Save Permissions is disabled.</summary>
-            public const string PermissionSaveUnavailable = "Saving is unavailable during this preview phase.";
+            /// <summary>Shown after a successful permission save.</summary>
+            public const string PermissionsSaved = "Role permissions saved successfully.";
+
+            /// <summary>Shown when the submitted selection matches the stored grants.</summary>
+            public const string PermissionsUnchanged = "No permission changes were detected.";
+
+            /// <summary>Shown when a permission save uses a stale role RowVersion.</summary>
+            public const string PermissionConcurrencyConflict = "Permissions for this role have been updated by another user. Please reload the latest permissions before saving.";
+
+            /// <summary>Shown when the submitted catalogue version does not match the running catalogue.</summary>
+            public const string PermissionCatalogChanged = "The permission catalogue has changed. Please reload the latest permissions before saving.";
+
+            /// <summary>Shown when a permission save request is missing required values.</summary>
+            public const string PermissionSaveInvalidRequest = "The permission selection could not be saved. Please reload the page and try again.";
+
+            /// <summary>Shown when one or more submitted permission codes are not valid catalogue grants.</summary>
+            public const string PermissionSaveInvalidSelection = "One or more selected permissions are not valid. Please reload the page and try again.";
+
+            /// <summary>Shown when all grants would be removed without the required confirmation.</summary>
+            public const string PermissionRemoveAllRequired = "Confirm that you want to remove all permissions from this role.";
+
+            /// <summary>Shown when a permission save cannot be completed.</summary>
+            public const string PermissionSaveFailure = "Unable to save role permissions.";
         }
 
         /// <summary>

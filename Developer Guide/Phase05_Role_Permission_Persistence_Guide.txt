@@ -1,0 +1,1045 @@
+T-119 Agency role permission persistence
+Phase 05 — Role Permission Persistence
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the screens as they are implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+15.1 Feature overview
+============================================================
+
+What role permission persistence means
+- Manage Permissions now saves the checked permissions for one agency role.
+- The saved selection is stored in the current agency tenant database.
+- Reopening the same role shows the last saved selection.
+
+Difference between permission definitions and permission grants
+- Permission definitions live in application code in PermissionCatalog. They are the same for every agency.
+- A permission grant is a row in dbo.AgencyRolePermissions for one RoleId and one PermissionCode.
+- Adding a definition does not grant that permission to any role.
+
+How selections are stored
+- Only granted permissions are stored.
+- A missing row means the role does not have that permission.
+- The table stores RoleId, PermissionCode, GrantedByUserId, and GrantedOn.
+- Display names and descriptions are not stored.
+
+Why unchanged grants are preserved
+- Save compares the submitted selection with the stored grants.
+- Unchanged grants are left in place.
+- Their original GrantedByUserId and GrantedOn stay as they were.
+
+How permission revocation works
+- Unchecking a previously saved permission deletes that mapping row.
+- The historical change is kept in dbo.AgencyPermissionAuditLog.
+- The role itself is not deleted.
+
+Why employee access remains unchanged during Phase 05
+- Saving permissions assigns those permissions to the role.
+- Employees are not yet assigned to agency roles.
+- Application screens do not yet enforce these business permissions.
+- Existing employee login and menus stay the same.
+
+How permission audit history is recorded
+- Each grant writes one PermissionGranted row.
+- Each revoke writes one PermissionRevoked row.
+- All audit rows from one successful save share one ChangeSetId.
+- A save that changes nothing writes no audit rows.
+- Phase 05 does not add an audit history screen.
+
+============================================================
+15.2 Deployment prerequisites
+============================================================
+
+Required previous phases
+- Phase 01 role listing.
+- Phase 02 add and edit roles.
+- Phase 03 activation, deactivation, and soft delete.
+- Phase 04 permission catalogue and matrix UI.
+
+Exact incremental SQL script filename
+- InsuranceSys.Infrastructure/App_Data/SPs/026_AgencyRolePermissions.sql
+
+Correct SQL script execution order
+1. 024_AgencyRoles.sql
+2. 025_AgencyRole_GetAll_RowVersion.sql, or AgencyRole_GetAll.sql if that canonical file is the one being applied
+3. 026_AgencyRolePermissions.sql
+
+How to apply the script to an existing tenant test database
+- Open SQL Server Management Studio.
+- Connect to the tenant test database for the agency under test. Do not run this script on the master database.
+- Open 026_AgencyRolePermissions.sql.
+- Execute the script.
+- The script is safe to run again. It creates missing tables, keys, and indexes and does not drop existing data.
+
+How to verify the required tables exist
+- Run the verification queries in section 15.6.
+- Confirm dbo.AgencyRolePermissions and dbo.AgencyPermissionAuditLog exist.
+- Confirm PK_AgencyRolePermissions and IX_AgencyPermissionAuditLog_RoleId_ChangedOn exist.
+
+Required login types
+- AgencyAdmin of Agency A
+- AgencyAdmin of Agency B
+- Agent of Agency A
+- SuperAdmin
+- A signed-out browser
+
+Required sample roles
+- Sales Executive (Active)
+- Back Office Executive (Inactive)
+- A second active role such as Claims Assistant
+
+Required test agencies
+- Agency A and Agency B, each with its own tenant database.
+
+Required build or deployment steps
+- Build the solution.
+- Deploy the web application.
+- Apply 026_AgencyRolePermissions.sql to each existing tenant test database.
+- Hard-refresh the browser so role-permissions.min.js is current.
+- Use development or testing databases only.
+- Do not put passwords, connection strings, or other secrets in test notes.
+
+============================================================
+15.3 Functional test cases
+============================================================
+
+Common setup unless a case says otherwise:
+1. Sign in as AgencyAdmin.
+2. Open Access Management, then Roles.
+3. Open Manage Permissions for the named role.
+
+------------------------------------------------------------
+TC-01 — Open Manage Permissions for a role without existing grants
+Preconditions: Sales Executive has no rows in dbo.AgencyRolePermissions.
+Test Data: Sales Executive
+Steps:
+1. Open Manage Permissions for Sales Executive.
+Expected Result:
+- The page opens.
+- The role name and status are shown.
+- The informational message says permissions saved here will be assigned to this role and that employee access enforcement will be introduced later.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-02 — Verify all permissions are initially unchecked
+Preconditions: Sales Executive has no saved grants.
+Test Data: Sales Executive
+Steps:
+1. Open Manage Permissions for Sales Executive.
+2. Inspect standard and advanced checkboxes.
+Expected Result:
+- Every checkbox is unchecked.
+- The selected count is 0 of 58.
+- Save Permissions is disabled.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-03 — Select one standard permission
+Preconditions: Sales Executive has no saved grants.
+Test Data: Customers.View
+Steps:
+1. Check View Customers.
+Expected Result:
+- The checkbox is checked.
+- The selected count is 1 of 58.
+- Unsaved changes is shown.
+- Save Permissions is enabled.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-04 — Save a single permission successfully
+Preconditions: View Customers is checked and not yet saved.
+Test Data: Customers.View
+Steps:
+1. Click Save Permissions.
+Expected Result:
+- A success notification appears.
+- The page stays on Manage Permissions.
+- Unsaved changes is cleared.
+- Save Permissions becomes disabled.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-05 — Reopen the role and verify the permission remains selected
+Preconditions: TC-04 saved Customers.View.
+Test Data: Sales Executive
+Steps:
+1. Return to Roles.
+2. Open Manage Permissions for Sales Executive again.
+Expected Result:
+- View Customers is checked.
+- Other permissions remain unchecked.
+- The selected count is 1 of 58.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-06 — Select multiple permissions across different modules
+Preconditions: Sales Executive currently has Customers.View saved.
+Test Data: Customers.View, Leads.View, Policies.View
+Steps:
+1. Keep View Customers checked.
+2. Check View Leads and View Policies.
+Expected Result:
+- The three boxes are checked.
+- The selected count is 3 of 58.
+- Unsaved changes is shown.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-07 — Save mixed standard and advanced permissions
+Preconditions: Sales Executive is open.
+Test Data: Customers.View, Customers.Assign
+Steps:
+1. Check View Customers.
+2. Expand Customers Advanced and check Assign Customers.
+3. Save Permissions.
+Expected Result:
+- The save succeeds.
+- Both permissions remain checked after save.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-08 — Verify collapsed advanced permissions are saved
+Preconditions: Assign Customers is checked and the Customers advanced section is collapsed.
+Test Data: Customers.Assign
+Steps:
+1. Collapse the Customers advanced section if it is open.
+2. Save Permissions if there are unsaved changes.
+3. Reopen Manage Permissions and expand Customers Advanced.
+Expected Result:
+- Assign Customers is still checked.
+- The collapsed section did not drop the selection.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-09 — Add a new permission to an existing selection
+Preconditions: Sales Executive has Customers.View saved.
+Test Data: Customers.Create
+Steps:
+1. Check Add Customer.
+2. Save Permissions.
+3. Reopen the role.
+Expected Result:
+- View Customers and Add Customer are both checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-10 — Revoke an existing permission
+Preconditions: Sales Executive has Customers.View and Customers.Create saved.
+Test Data: Customers.Create
+Steps:
+1. Uncheck Add Customer.
+2. Save Permissions.
+3. Reopen the role.
+Expected Result:
+- View Customers remains checked.
+- Add Customer is unchecked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-11 — Grant and revoke permissions during the same save
+Preconditions: Sales Executive has Customers.View, Customers.Create, and Customers.Edit saved.
+Test Data: Keep Customers.View and Customers.Edit. Remove Customers.Create. Add Leads.View.
+Steps:
+1. Uncheck Add Customer.
+2. Check View Leads.
+3. Save Permissions.
+Expected Result:
+- The save succeeds.
+- View Customers, Edit Customers, and View Leads are checked.
+- Add Customer is unchecked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-12 — Verify unchanged permissions remain selected
+Preconditions: TC-11 completed.
+Test Data: Customers.View, Customers.Edit
+Steps:
+1. Reopen Manage Permissions for Sales Executive.
+Expected Result:
+- The unchanged permissions remain checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-13 — Verify the selected permission counter after saving
+Preconditions: A known number of permissions is saved.
+Test Data: Three saved permissions
+Steps:
+1. Save a selection of three permissions.
+2. Read the selected count.
+Expected Result:
+- The count reads 3 of 58.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-14 — Verify the Save button is disabled when no changes exist
+Preconditions: The page was just opened or just saved.
+Test Data: Sales Executive
+Steps:
+1. Open Manage Permissions.
+2. Do not change any checkbox.
+Expected Result:
+- Save Permissions is disabled.
+- Unsaved changes is hidden.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-15 — Change a selection and manually revert it
+Preconditions: Customers.View is saved.
+Test Data: Customers.Create
+Steps:
+1. Check Add Customer.
+2. Uncheck Add Customer.
+Expected Result:
+- Save Permissions is disabled again.
+- Unsaved changes is hidden.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-16 — Verify unsaved changes are detected
+Preconditions: The page matches the saved selection.
+Test Data: Leads.View
+Steps:
+1. Check View Leads.
+Expected Result:
+- Unsaved changes is shown.
+- The change summary shows the newly selected count.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-17 — Cancel navigation with unsaved changes
+Preconditions: An unsaved checkbox change exists.
+Test Data: Sales Executive
+Steps:
+1. Change a checkbox.
+2. Click Back to Roles.
+3. Click Continue Editing.
+Expected Result:
+- A confirmation asks whether to discard unsaved permission changes.
+- Continue Editing keeps the page open.
+- The unsaved checkbox state remains.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-18 — Discard unsaved changes
+Preconditions: An unsaved checkbox change exists.
+Test Data: Sales Executive
+Steps:
+1. Change a checkbox.
+2. Click Cancel.
+3. Click Discard Changes.
+Expected Result:
+- The browser returns to the Roles listing.
+- Reopening the role shows the last saved selection, not the discarded change.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-19 — Remove all permissions and cancel confirmation
+Preconditions: Sales Executive has at least one saved permission.
+Test Data: Sales Executive
+Steps:
+1. Uncheck every permission.
+2. Click Save Permissions.
+3. Click Cancel on Remove All Permissions?
+Expected Result:
+- No save request is sent.
+- The page stays open.
+- The saved grants are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-20 — Remove all permissions and confirm
+Preconditions: Sales Executive has at least one saved permission.
+Test Data: Sales Executive
+Steps:
+1. Uncheck every permission.
+2. Click Save Permissions.
+3. Click Yes, Remove All.
+Expected Result:
+- The save succeeds.
+- The selected count is 0 of 58.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-21 — Reopen a role with no granted permissions
+Preconditions: TC-20 removed every grant from Sales Executive.
+Test Data: Sales Executive
+Steps:
+1. Return to Roles.
+2. Open Manage Permissions for Sales Executive.
+Expected Result:
+- Every checkbox is unchecked.
+- The selected count is 0 of 58.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-22 — Configure permissions for an inactive role
+Preconditions: Back Office Executive is Inactive.
+Test Data: Dashboard.View
+Steps:
+1. Open Manage Permissions for Back Office Executive.
+2. Check View Dashboard.
+3. Save Permissions.
+Expected Result:
+- The page opens and shows the inactive warning.
+- The save succeeds.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-23 — Verify saving permissions does not activate an inactive role
+Preconditions: TC-22 saved a permission on Back Office Executive.
+Test Data: Back Office Executive
+Steps:
+1. Return to the Roles listing.
+2. Read the status of Back Office Executive.
+Expected Result:
+- The role is still Inactive.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-24 — Verify permissions remain associated after renaming a role
+Preconditions: Sales Executive has at least one saved permission.
+Test Data: Rename Sales Executive to Sales Executive Updated
+Steps:
+1. Edit Sales Executive and change the role name.
+2. Save the role.
+3. Open Manage Permissions for the renamed role.
+Expected Result:
+- The previously saved permissions are still checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-25 — Verify permissions remain associated after deactivation and reactivation
+Preconditions: A role has saved permissions.
+Test Data: Sales Executive Updated
+Steps:
+1. Deactivate the role.
+2. Open Manage Permissions and confirm the saved boxes.
+3. Activate the role.
+4. Open Manage Permissions again.
+Expected Result:
+- The saved permissions remain checked after deactivation and after reactivation.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-26 — Verify two different roles maintain independent permission selections
+Preconditions: Two active roles exist.
+Test Data: Sales Executive Updated with Customers.View. Claims Assistant with Leads.View.
+Steps:
+1. Save Customers.View on the first role.
+2. Save Leads.View on the second role.
+3. Reopen both roles.
+Expected Result:
+- Each role shows only its own saved selection.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-27 — Verify duplicate Save submissions are prevented
+Preconditions: An unsaved change exists.
+Test Data: Sales Executive Updated
+Steps:
+1. Change a checkbox.
+2. Click Save Permissions twice quickly.
+Expected Result:
+- Only one save is processed.
+- The button shows a loading state while the request is running.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-28 — Verify permission selections survive logout and subsequent login
+Preconditions: A role has saved permissions.
+Test Data: Sales Executive Updated
+Steps:
+1. Sign out.
+2. Sign in again as the same AgencyAdmin.
+3. Open Manage Permissions for the role.
+Expected Result:
+- The saved permissions are still checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+15.4 Concurrency and integrity testing
+============================================================
+
+------------------------------------------------------------
+TC-29 — Open the same permission matrix in two browser tabs
+Preconditions: Sales Executive Updated has a saved selection.
+Test Data: Sales Executive Updated
+Steps:
+1. Open Manage Permissions in Tab A.
+2. Open the same role in Tab B.
+Expected Result:
+- Both tabs show the same saved selection.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-30 — Verify stale permission changes are rejected
+Preconditions: TC-29 is complete.
+Test Data: Tab A adds Customers.Edit. Tab B adds Leads.Create.
+Steps:
+1. In Tab A, check Edit Customers and save.
+2. In Tab B, check Add Lead and save.
+Expected Result:
+- Tab B is rejected with a message that permissions for this role have been updated by another user.
+- Tab B offers to reload the latest permissions.
+- The Tab A save remains stored.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-31 — Verify role editing invalidates an older permission configuration
+Preconditions: Manage Permissions is open in one tab.
+Test Data: Sales Executive Updated
+Steps:
+1. Open Manage Permissions.
+2. In another tab, edit the role name or description and save.
+3. Return to the first tab, change a permission, and save.
+Expected Result:
+- The permission save is rejected as a concurrency conflict.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-32 — Verify role deactivation invalidates an older permission configuration
+Preconditions: Manage Permissions is open for an active role.
+Test Data: Sales Executive Updated
+Steps:
+1. Open Manage Permissions.
+2. In another tab, deactivate the role.
+3. Return to the first tab and save a permission change.
+Expected Result:
+- The permission save is rejected as a concurrency conflict.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-33 — Verify role deletion prevents a pending permission save
+Preconditions: Manage Permissions is open for a role that can be deleted.
+Test Data: A disposable test role
+Steps:
+1. Open Manage Permissions.
+2. In another tab, delete the role.
+3. Return to the first tab and save a permission change.
+Expected Result:
+- The save is rejected.
+- No new grants are stored for the deleted role.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-34 — Verify rejected concurrent changes do not create audit records
+Preconditions: TC-30 produced a rejected save.
+Test Data: The ChangeSetId values for that role
+Steps:
+1. Query dbo.AgencyPermissionAuditLog for the role.
+2. Compare audit rows before and after the rejected save.
+Expected Result:
+- The rejected request added no audit rows.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-35 — Verify no-change saves do not create audit records
+Preconditions: The page matches the saved selection.
+Test Data: Sales Executive Updated
+Steps:
+1. Open Manage Permissions.
+2. Confirm Save Permissions is disabled.
+3. Query the audit table for the role.
+Expected Result:
+- No new audit rows are written when nothing changed.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-36 — Verify previously granted unchanged permission records retain their original grant information
+Preconditions: Customers.View was granted earlier. A later save adds Leads.View and leaves Customers.View checked.
+Test Data: Customers.View
+Steps:
+1. Note GrantedByUserId and GrantedOn for Customers.View.
+2. Save a change that does not uncheck Customers.View.
+3. Query the same grant again.
+Expected Result:
+- GrantedByUserId and GrantedOn for Customers.View are unchanged.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-37 — Verify a newly introduced catalogue permission remains unchecked by default
+Preconditions: A developer adds a new catalogue permission in a later build, or you inspect the current rule.
+Test Data: An existing role with saved grants
+Steps:
+1. Open Manage Permissions for a role that already has grants.
+2. Find a permission that was never saved for that role.
+Expected Result:
+- A permission that has no grant row is unchecked.
+- Existing grants remain checked.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-38 — Verify transaction rollback using a controlled development test with a simulated persistence failure
+Preconditions: A developer can interrupt the tenant database during a save in a disposable development database.
+Test Data: A role with a known saved selection
+Steps:
+1. Note the current grants and audit rows.
+2. Start a save that grants and revokes permissions.
+3. Simulate a persistence failure before the transaction commits, using a development-only interruption such as stopping the database connection. Do not add a production failure switch.
+4. Query the grants and audit rows again.
+Expected Result:
+- The original grants remain.
+- No partial grant, revoke, or audit rows from the failed save remain.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+15.5 Authorization and tenant isolation
+============================================================
+
+------------------------------------------------------------
+TC-39 — Verify AgencyAdmin can save permissions
+Preconditions: AgencyAdmin of Agency A is signed in.
+Test Data: Sales Executive Updated
+Steps:
+1. Open Manage Permissions.
+2. Change a permission and save.
+Expected Result:
+- The save succeeds.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-40 — Verify Agent cannot submit permission changes
+Preconditions: An Agent of Agency A is signed in.
+Test Data: POST /AgencyRole/SavePermissions
+Steps:
+1. Sign in as Agent.
+2. Attempt to open Manage Permissions.
+3. Attempt to POST SavePermissions.
+Expected Result:
+- The Agent is denied.
+- No grants change.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-41 — Verify SuperAdmin cannot submit permission changes
+Preconditions: SuperAdmin is signed in.
+Test Data: POST /AgencyRole/SavePermissions
+Steps:
+1. Sign in as SuperAdmin.
+2. Attempt to open Manage Permissions.
+3. Attempt to POST SavePermissions.
+Expected Result:
+- SuperAdmin is denied.
+- No tenant permission configuration is opened.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-42 — Verify anonymous requests are rejected
+Preconditions: The browser is signed out.
+Test Data: GET /Roles/ManagePermissions/{id} and POST /AgencyRole/SavePermissions
+Steps:
+1. Sign out.
+2. Request the Manage Permissions URL.
+3. POST SavePermissions.
+Expected Result:
+- The anonymous caller is challenged or rejected.
+- No grants change.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-43 — Verify missing anti-forgery validation is rejected
+Preconditions: AgencyAdmin is signed in.
+Test Data: POST /AgencyRole/SavePermissions without RequestVerificationToken
+Steps:
+1. Send a SavePermissions request without the anti-forgery token.
+Expected Result:
+- The request is rejected.
+- No grants change.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-44 — Verify invalid RoleId values are rejected
+Preconditions: AgencyAdmin is signed in.
+Test Data: RoleId 0, a missing role, and a deleted role
+Steps:
+1. POST SavePermissions with RoleId 0.
+2. POST SavePermissions with a RoleId that does not exist.
+3. POST SavePermissions for a deleted role.
+Expected Result:
+- Each request is rejected.
+- No grants are written.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-45 — Verify unrecognized permission codes are rejected
+Preconditions: AgencyAdmin is signed in.
+Test Data: Customers.View and NotA.Permission
+Steps:
+1. POST SavePermissions with one valid code and one unknown code.
+Expected Result:
+- The whole request is rejected.
+- The valid code is not saved from that request.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-46 — Verify duplicate submitted codes are rejected
+Preconditions: AgencyAdmin is signed in.
+Test Data: Customers.View submitted twice
+Steps:
+1. POST SavePermissions with Customers.View listed twice.
+2. Query dbo.AgencyRolePermissions for that role and code.
+Expected Result:
+- The whole request is rejected.
+- No grant row is written from that request.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-47 — Verify missing permission collections cannot accidentally remove all grants
+Preconditions: The role has saved grants.
+Test Data: A SavePermissions body with roleId and rowVersion and no selectedPermissionCodes
+Steps:
+1. POST SavePermissions without selectedPermissionCodes.
+2. Query the role grants.
+Expected Result:
+- The request is rejected.
+- The existing grants remain.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-48 — Verify missing or invalid RowVersion values are rejected
+Preconditions: AgencyAdmin is signed in.
+Test Data: Empty RowVersion and a value that is not an 8-byte Base64 token
+Steps:
+1. POST SavePermissions with a missing RowVersion.
+2. POST SavePermissions with an invalid RowVersion.
+Expected Result:
+- Both requests are rejected.
+- No grants change.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-49 — Verify Agency A and Agency B maintain independent permissions for matching RoleId values
+Preconditions: Both agencies have a role. The RoleId values may match because each tenant has its own identity.
+Test Data: Agency A saves Customers.View. Agency B saves Leads.View.
+Steps:
+1. Sign in as AgencyAdmin of Agency A and save Customers.View.
+2. Sign in as AgencyAdmin of Agency B and save Leads.View.
+3. Reopen both roles.
+Expected Result:
+- Agency A still shows Customers.View.
+- Agency B still shows Leads.View.
+- Neither agency sees the other agency's grants.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+------------------------------------------------------------
+TC-50 — Verify saving role permissions does not change current employee accessibility
+Preconditions: An Agent of Agency A can sign in and open the screens that Agent can open today.
+Test Data: Agent of Agency A
+Steps:
+1. Note the screens the Agent can open.
+2. As AgencyAdmin, save a permission change on a role.
+3. Sign in as the Agent again and open the same screens.
+Expected Result:
+- The Agent can still open the same screens as before.
+- No new permission-denied behaviour appears.
+Actual Result: ____________________
+Status: PASS / FAIL / NOT EXECUTED
+Remarks: ____________________
+
+============================================================
+15.6 Developer database verification
+============================================================
+
+Run these read-only queries in SQL Server Management Studio against the tenant test database for the agency under test.
+Do not run them against the master database.
+Replace 1 with the RoleId under test.
+
+All permissions assigned to a selected role
+SELECT RoleId, PermissionCode, GrantedByUserId, GrantedOn
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = 1
+ORDER BY PermissionCode;
+
+Permission counts grouped by role
+SELECT RoleId, COUNT(*) AS GrantedCount
+FROM dbo.AgencyRolePermissions
+GROUP BY RoleId
+ORDER BY RoleId;
+
+Newly granted permissions
+SELECT RoleId, PermissionCode, GrantedByUserId, GrantedOn
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = 1
+  AND GrantedOn >= DATEADD(MINUTE, -15, GETUTCDATE())
+ORDER BY GrantedOn DESC;
+
+Revoked permission mappings
+SELECT PermissionCode
+FROM dbo.AgencyPermissionAuditLog
+WHERE RoleId = 1
+  AND ActionType = 'PermissionRevoked'
+ORDER BY ChangedOn DESC;
+
+Duplicate permission records
+SELECT RoleId, PermissionCode, COUNT(*) AS DuplicateCount
+FROM dbo.AgencyRolePermissions
+GROUP BY RoleId, PermissionCode
+HAVING COUNT(*) > 1;
+
+Original grant audit timestamps
+SELECT RoleId, PermissionCode, GrantedOn
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = 1
+ORDER BY PermissionCode;
+
+Granting administrator UserId
+SELECT RoleId, PermissionCode, GrantedByUserId
+FROM dbo.AgencyRolePermissions
+WHERE RoleId = 1
+ORDER BY PermissionCode;
+
+Role modification audit information
+SELECT RoleId, RoleName, ModifiedByUserId, ModifiedOn, RowVersion
+FROM dbo.AgencyRoles
+WHERE RoleId = 1;
+
+Role RowVersion changes
+SELECT RoleId, RowVersion, ModifiedOn
+FROM dbo.AgencyRoles
+WHERE RoleId = 1;
+
+Permission audit history for a selected role
+SELECT AuditId, ChangeSetId, RoleId, TargetUserId, PermissionCode, ActionType, PreviousValue, NewValue, ChangedByUserId, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE RoleId = 1
+ORDER BY ChangedOn, AuditId;
+
+All changes belonging to one ChangeSetId
+SELECT AuditId, PermissionCode, ActionType, PreviousValue, NewValue, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE ChangeSetId = '00000000-0000-0000-0000-000000000000'
+ORDER BY AuditId;
+
+PermissionGranted audit entries
+SELECT AuditId, RoleId, PermissionCode, PreviousValue, NewValue, ChangedByUserId, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE ActionType = 'PermissionGranted'
+ORDER BY ChangedOn DESC;
+
+PermissionRevoked audit entries
+SELECT AuditId, RoleId, PermissionCode, PreviousValue, NewValue, ChangedByUserId, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE ActionType = 'PermissionRevoked'
+ORDER BY ChangedOn DESC;
+
+Preservation of historical audit entries after revocation
+SELECT PermissionCode, ActionType, ChangedOn
+FROM dbo.AgencyPermissionAuditLog
+WHERE RoleId = 1
+  AND PermissionCode = 'Customers.Create'
+ORDER BY ChangedOn;
+
+Before-and-after example
+Initial selection:
+Customers.View
+Customers.Create
+Customers.Edit
+
+Updated selection:
+Customers.View
+Customers.Edit
+Leads.View
+
+Expected database result:
+- Insert Leads.View.
+- Delete Customers.Create.
+- Keep Customers.View and Customers.Edit, including their original GrantedByUserId and GrantedOn.
+- Write one PermissionRevoked audit row for Customers.Create.
+- Write one PermissionGranted audit row for Leads.View.
+- Both audit rows share one ChangeSetId.
+- AgencyRoles.ModifiedByUserId, ModifiedOn, and RowVersion change.
+
+============================================================
+15.7 Test case format
+============================================================
+
+Every test case above includes:
+- Test Case ID
+- Test Case Name
+- Preconditions
+- Test Data, where applicable
+- Numbered execution steps
+- Expected Result
+- Actual Result: ____________________
+- Status: PASS / FAIL / NOT EXECUTED
+- Remarks: ____________________
+
+============================================================
+15.8 Regression checklist
+============================================================
+
+Confirm these still work after Phase 05:
+- Role listing.
+- Add Role.
+- Edit Role.
+- Role activation.
+- Role deactivation.
+- Role deletion.
+- Existing duplicate validation.
+- Existing concurrency handling.
+- Existing permission catalogue.
+- Advanced permission display.
+- Existing login behaviour.
+- Existing employee accessibility.
+- Existing agency isolation.
+
+============================================================
+15.9 Troubleshooting
+============================================================
+
+Permissions are not saved
+- Confirm 026_AgencyRolePermissions.sql was applied to the tenant database.
+- Confirm you are signed in as AgencyAdmin.
+- Confirm Save Permissions was enabled and the request completed.
+- Check the application log for a rolled-back save.
+
+Permissions disappear after refreshing
+- Reopen Manage Permissions for the same role.
+- Query dbo.AgencyRolePermissions for that RoleId.
+- Confirm the save succeeded and was not a discarded unsaved change.
+
+Save button remains disabled
+- Confirm a checkbox differs from the last saved selection.
+- Revert any change and confirm the button disables again.
+- Hard-refresh so role-permissions.min.js is current.
+
+Previously saved selections are not populated
+- Confirm the grant rows exist for that RoleId.
+- Confirm the role is not soft-deleted.
+- Confirm you opened the role in the same agency tenant.
+
+Advanced permissions are missing after saving
+- Expand the Advanced section.
+- Confirm the advanced checkbox was checked before save.
+- Collapsed advanced boxes are still submitted.
+
+Duplicate permission records
+- Run the duplicate query in section 15.6.
+- The primary key should prevent duplicates. If duplicates exist, the table was created without PK_AgencyRolePermissions.
+
+Missing database tables
+- Run 024_AgencyRoles.sql, then 025_AgencyRole_GetAll_RowVersion.sql, then 026_AgencyRolePermissions.sql on the tenant database.
+
+Invalid permission codes
+- Submit only codes from PermissionCatalog.
+- Reload the page if the catalogue changed after the page was opened.
+
+Anti-forgery validation failures
+- Confirm the Manage Permissions page includes the anti-forgery token.
+- Confirm the save request sends the RequestVerificationToken header.
+
+Concurrency conflicts
+- Reload the latest permissions.
+- Do not resubmit the stale page.
+- A role edit, activation, deactivation, or delete also invalidates an open permission page.
+
+Missing audit entries
+- Confirm the save actually changed grants.
+- A no-change save and a rejected save write no audit rows.
+- Query dbo.AgencyPermissionAuditLog for the RoleId.
+
+JavaScript minification or browser caching issues
+- Edit role-permissions.js, not the .min.js file.
+- Rebuild so BuildBundlerMinifier regenerates role-permissions.min.js.
+- Hard-refresh the browser.
