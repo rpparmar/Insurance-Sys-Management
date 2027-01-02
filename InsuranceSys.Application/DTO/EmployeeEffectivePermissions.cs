@@ -38,8 +38,17 @@ namespace InsuranceSys.Application.DTO
         /// <summary>Recognized role grants before eligibility and prerequisite evaluation.</summary>
         public FrozenSet<string> ConfiguredRolePermissions { get; init; } = FrozenSet<string>.Empty;
 
-        /// <summary>Permissions the employee currently inherits.</summary>
+        /// <summary>Recognized explicit Allow codes before eligibility and prerequisite evaluation.</summary>
+        public FrozenSet<string> ExplicitAllowPermissions { get; init; } = FrozenSet<string>.Empty;
+
+        /// <summary>Recognized explicit Deny codes.</summary>
+        public FrozenSet<string> ExplicitDenyPermissions { get; init; } = FrozenSet<string>.Empty;
+
+        /// <summary>Permissions the employee currently has after overrides, eligibility, and dependencies.</summary>
         public FrozenSet<string> EffectivePermissions { get; init; } = FrozenSet<string>.Empty;
+
+        /// <summary>Obsolete stored override codes that are excluded from effective access.</summary>
+        public IReadOnlyList<string> ObsoleteOverrideCodes { get; init; } = [];
 
         /// <summary>Per-permission resolution details for every registered catalogue permission.</summary>
         public IReadOnlyList<EmployeePermissionDetail> PermissionDetails { get; init; } = [];

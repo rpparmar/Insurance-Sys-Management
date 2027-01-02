@@ -67,6 +67,23 @@ namespace Insurancesys.web.Models
         /// <summary>Original assigned role id used to detect keep, replace, and remove.</summary>
         public int? OriginalAssignedRoleId { get; set; }
 
+        /// <summary>Current override count shown during reassignment. Not trusted as proof of stored state.</summary>
+        [BindNever]
+        public int OverrideCount { get; set; }
+
+        /// <summary>Original override collection revision posted back for concurrency checks.</summary>
+        public long? OverrideRevision { get; set; }
+
+        /// <summary>True when reassignment or removal should clear stored overrides.</summary>
+        public bool ClearOverrides { get; set; } = true;
+
+        /// <summary>Comma-separated retained override codes when ClearOverrides is false.</summary>
+        public string? RetainedOverrideCodes { get; set; }
+
+        /// <summary>Stored overrides available for a retention review. Not bound from the browser.</summary>
+        [BindNever]
+        public IReadOnlyList<string> StoredOverrideSummaries { get; set; } = [];
+
         /// <summary>True when the assignment lookup failed and the mapping must not be changed.</summary>
         [BindNever]
         public bool AssignmentLookupFailed { get; set; }

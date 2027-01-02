@@ -36,6 +36,7 @@ namespace InsuranceSys.Infrastructure.Database
         public DbSet<AgencyRolePermissionEntity> EFAgencyRolePermissions { get; set; }
         public DbSet<AgencyPermissionAuditLogEntity> EFAgencyPermissionAuditLogs { get; set; }
         public DbSet<AgencyUserRoleEntity> EFAgencyUserRoles { get; set; }
+        public DbSet<AgencyUserPermissionOverrideEntity> EFAgencyUserPermissionOverrides { get; set; }
         
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {            
@@ -87,11 +88,25 @@ namespace InsuranceSys.Infrastructure.Database
                 entity.Property(e => e.UserId).ValueGeneratedNever();
                 entity.Property(e => e.AssignedOn).HasColumnType("datetime2(7)").HasDefaultValueSql("GETUTCDATE()");
                 entity.Property(e => e.ModifiedOn).HasColumnType("datetime2(7)");
+                entity.Property(e => e.OverrideRevision).HasDefaultValue(0L);
                 entity.Property(e => e.RowVersion).IsRowVersion();
                 entity.HasIndex(e => e.RoleId).HasDatabaseName("IX_AgencyUserRoles_RoleId");
                 entity.HasOne(e => e.Role)
                     .WithMany()
                     .HasForeignKey(e => e.RoleId)
+                    .OnDelete(DeleteBehavior.NoAction);
+            });
+            modelBuilder.Entity<AgencyUserPermissionOverrideEntity>(entity =>
+            {
+                entity.ToTable("AgencyUserPermissionOverrides", t => t.HasCheckConstraint("CK_AgencyUserPermissionOverrides_PermissionCode_NotBlank", "LEN(LTRIM(RTRIM([PermissionCode]))) > 0"));
+                entity.HasKey(e => new { e.UserId, e.PermissionCode });
+                entity.Property(e => e.PermissionCode).HasMaxLength(120).IsUnicode(false).UseCollation("Latin1_General_CI_AS").IsRequired();
+                entity.Property(e => e.CreatedOn).HasColumnType("datetime2(7)").HasDefaultValueSql("GETUTCDATE()");
+                entity.Property(e => e.ModifiedOn).HasColumnType("datetime2(7)");
+                entity.Property(e => e.RowVersion).IsRowVersion();
+                entity.HasOne(e => e.Assignment)
+                    .WithMany()
+                    .HasForeignKey(e => e.UserId)
                     .OnDelete(DeleteBehavior.NoAction);
             });
             modelBuilder.Entity<LeadEntity>(entity =>

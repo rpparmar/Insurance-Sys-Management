@@ -18,6 +18,13 @@
             return status === "not-granted";
         if (statusFilter === "unavailable")
             return status === "unavailable";
+        var overrideState = String($item.attr("data-override-state") || "Inherit");
+        if (statusFilter === "inherited")
+            return overrideState === "Inherit";
+        if (statusFilter === "allow")
+            return overrideState === "Allow";
+        if (statusFilter === "deny")
+            return overrideState === "Deny";
         return true;
     }
 

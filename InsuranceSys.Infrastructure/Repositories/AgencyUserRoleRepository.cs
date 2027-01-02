@@ -78,7 +78,9 @@ namespace InsuranceSys.Infrastructure.Repositories
                         RoleIsActive = role != null && role.IsActive,
                         RoleIsDeleted = role != null && role.IsDeleted,
                         RoleIsMissing = role == null,
-                        RowVersion = assignment.RowVersion
+                        RowVersion = assignment.RowVersion,
+                        OverrideRevision = assignment.OverrideRevision,
+                        RoleRowVersion = role != null ? role.RowVersion : Array.Empty<byte>()
                     })
                     .FirstOrDefaultAsync()
                     .ConfigureAwait(false);
@@ -127,7 +129,9 @@ namespace InsuranceSys.Infrastructure.Repositories
                         RoleName = role.RoleName,
                         RoleIsActive = role.IsActive,
                         RoleIsDeleted = role.IsDeleted,
-                        RowVersion = assignment.RowVersion
+                        RowVersion = assignment.RowVersion,
+                        OverrideRevision = assignment.OverrideRevision,
+                        RoleRowVersion = role.RowVersion
                     })
                     .ToListAsync()
                     .ConfigureAwait(false);
@@ -366,6 +370,9 @@ namespace InsuranceSys.Infrastructure.Repositories
             if (!existing.RowVersion.AsSpan().SequenceEqual(dto.OriginalRowVersion))
                 return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.ConcurrencyConflict, dto.UserId);
 
+            if (dto.OriginalOverrideRevision is long expectedRevision && existing.OverrideRevision != expectedRevision)
+                return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.ConcurrencyConflict, dto.UserId);
+
             if (existing.RoleId == dto.RoleId)
             {
                 var currentRole = await context.EFAgencyRoles
@@ -400,6 +407,9 @@ namespace InsuranceSys.Infrastructure.Repositories
             existing.ModifiedByUserId = dto.ActorUserId;
             existing.ModifiedOn = DateTime.UtcNow;
 
+            var changeSetId = Guid.NewGuid();
+            await ApplyOverrideLifecycleAsync(context, dto, existing, changeSetId, existing.ModifiedOn.Value).ConfigureAwait(false);
+
             await context.EFAgencyPermissionAuditLogs.AddAsync(BuildAudit(
                 Constants.AgencyUserRoles.ActionRoleReassigned,
                 dto.RoleId,
@@ -407,7 +417,8 @@ namespace InsuranceSys.Infrastructure.Repositories
                 dto.ActorUserId,
                 existing.ModifiedOn.Value,
                 FormatRoleSnapshot(previousRole?.RoleId ?? existing.RoleId, previousRole?.RoleName),
-                FormatRoleSnapshot(nextRole.RoleId, nextRole.RoleName))).ConfigureAwait(false);
+                FormatRoleSnapshot(nextRole.RoleId, nextRole.RoleName),
+                changeSetId)).ConfigureAwait(false);
 
             await context.SaveChangesAsync().ConfigureAwait(false);
             return new AgencyUserRoleAssignmentResult(
@@ -440,6 +451,11 @@ namespace InsuranceSys.Infrastructure.Repositories
 
             var role = await LockRoleAsync(context, existing.RoleId).ConfigureAwait(false);
             context.Entry(existing).Property(assignment => assignment.RowVersion).OriginalValue = originalRowVersion;
+
+            var changeSetId = Guid.NewGuid();
+            var now = DateTime.UtcNow;
+            await RemoveOverridesAsync(context, userId, actorUserId, existing.RoleId, changeSetId, now, removalReason)
+                .ConfigureAwait(false);
             context.EFAgencyUserRoles.Remove(existing);
 
             var previousValue = FormatRoleSnapshot(existing.RoleId, role?.RoleName);
@@ -451,9 +467,10 @@ namespace InsuranceSys.Infrastructure.Repositories
                 existing.RoleId,
                 userId,
                 actorUserId,
-                DateTime.UtcNow,
+                now,
                 previousValue,
-                Constants.AgencyUserRoles.UnassignedSnapshot)).ConfigureAwait(false);
+                Constants.AgencyUserRoles.UnassignedSnapshot,
+                changeSetId)).ConfigureAwait(false);
 
             await context.SaveChangesAsync().ConfigureAwait(false);
             return new AgencyUserRoleAssignmentResult(AgencyUserRoleAssignmentStatus.Removed, userId, existing.RoleId, role?.RoleName);
@@ -485,6 +502,107 @@ namespace InsuranceSys.Infrastructure.Repositories
         /// <summary>
         /// Builds one assignment audit row. PermissionCode stays null for role assignment events.
         /// </summary>
+        /// <summary>
+        /// Clears or retains overrides during reassignment. Default is to remove every stored override.
+        /// </summary>
+        private static async Task ApplyOverrideLifecycleAsync(
+            EfdbContext context,
+            AgencyUserRoleAssignmentDto dto,
+            AgencyUserRoleEntity existing,
+            Guid changeSetId,
+            DateTime changedOn)
+        {
+            var overrides = await context.EFAgencyUserPermissionOverrides
+                .Where(item => item.UserId == dto.UserId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+
+            if (overrides.Count == 0)
+                return;
+
+            HashSet<string>? retained = null;
+            if (!dto.ClearOverrides && dto.RetainedOverrideCodes != null)
+            {
+                retained = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var code in dto.RetainedOverrideCodes)
+                {
+                    if (InsuranceSys.Domain.Permissions.PermissionCatalog.TryGetPermission(code, out var definition))
+                        retained.Add(definition.Code);
+                }
+            }
+
+            var toRemove = retained == null
+                ? overrides
+                : overrides.Where(item => !retained.Contains(item.PermissionCode)).ToList();
+
+            if (toRemove.Count == 0)
+                return;
+
+            foreach (var item in toRemove)
+            {
+                await context.EFAgencyPermissionAuditLogs.AddAsync(new AgencyPermissionAuditLogEntity
+                {
+                    ChangeSetId = changeSetId,
+                    RoleId = dto.RoleId,
+                    TargetUserId = dto.UserId,
+                    PermissionCode = item.PermissionCode,
+                    ActionType = InsuranceSys.Domain.Enums.PermissionAuditActionType.EmployeePermissionInherited,
+                    PreviousValue = item.IsAllowed
+                        ? InsuranceSys.Domain.Enums.PermissionAuditActionType.Allow
+                        : InsuranceSys.Domain.Enums.PermissionAuditActionType.Deny,
+                    NewValue = InsuranceSys.Domain.Enums.PermissionAuditActionType.Inherit,
+                    ChangedByUserId = dto.ActorUserId,
+                    ChangedOn = changedOn
+                }).ConfigureAwait(false);
+            }
+
+            context.EFAgencyUserPermissionOverrides.RemoveRange(toRemove);
+            existing.OverrideRevision += 1;
+        }
+
+        /// <summary>
+        /// Removes overrides before the assignment row so the non-cascading foreign key stays valid.
+        /// </summary>
+        private static async Task RemoveOverridesAsync(
+            EfdbContext context,
+            int userId,
+            int actorUserId,
+            int roleId,
+            Guid changeSetId,
+            DateTime changedOn,
+            string? removalReason)
+        {
+            var overrides = await context.EFAgencyUserPermissionOverrides
+                .Where(item => item.UserId == userId)
+                .ToListAsync()
+                .ConfigureAwait(false);
+
+            if (overrides.Count == 0)
+                return;
+
+            foreach (var item in overrides)
+            {
+                await context.EFAgencyPermissionAuditLogs.AddAsync(new AgencyPermissionAuditLogEntity
+                {
+                    ChangeSetId = changeSetId,
+                    RoleId = roleId,
+                    TargetUserId = userId,
+                    PermissionCode = item.PermissionCode,
+                    ActionType = InsuranceSys.Domain.Enums.PermissionAuditActionType.EmployeePermissionInherited,
+                    PreviousValue = item.IsAllowed
+                        ? InsuranceSys.Domain.Enums.PermissionAuditActionType.Allow
+                        : InsuranceSys.Domain.Enums.PermissionAuditActionType.Deny,
+                    NewValue = string.IsNullOrWhiteSpace(removalReason)
+                        ? InsuranceSys.Domain.Enums.PermissionAuditActionType.Inherit
+                        : InsuranceSys.Domain.Enums.PermissionAuditActionType.Inherit + " | " + removalReason.Trim(),
+                    ChangedByUserId = actorUserId,
+                    ChangedOn = changedOn
+                }).ConfigureAwait(false);
+            }
+
+            context.EFAgencyUserPermissionOverrides.RemoveRange(overrides);
+        }
+
         private static AgencyPermissionAuditLogEntity BuildAudit(
             string actionType,
             int roleId,
@@ -492,11 +610,12 @@ namespace InsuranceSys.Infrastructure.Repositories
             int actorUserId,
             DateTime changedOn,
             string previousValue,
-            string newValue)
+            string newValue,
+            Guid? changeSetId = null)
         {
             return new AgencyPermissionAuditLogEntity
             {
-                ChangeSetId = Guid.NewGuid(),
+                ChangeSetId = changeSetId ?? Guid.NewGuid(),
                 RoleId = roleId,
                 TargetUserId = targetUserId,
                 PermissionCode = null,

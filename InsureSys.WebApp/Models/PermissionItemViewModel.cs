@@ -45,4 +45,10 @@ public sealed class PermissionItemViewModel
 
     /// <summary>Human-readable source or unavailability explanation for the employee preview.</summary>
     public string PreviewExplanation { get; init; } = string.Empty;
+
+    /// <summary>Inherit, Allow, or Deny for the employee preview.</summary>
+    public string OverrideState { get; init; } = "Inherit";
+
+    /// <summary>Calculated permission source label for the employee preview.</summary>
+    public string PermissionSource { get; init; } = string.Empty;
 }
