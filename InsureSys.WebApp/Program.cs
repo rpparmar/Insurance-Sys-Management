@@ -1,3 +1,4 @@
+using Insurancesys.web.Authorization;
 using Insurancesys.web.CustomerImport;
 using Insurancesys.web.Middleware;
 using Insurancesys.web.Services;
@@ -142,6 +143,7 @@ namespace Insurancesys.web
                 options.AccessDeniedPath = "/Account/AccessDenied";
                 options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
                 options.SlidingExpiration = true;
+                options.EventsType = typeof(PermissionCookieAuthenticationEvents);
             })
             .AddJwtBearer(options =>
             {
@@ -159,6 +161,7 @@ namespace Insurancesys.web
                     ClockSkew = TimeSpan.Zero
                 };
             });
+            builder.Services.AddPermissionAuthorization();
             #endregion
 
             #region CORS — allow Angular dev server and production origin
@@ -258,6 +261,8 @@ namespace Insurancesys.web
                 name: "default",
                 pattern: "{controller=Login}/{action=Login}/{id?}");
 
+            PermissionEndpointValidator.Validate(app);
+
             await app.RunAsync();
         }
 
@@ -316,6 +321,10 @@ namespace Insurancesys.web
             builder.Services.AddScoped<IPermissionCacheCoordinator, PermissionCacheCoordinator>();
             builder.Services.AddScoped<IPermissionCacheTenantBinding, PermissionCacheTenantBinding>();
             builder.Services.AddScoped<ISignedInAgencyAccessor, SignedInAgencyAccessor>();
+            builder.Services.AddScoped<IAuthenticatedCallerAccessor, AuthenticatedCallerAccessor>();
+            builder.Services.AddScoped<ICurrentUserPermissionService, CurrentUserPermissionService>();
+            builder.Services.AddScoped<PermissionCookieAuthenticationEvents>();
+            builder.Services.AddScoped<PermissionOperationAuthorizer>();
             builder.Services.AddScoped<IPermissionCacheInvalidator, PermissionCacheInvalidator>();
             builder.Services.AddScoped<ILeadService, LeadRepository>();
             builder.Services.AddScoped<ILoginService, LoginRepository>();

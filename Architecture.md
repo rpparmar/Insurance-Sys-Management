@@ -65,6 +65,7 @@ Insurance-Sys-Management/
     │   ├── ProductV2Controller.cs # v2 product endpoint (scaffold)
     │   └── Models/                # Auth/ (LoginRequest, LoginResponse), ProductResponses
     ├── Services/                  # JwtService (JWT token generation)
+    ├── Authorization/             # Phase 11C permission policies, handler, and failure responses
     ├── Controllers/               # 14 MVC controllers (cookie-authenticated)
     ├── Models/                    # ViewModels, Enums/, Common/, Login/
     ├── PolicyForms/               # IPolicyFormHandler, IPolicyFormRegistry, Handlers/
@@ -156,12 +157,14 @@ Current API endpoints:
   - Master DB: `IMasterLoginService`, `IAgencyOnboardingService`, `ISubUsersService`, `ITenantConnectionResolver`, `ITenantConnectionCache`
   - Tenant DB: `ICustomerService`, `ILeadService`, `ILeadRepository`, `ILeadStatusService`, `IInsuranceTypeService`, `ICompanyService`, `ICountryService`, `IStateService`, `IDropDownBinderService`, `ILoginService`, `IPolicyFormResolver`, `IAgencyCommunicationSettingsService`, `IEmailSender`, `ITextMessageSender`, `IDashboardReminderReviewService`, `IDashboardReviewGridService`, `IAgencyRoleService`, `IAgencyRolePermissionService`, `IAgencyUserRoleService`, `IAgencyUserRoleAssignmentService`, `IEmployeePermissionResolver`, `IEmployeePermissionOverrideService`, `IEmployeePermissionOverrideStore`
   - Permission cache: `IPermissionCacheStore`, `IPermissionCacheCoordinator`
+  - Current-user authorization: `IAuthenticatedCallerAccessor`, `ICurrentUserPermissionService`
   - Object storage: `IFileStorageService`, `IUploadContentValidator`
 - DTOs in `DTO/`: `AgencyDetailsDto`, `OnboardAgencyDto`, `SubUserUpsertDto`, `DropdownItemDto`, `AgencyCommunicationSettingsDto`, `AgencyEmailSettingsDto`, `AgencySmsSettingsDto`, `MessageSendResult`, `StoredObjectInfo`, `AgencyRolePermissionDto`, `SaveAgencyRolePermissionsDto`, `RolePermissionSaveResult`, `AgencyUserRoleDto`, `AgencyUserRoleAssignmentDto`, `AgencyRoleLookupDto`, `AgencyUserRoleAssignmentResult`, `AssignableEmployeeDto`
 - `PolicyForms/` — `PolicyFormDescriptor`, `PolicyFormResolver` (maps InsuranceTypeCode to slug/icon/partial/prefix)
 - `LeadService.cs` — only concrete application-layer service; wraps `ILeadRepository`. All other services are implemented directly by Infrastructure repositories.
 - `AgencyUserRoleAssignmentService.cs` — coordinates Master employee checks with tenant role assignment.
 - `EmployeePermissionResolver.cs` — request-scoped employee permission calculation. When Memory reuse is enabled, matching grant and override snapshots may be reused after membership, tenant routing, and assignment versions are verified.
+- `CurrentUserPermissionService.cs` — request-scoped decisions for the signed-in caller. It never accepts a browser-selected employee id.
 - `PermissionCache/` — typed snapshot contracts and lookup outcomes. Cross-request reuse stays off unless Memory reuse is explicitly enabled.
 - `Interface/IPermissionCacheStore.cs` and `Interface/IPermissionCacheCoordinator.cs` — provider-independent cache contracts.
 
@@ -513,6 +516,8 @@ Key registrations:
 - `IUploadContentValidator` → `UploadContentValidator` — **Scoped**
 - `IValidateOptions<ObjectStorageOptions>` → `ObjectStorageOptionsValidator` — **Singleton**
 - `IEmployeePermissionResolver` → `EmployeePermissionResolver` — **Scoped**
+- `IAuthenticatedCallerAccessor` → `AuthenticatedCallerAccessor` — **Scoped**
+- `ICurrentUserPermissionService` → `CurrentUserPermissionService` — **Scoped**
 - `IPermissionCacheStore` → `MemoryPermissionCacheStore` or `DisabledPermissionCacheStore` — **Singleton**
 - `IPermissionCacheCoordinator` → `PermissionCacheCoordinator` — **Scoped**
 - `PermissionCacheOptions` — **Singleton**, bound from `PermissionCache`
@@ -602,7 +607,7 @@ Platform roles (`SuperAdmin`, `AgencyAdmin`, `Agent`) stay on the `Roles` enum a
 
 Phase 01 introduced listing infrastructure. `AgencyRoleController` is authorized for `AgencyAdmin` only. GET `Roles` (`AgencyRole/ListOfRoles`) renders `Views/AgencyRole/ListOfRoles.cshtml`. POST `AgencyRole/GetData` uses `DataTableHelper.BuildGridResponseAsync` and `IAgencyRoleService` / `AgencyRoleRepository`, which call `AgencyRole_GetAll` through `IAdoNetDBContext`. The listing shows serial number, role name, description, and active or inactive status. Soft-deleted rows are excluded. Inactive rows stay visible. Search covers role name and description. Sort is limited to `RoleName`, `Description`, and `IsActive`, with `RoleId` as the secondary order. Phase 02 adds the Add Role button and an Edit action; listing pagination, search, sort, serial numbers, status badges, and tenant isolation stay the same. Phase 03 extends `AgencyRole_GetAll` so each listing row also returns `RowVersion`. The controller converts that SQL Server rowversion to a Base64 string in the JSON grid payload and does not show it as a column. The page script is `wwwroot/js/pages/agencyrole/_agencyrole.js`, loaded as the sibling `.min.js`. The tenant sidebar shows Access Management → Roles only for AgencyAdmin. `_SuperAdminLayout.cshtml` is unchanged. Sub Users stays in the user panel.
 
-`RegisterDependency()` registers `IAgencyRoleService` as Scoped to `AgencyRoleRepository` and `IAgencyRolePermissionService` as Scoped to `AgencyRolePermissionRepository`. `EfdbContext` maps `EFAgencyRoles`, `EFAgencyRolePermissions`, and `EFAgencyPermissionAuditLogs`. Phase 08 adds employee role assignment. Phase 09 calculates inherited employee permissions. Employee permission enforcement is not implemented.
+`RegisterDependency()` registers `IAgencyRoleService` as Scoped to `AgencyRoleRepository` and `IAgencyRolePermissionService` as Scoped to `AgencyRolePermissionRepository`. `EfdbContext` maps `EFAgencyRoles`, `EFAgencyRolePermissions`, and `EFAgencyPermissionAuditLogs`. Phase 08 adds employee role assignment. Phase 09 calculates inherited employee permissions. Phase 11C adds the server authorization framework. Business screens stay on their current role attributes until a later phase opts a module in.
 
 Existing tenant: run `InsuranceSys.Infrastructure/App_Data/SPs/024_AgencyRoles.sql` by hand. Startup does not run it. `001_TenentDB_Schema.sql` creates the table and procedure for a new tenant. The EF migration is not a substitute on a database restored from the `.bak`. Do not edit the `.bak`. Phase 02 needs no new SQL script. Phase 03 needs `025_AgencyRole_GetAll_RowVersion.sql` on an existing tenant so the listing procedure returns `RowVersion`.
 
@@ -744,7 +749,7 @@ Phase 09 needs no SQL script, EF migration, or `.bak` change. Existing tenants s
 
 ### Employee permission overrides (Phase 10)
 
-Phase 10 lets AgencyAdmin customize permissions for one employee. Inherit follows the assigned role and stores no row. Allow stores `IsAllowed = 1`. Deny stores `IsAllowed = 0`. Explicit decisions stay stored even when they match the current role. Only a deliberate return to Inherit, a confirmed reset, or lifecycle cleanup removes them. Two employees who share a role can have different effective permissions. Role grant changes do not rewrite employee override rows. Phase 10 calculates and stores overrides. It does not enforce permissions on business screens. Existing employee business access stays unchanged until Phase 11.
+Phase 10 lets AgencyAdmin customize permissions for one employee. Inherit follows the assigned role and stores no row. Allow stores `IsAllowed = 1`. Deny stores `IsAllowed = 0`. Explicit decisions stay stored even when they match the current role. Only a deliberate return to Inherit, a confirmed reset, or lifecycle cleanup removes them. Two employees who share a role can have different effective permissions. Role grant changes do not rewrite employee override rows. Phase 10 calculates and stores overrides. It does not enforce permissions on business screens. Existing employee business access stays unchanged until a later phase opts a module in.
 
 `dbo.AgencyUserPermissionOverrides` uses composite key `(UserId, PermissionCode)`. `UserId` references `dbo.AgencyUserRoles(UserId)` with NO ACTION. Overrides are deleted before the assignment row. There is no AgencyId column and no cross-database foreign key. `dbo.AgencyUserRoles.OverrideRevision` starts at 0 and advances once per actual override change set, including reset, reassignment cleanup, and employee deletion cleanup. Assignment modification audit fields stay unchanged for override-only edits. Assignment `RowVersion` is SQL Server `rowversion`: every assignment `UPDATE`, including an `OverrideRevision` increment, generates a new opaque token. Compare tokens for equality. Do not assign `RowVersion` in application code.
 
@@ -830,6 +835,22 @@ Requests already in flight may finish with the membership and versions they alre
 `PermissionCache:TenantGeneration` is now present in `appsettings.json` with the default `"1"`. Safe local activation: set `PermissionCache:Enabled` to true and `Provider` to Memory in a local configuration source, then restart the process. Leave Enabled false and Provider Disabled for deployment. Recycle the process to drop the dedicated cache. Disabled mode remains the supported path for Phase 11C until Memory reuse is verified.
 
 No SQL script, EF migration, or `.bak` change is required. Existing tenants still need scripts through `028`. The Phase 11B testing guide is `Developer Guide/Phase11B_Cache_Invalidation_and_Versioning_Guide.txt`. Outstanding checks are the numbered 11B cases. Compilation is not a runtime pass. Shared reuse stays a blocker for activation until those freshness cases are executed.
+
+### ASP.NET Core permission authorization (Phase 11C)
+
+Phase 11C adds the reusable server authorization framework. It does not opt in Company Master or any other business module. Existing controller role attributes, routes, menus, and employee business access stay unchanged through Phase 11E. Role, employee, and override administration stay AgencyAdmin-only.
+
+`IAuthenticatedCallerAccessor` is implemented by `AuthenticatedCallerAccessor`. It reads `ClaimTypes.NameIdentifier`, `AgencyId`, `ClaimTypes.Role`, and the authentication scheme from the current principal. Query, form, header, and route employee ids are ignored. Duplicate or contradictory identity claims fail closed.
+
+`ICurrentUserPermissionService` is implemented by `CurrentUserPermissionService` and registered Scoped. One request stores one snapshot for the current subject, agency, and scheme. A later principal does not reuse the previous snapshot. The service verifies Master membership through `ISubUsersService.GetEmployeeMembershipAsync` and tenant routing through `ITenantConnectionResolver.GetVerifiedTenantRoutingIdentityAsync`. SuperAdmin never enters a tenant and does not open a tenant permission lookup. A verified active AgencyAdmin of the current agency receives every registered catalogue business code without an employee assignment. That allowance does not cover unknown codes, role or employee administration, object ownership, anti-forgery, or validation. An Agent uses `IEmployeePermissionResolver`. Unassigned, inactive, deleted, or dependency-blocked states produce no protected access. A failed lookup is `Unavailable` and is not treated as an empty grant.
+
+Startup registers one policy named `Permission:` plus the catalogue code for every `PermissionCatalog` entry, plus `Permission:Invalid` for missing or unregistered metadata. `RequirePermissionAttribute` selects that policy. Multiple attributes require every listed permission. `PermissionAuthorizationHandler` calls `ICurrentUserPermissionService`. `PermissionEndpointValidator` fails startup when a mapped endpoint names an empty or unknown permission, or when `/Account/AccessDenied` is missing. No fallback policy is added. Existing cookie and JWT schemes stay in place.
+
+`PermissionOperationAuthorizer` is the imperative path for a combined create or edit action. The caller supplies validated server semantics, not a browser permission code. `HasAnyForPresentationAsync` is a presentation helper and cannot authorize a write.
+
+Failure responses apply only to opted-in permission endpoints. Ordinary MVC navigation still challenges to `/` or redirects to `/Account/AccessDenied`. AJAX, DataTables, and bearer callers receive 401 when unauthenticated and 403 when denied, with a safe JSON body. A verified lookup outage returns 503. The protected action does not run. Validation and anti-forgery failures stay separate. Cookie events keep the previous redirects for every endpoint that has not opted in. JWT challenges stay unchanged.
+
+No business controller uses `RequirePermission` in this phase. No SQL script, EF migration, or `.bak` change is required. Existing tenants still need scripts through `028`. The Phase 11C testing guide is `Developer Guide/Phase11C_Server_Authorization_Guide.txt`. Outstanding checks are the numbered 11C cases. Compilation is not a runtime pass. Phase 11D and Phase 11E consume this framework. Company Master remains the later pilot.
 
 ### SQL Script Organization
 

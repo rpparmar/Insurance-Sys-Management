@@ -1,0 +1,285 @@
+T-128 ASP.NET Core permission authorization
+Phase 11C — ASP.NET Core Permission Authorization
+
+This guide is for an Agency Admin, a QA engineer, or a developer.
+It describes the server authorization framework as it is implemented. It does not claim that any test has passed.
+Leave Actual Result, Status, and Remarks blank until you run the case.
+
+============================================================
+22.1 Feature overview
+============================================================
+
+What this phase adds
+- A current-user decision service that reads the signed-in principal and never accepts a posted employee id.
+- Catalogue permission policies, a scoped handler, and RequirePermission metadata.
+- Stable 401, 403, and 503 responses for opted-in AJAX, DataTables, and bearer callers.
+- An imperative create or edit check for a later combined action.
+
+What stays unchanged on screen
+- Company Master, customers, leads, policies, dashboard, roles, and employee screens keep their current role attributes.
+- No new menu item, diagnostic page, or public example endpoint is added.
+- Existing employee business access is unchanged. No business module is opted in yet.
+
+What a later phase will do
+- Phase 11D adds Razor permission tag helpers.
+- Phase 11E adds JavaScript and DataTables permission controls.
+- Phase 11F is the Company Master enforcement pilot.
+
+============================================================
+22.2 Prerequisites
+============================================================
+
+- Phases 01 through 11B are already deployed.
+- Required AgencyAdmin account.
+- Required Agent accounts.
+- Two test agencies.
+- Existing tenant deployment order still ends with 028_AgencyUserPermissionOverrides.sql.
+- Phase 11C needs no new SQL script, EF migration, or .bak change.
+- Leave PermissionCache Enabled false and Provider Disabled unless you are repeating a cache case.
+- Do not start this work against production data.
+- Do not start the web application from this guide unless you are executing a later browser case.
+
+Suggested synthetic accounts:
+- Agency A AgencyAdmin
+- Agency B AgencyAdmin
+- Agency A / Rahul Patel — Sales Executive
+- Agency A / Amit Shah — Sales Executive, same role as Rahul, different override
+- Agency A / Priya Joshi — Back Office, second role
+- Agency A / Neha Sharma — Unassigned
+- Agency B / a role whose local RoleId matches Agency A Sales Executive
+
+Worked comparison:
+- Sales Executive grants Customers.View, Customers.Create, Customers.Edit, Leads.View, and Policies.View.
+- Rahul Patel receives an explicit Allow for Customers.Export after Customers.View is available.
+- Amit Shah receives an explicit Deny for Customers.Edit.
+- Both employees keep the same role. Their effective permissions differ.
+
+============================================================
+22.3 Developer setup
+============================================================
+
+Build from the repository root:
+
+dotnet build InsureSys.WebApp/Insurancesys.web.sln
+
+Interface signatures
+- IAuthenticatedCallerAccessor.GetCaller()
+- ICurrentUserPermissionService.GetSnapshotAsync(CancellationToken)
+- ICurrentUserPermissionService.CheckAsync(string permissionCode, CancellationToken)
+- ICurrentUserPermissionService.CheckAllAsync(IReadOnlyCollection<string> permissionCodes, CancellationToken)
+- ICurrentUserPermissionService.CheckSelectedOperationAsync(PermissionOperationSelection selection, CancellationToken)
+- ICurrentUserPermissionService.ProjectAsync(IReadOnlyCollection<string> permissionCodes, CancellationToken)
+- ICurrentUserPermissionService.HasAnyForPresentationAsync(IReadOnlyCollection<string> permissionCodes, CancellationToken)
+
+One real code constant
+- Permissions.Companies.View equals Companies.View
+- The registered policy name is Permission:Companies.View
+
+Controller or action usage, documentation only
+- [RequirePermission(Permissions.Companies.View)]
+- Keep the existing class-level role attribute. Both the role restriction and the permission policy must succeed.
+- Do not add this attribute to a live business controller in Phase 11C.
+
+Conditional create or edit example, documentation only
+- Load the stored record first.
+- Set PermissionOperationSelection.IsCreate when the validated id is absent.
+- Set PermissionOperationSelection.IsEdit when the validated id identifies an existing record.
+- Set CreatePermissionCode to Permissions.Companies.Create and EditPermissionCode to Permissions.Companies.Edit.
+- Call PermissionOperationAuthorizer.AuthorizeSelectedOperationAsync.
+- If both flags are true, or neither flag is true, the result is AmbiguousOperation and the write must not run.
+
+Batch decision API
+- GetSnapshotAsync resolves the current caller once.
+- ProjectAsync then uses set lookup for each requested catalogue code.
+- HasAnyForPresentationAsync may hide a button. It cannot authorize a specific write.
+
+Response contract for an opted-in endpoint
+- Unauthenticated AJAX, DataTables, or bearer caller: HTTP 401 and JSON { outcome: "unauthenticated", message: "Authentication is required." }
+- Authenticated denial: HTTP 403 and JSON { outcome: "forbidden", message: "You do not have permission to perform this operation." }
+- Lookup outage: HTTP 503 and JSON { outcome: "unavailable", message: "Permission lookup is temporarily unavailable." }
+- Ordinary MVC navigation still uses the existing sign-in challenge or /Account/AccessDenied.
+- The JSON body never includes a grant list, claim set, token, or personal data.
+
+Safe fixture setup
+- Use the synthetic accounts above.
+- Do not copy production users, grants, or connection values into this guide.
+- There is no permanent test endpoint and no hidden privilege switch.
+
+Cleanup
+- Remove any local RequirePermission attribute that a developer added for a private experiment.
+- Restore role grants and overrides on the synthetic accounts.
+- Recycle the process after a local Memory cache experiment.
+
+Rollback
+- Revert the Phase 11C branch.
+- No tenant script needs to be undone.
+
+============================================================
+22.4 What stays off
+============================================================
+
+- CompanyController still allows SuperAdmin and AgencyAdmin and does not check Companies.View.
+- Agent still cannot open Company Master.
+- Login, logout, password change, onboarding, demo routes, and anonymous endpoints are not employee-permission endpoints.
+- Role and employee administration stay AgencyAdmin-only.
+
+============================================================
+22.5 Numbered cases
+============================================================
+
+Test Case ID: 11C-TC-01
+Test Case Name: Verify startup registrations and catalogue policy coverage.
+Check type: Build and source review
+Preconditions: Phase 11C source is present.
+Test Data: PermissionCatalog codes, including Companies.View.
+Steps:
+1. Build the solution.
+2. Confirm Program.cs calls AddPermissionAuthorization and registers ICurrentUserPermissionService.
+3. Confirm one Permission: policy exists for each catalogue code and Permission:Invalid denies.
+4. Confirm PermissionEndpointValidator runs after endpoints are mapped.
+5. Confirm a malformed or unknown requirement cannot allow an Agent or an administrator.
+Expected Result: Startup coverage matches the catalogue. An unknown code never grants access. Existing role policies stay registered.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11C-TC-02
+Test Case Name: Compare eligible Agents on the same role with inherited, denied, and allowed permissions.
+Check type: Isolated fixture or later source review of the decision service
+Preconditions: Rahul and Amit share Sales Executive. Overrides from section 22.2 are stored.
+Test Data: Customers.View, Customers.Edit, Customers.Export.
+Steps:
+1. Resolve Rahul through ICurrentUserPermissionService after signing in as Rahul.
+2. Resolve Amit the same way.
+3. Remove Customers.View from the role or from Rahul and check Customers.Export.
+Expected Result: Rahul has Customers.Export only while Customers.View remains available. Amit does not have Customers.Edit. A missing prerequisite keeps the dependent Allow unavailable.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11C-TC-03
+Test Case Name: Verify AgencyAdmin, SuperAdmin, invalid membership, and a supplied target id.
+Check type: Source review, with a later isolated fixture
+Preconditions: Agency A AgencyAdmin, Agency B AgencyAdmin, and SuperAdmin exist.
+Test Data: A posted employee id that belongs to the other agency.
+Steps:
+1. Confirm AgencyAdmin of Agency A receives registered catalogue business codes in Agency A only.
+2. Confirm SuperAdmin does not open a tenant permission lookup.
+3. Confirm GetCaller ignores a posted employee id.
+4. Confirm a claim role that contradicts Master membership fails closed.
+Expected Result: AgencyAdmin is limited to the current agency. SuperAdmin has no tenant access. A target id cannot become the authorization subject.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11C-TC-04
+Test Case Name: Exercise unassigned, inactive, and deleted identities with an existing session.
+Check type: Isolated fixture or later browser check
+Preconditions: Neha Sharma is unassigned. One Agent can be deactivated. Memory reuse may be on or off.
+Test Data: Neha Sharma and one assigned Agent.
+Steps:
+1. Sign in as Neha and evaluate a catalogue code.
+2. Deactivate the assigned Agent and evaluate again without issuing a new cookie if the session still exists.
+3. Soft-delete a disposable Agent and evaluate again.
+Expected Result: Unassigned, inactive, and deleted identities receive no protected access. A warm cache does not restore that access.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11C-TC-05
+Test Case Name: Verify anonymous MVC challenge, authenticated denial, and Access Denied rendering.
+Check type: Source review, with a later browser check
+Preconditions: /Account/AccessDenied exists and accepts only a local return URL.
+Test Data: An opted-in MVC page used only in a private fixture.
+Steps:
+1. Request the fixture page while signed out.
+2. Request it as an authenticated caller who lacks the permission.
+3. Open /Account/AccessDenied and confirm there is no login loop.
+Expected Result: Anonymous MVC navigation challenges to the existing login path. Authenticated denial uses Access Denied. Ordinary pages keep their current redirects.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11C-TC-06
+Test Case Name: Verify AJAX, DataTables, and bearer responses for unauthenticated and denied cases.
+Check type: Isolated fixture
+Preconditions: A private fixture endpoint uses RequirePermission. Existing login and API actions stay unchanged.
+Test Data: XMLHttpRequest, a DataTables draw request, and a bearer request.
+Steps:
+1. Call the fixture while signed out.
+2. Call the fixture as a signed-in caller who lacks the permission.
+3. Call the existing Login and api/v1 Auth actions.
+Expected Result: The fixture returns 401 or 403 JSON and never returns login HTML, an empty 200 grid, or a protected payload. Existing login and API contracts stay the same.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11C-TC-07
+Test Case Name: Verify an unavailable lookup never authorizes or runs business code.
+Check type: Isolated fixture
+Preconditions: A previous Allow may exist in the request or cache.
+Test Data: A forced membership or tenant-routing failure.
+Steps:
+1. Make GetEmployeeMembershipAsync or tenant routing fail.
+2. Check a catalogue permission.
+3. Confirm the protected action is not invoked.
+Expected Result: The decision is Unavailable. The caller receives 503 on an opted-in machine-readable request. A previous Allow is not reused as success.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11C-TC-08
+Test Case Name: Check all-of composition, explicit operation selection, and a pre-existing role restriction.
+Check type: Source review
+Preconditions: Phase 11C source is present.
+Test Data: Companies.View and Companies.Edit. A class-level AgencyAdmin role attribute.
+Steps:
+1. Confirm two RequirePermission attributes both have to succeed.
+2. Confirm CheckSelectedOperationAsync denies when create and edit are both set or both unset.
+3. Confirm HasAnyForPresentationAsync is documented as presentation-only.
+4. Confirm a class-level role restriction still applies when an action later adds a permission policy.
+Expected Result: All required permissions must hold. A combined action checks one exact code. A looser method attribute cannot expose an action that the class role already restricts.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11C-TC-09
+Test Case Name: Repeated checks share one snapshot, including Memory off and on, cross-tenant separation, and preview isolation.
+Check type: Source review, with a later isolated fixture
+Preconditions: Phase 11B cache path is present.
+Test Data: Agency A Rahul and Agency B employee with the same local RoleId. An AgencyAdmin preview of another employee.
+Steps:
+1. Call CheckAsync twice in one request and confirm one snapshot is reused.
+2. Repeat with PermissionCache disabled and with Memory enabled.
+3. Confirm Agency B grants cannot satisfy an Agency A caller.
+4. Confirm View Permissions still resolves the preview target through IEmployeePermissionResolver, not ICurrentUserPermissionService.
+Expected Result: One request uses one current-user snapshot. Tenants stay separate. Admin preview remains a separate target-based operation.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+Test Case ID: 11C-TC-10
+Test Case Name: Verify original business screens, account routes, onboarding, and admin tools are unchanged.
+Check type: Source review, with a later browser check
+Preconditions: Phase 11C source is present.
+Test Data: Company Master, Login, Change Password, Agency Onboarding, Roles, and Sub Users.
+Steps:
+1. Search controllers for RequirePermission and confirm none of the live business controllers use it.
+2. Confirm CompanyController still authorizes SuperAdmin and AgencyAdmin only.
+3. Confirm Account, Login, and AgencyOnboarding routes keep their current authorize attributes.
+Expected Result: Current screens, account routes, onboarding, and admin tools behave as they did in Phase 11B.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+============================================================
+22.6 Behaviours verified only by inspection until the pilot
+============================================================
+
+- Live Company Master enforcement
+- Razor tag-helper visibility
+- JavaScript and DataTables button hiding
+- Runtime 401, 403, and 503 responses on a business endpoint
+- Browser Access Denied rendering after a permission denial
+
+Compilation is not a passed runtime test.
