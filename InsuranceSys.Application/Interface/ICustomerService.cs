@@ -1,3 +1,4 @@
+using InsuranceSys.Application.DTO;
 using InsuranceSys.Domain.Entities;
 using System;
 using System.Collections.Generic;
@@ -14,7 +15,15 @@ namespace InsuranceSys.Application.Interface
         Task<DataSet> GetAllAsync(ImmutableDictionary<string, object> paramCollections);
 
         Task<int> AddCustomer(CustomerEntity customer);
+        /// <summary>
+        /// Inserts a new customer and stores its encrypted identifier in one tenant transaction.
+        /// </summary>
+        Task<int> CreateCustomerWithEncryptedIdAsync(CustomerEntity customer, Func<int, string> encryptId);
         Task<CustomerEntity?> GetCustomerByIdAsync(int customerId);
+        /// <summary>
+        /// Loads a non-deleted customer scoped to the verified agency (allowing legacy null AgencyID).
+        /// </summary>
+        Task<CustomerEntity?> GetCustomerByIdAsync(int customerId, int agencyId);
 
         /// <summary>
         /// The non-deleted customer for that LeadID, choosing the smallest CustomerID, or null.
@@ -26,6 +35,10 @@ namespace InsuranceSys.Application.Interface
         /// Mobile is compared as digits only. First name is trimmed and compared without regard to case.
         /// </summary>
         Task<int?> FindByMobileAndFirstNameAsync(string mobile, string firstName, CancellationToken cancellationToken = default);
+        /// <summary>
+        /// Agency-scoped variant of <see cref="FindByMobileAndFirstNameAsync(string, string, CancellationToken)"/>.
+        /// </summary>
+        Task<int?> FindByMobileAndFirstNameAsync(string mobile, string firstName, int? agencyId, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// True when a non-deleted policy in this tenant already uses the policy number.
@@ -39,15 +52,28 @@ namespace InsuranceSys.Application.Interface
         /// </summary>
         Task ExecuteWriteTransactionAsync(Func<Task> work, CancellationToken cancellationToken = default);
         Task<CustomerEntity?> UpdateCustomerAsync(CustomerEntity customer);
+        /// <summary>
+        /// Updates only the authorized field groups on a non-deleted same-agency customer.
+        /// Returns 1 when updated, 0 when missing, wrong agency, or assignment conflict.
+        /// </summary>
+        Task<int> UpdateCustomerTargetedAsync(CustomerUpdateRequest request);
+        /// <summary>
+        /// Changes only AssignedTo when the stored nullable assignment still matches <paramref name="originalAssignee"/>.
+        /// </summary>
+        Task<int> AssignCustomerAsync(int customerId, int agencyId, int? originalAssignee, int newAssignee);
         Task UpdateEncryptedIdAsync(int customerId, string encryptedCustomerId);
         /// <summary>Soft-deletes the customer (sets <c>IsDeleted</c>). Returns rows affected (0 or 1).</summary>
         Task<int> DeleteAsync(int customerId);
+        /// <summary>Agency-scoped soft-delete. Returns rows affected (0 or 1).</summary>
+        Task<int> DeleteAsync(int customerId, int agencyId);
 
         /// <summary>
         /// Sets <c>IsActive</c> for a non-deleted customer.
         /// Returns rows affected (0 when the customer does not exist).
         /// </summary>
         Task<int> UpdateStatusAsync(int customerId, bool isActive);
+        /// <summary>Agency-scoped status update. Returns rows affected (0 when missing or wrong agency).</summary>
+        Task<int> UpdateStatusAsync(int customerId, bool isActive, int agencyId);
         Task<bool> SoftDeletePolicyAsync(int policyId, int customerId);
         Task<int> AddPolicyDetails(PolicyDetailsEntity policyDetails);
         Task<int> AddVehicleDetails(PolicyVehicleDetailsEntity vehicleDetails);

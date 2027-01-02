@@ -5,6 +5,10 @@ $(function () {
         downloadTemplate($(this));
     });
 
+    if (!$('#kt_import_dropzone').length) {
+        return;
+    }
+
     var myDropzone = new Dropzone('#kt_import_dropzone', {
         url: '/CustomerImport/Upload',
         paramName: 'file',
@@ -71,13 +75,21 @@ $(function () {
                 $('#kt_import_result').show();
             });
 
-            dz.on('error', function (file, message) {
+            dz.on('error', function (file, message, xhr) {
                 dz.removeAllFiles();
                 $('#kt_import_submit').prop('disabled', false)
                                      .html('<i class="fas fa-upload"></i> Start Import');
-                toastr.error(
-                    typeof message === 'string' ? message : 'Upload failed. Please try again.'
-                );
+                var text = typeof message === 'string' ? message : 'Upload failed. Please try again.';
+                if (xhr && xhr.status === 401) {
+                    text = 'Your session has expired. Sign in again and reload.';
+                } else if (xhr && xhr.status === 403) {
+                    text = (message && typeof message === 'object' && message.message)
+                        ? message.message
+                        : 'You do not have permission to upload this workbook.';
+                } else if (xhr && xhr.status === 503) {
+                    text = 'Permission lookup is temporarily unavailable. Reload and try again.';
+                }
+                toastr.error(text);
             });
         }
     });
@@ -99,7 +111,9 @@ function downloadTemplate($button) {
     fetch(downloadUrl, { credentials: 'same-origin' })
         .then(function (response) {
             if (!response.ok || response.redirected) {
-                throw new Error('Download failed');
+                var err = new Error('Download failed');
+                err.status = response.status;
+                throw err;
             }
 
             var fileName = templateFileName(response.headers.get('Content-Disposition'), fallbackName);
@@ -119,8 +133,16 @@ function downloadTemplate($button) {
                 URL.revokeObjectURL(url);
             }, 1000);
         })
-        .catch(function () {
-            toastr.error('The template could not be downloaded. Please try again.');
+        .catch(function (err) {
+            var message = 'The template could not be downloaded. Please try again.';
+            if (err && err.status === 401) {
+                message = 'Your session has expired. Sign in again and reload.';
+            } else if (err && err.status === 403) {
+                message = 'You do not have permission to download the import template.';
+            } else if (err && err.status === 503) {
+                message = 'Permission lookup is temporarily unavailable. Reload and try again.';
+            }
+            toastr.error(message);
         })
         .finally(function () {
             $('.loading').removeClass('show');

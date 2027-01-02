@@ -1,0 +1,437 @@
+InsureSysManagement | Developer Guide
+Phase 14 - Customer Management Enforcement
+
+Overview
+========
+My Customers uses all ten existing Permissions.Customers.* codes with role inheritance and individual overrides. Basic listing, contact viewing/editing, assignment, status, deletion, workbook import, and template download are independently controlled. Every request evaluates the current verified actor and agency. The agency-wide visibility model is unchanged; AssignedTo identifies responsibility and never grants access.
+
+Policy management endpoints on CustomerController and DocumentsController remain strictly AgencyAdmin-only until their separate rollouts. Dashboard/Occasions redacts customer Phone and Email (and excludes them from search/sort/counts) when Customers.ViewContactDetails is unavailable. LeadController.ConvertToCustomer returns the Customer/Edit link only when the caller independently holds effective Customers.Edit.
+
+Prerequisites and fixtures
+==========================
+Use an isolated .NET 10 build of Phase 14 on a tenant schema through script 028, plus Phase 14 scripts applied in order:
+1. InsuranceSys.Infrastructure/App_Data/SPs/029_Customer_GetAll_Permissions.sql
+2. InsuranceSys.Infrastructure/App_Data/SPs/030_Dashboard_Occasions_GetAll_Permissions.sql
+
+New tenant databases scripted from 001_TenentDB_Schema.sql already include the updated Customer_GetAll and Dashboard_Occasions_GetAll definitions. Startup does not execute SQL scripts. Do not edit historical numbered scripts (007-028, including 019_DashboardOccasions_GetAll.sql) or InsureSysManagement_Default.bak. Keep PermissionCache at Enabled=false / Provider=Disabled unless testing authorized Memory-mode comparison (14-TC-33).
+
+Use two disposable agencies A and B with separate databases and deliberately matching local CustomerID, CountryID, StateID, and CompanyID values. Use synthetic records only.
+Fixture labels:
+- A-Admin, B-Admin (eligible AgencyAdmin); SuperAdmin (tenant-less Master admin); Anonymous.
+- R1, R2: agency-defined roles.
+- A1, A2: active Agents assigned R1. A3: active Agent assigned R2.
+- A4: inactive Agent. A5: unassigned Agent. A6: soft-deleted Agent. B1: active Agency B Agent.
+- C1: active Agency A customer with Phone 9876501111, Email synth1@example.test, address, DOB/Anniversary inside 7-day occasion window, 2 active policies, AssignedTo=A1.
+- C2: inactive Agency A customer with Phone 9876502222, Email synth2@example.test, 0 policies, AssignedTo=null.
+- C3: soft-deleted customer. C4: customer retaining inactive A4. C5: customer converted from lead L1 (LeadID set).
+- Separate disposable customers for destructive tests (Delete/UpdateStatus/Assign).
+
+Route inventory and permission matrix
+=====================================
+All Customer and CustomerImport routes use tenant cookie roles AgencyAdmin,Agent (SuperAdmin excluded) and ResponseCache(NoStore=true).
+
+Route / Action | HTTP | Server Guard | Notes / Boundary
+GET /Customers -> CustomerController.ListOfCustomers | GET | Customers.View | Projects Edit/Delete + booleans for Contact, Assign, Status, Policies (AgencyAdmin && Policies.View).
+POST /Customer/GetData -> GetData | POST | Customers.View | Passes @IncludeContactDetails and @IncludePolicyCount to Customer_GetAll; allowlisted JSON; 503 on SP 8144 mismatch.
+GET /Customer/Add -> AddEditCustomer | GET | View + Create | Blank form; initial contact entry allowed; AssignedTo picker only with Assign; reminder checkboxes only with Policies.ManageRenewalPreferences; customerwithpolicies only for AgencyAdmin.
+GET /Customer/Edit/{id} -> AddEditCustomer | GET | View + Edit | Safe token decrypt (400/redirect on malformed, never Add fallback); redacts contacts if no ViewContactDetails; read-only if no EditContactDetails; DataProtection FormTicket.
+POST /Customer/SaveCustomer -> SaveCustomer | POST | View + Create/Edit + AntiForgery + FormTicket | Targeted updates preserve denied contacts, IsActive, reminders, AssignedTo, LeadID, CreatedByUserId, CreatedOn, AgencyID, EncryptedCustomerId. Rejects unexpected posted contact/reminder keys with 403. Rejects customerwithpolicies for non-AgencyAdmin.
+GET /Customer/ContactDetails?id={enc} -> ContactDetails | GET | Customers.ViewContactDetails | On-demand read-only JSON for modal (8 contact/address fields + resolved Country/State names).
+GET /Customer/GetStatesByCountry?countryId={id} -> GetStatesByCountry | GET | View + (Create OR (Edit && ViewContactDetails && EditContactDetails)) | Active tenant country/state IDs/labels only. No Countries.View/States.View required.
+GET /Customer/AssignmentOptions?id={enc} -> AssignmentOptions | GET | Customers.Assign | Active sub-users (+ retained inactive current) + AssignmentTicket.
+POST /Customer/Assign -> Assign | POST | Customers.Assign + AntiForgery | Conditional update matching original nullable AssignedTo; 409 on conflict; no-op leaves UpdatedOn unchanged.
+POST /Customer/UpdateStatus -> UpdateStatus | POST | Customers.UpdateStatus + AntiForgery | Explicit bool status; updates IsActive & UpdatedOn only; no-op returns success without write.
+DELETE /Customer/Delete?id={enc} -> Delete | DELETE | Customers.Delete + AntiForgery | Agency-scoped soft-delete only; preserves creator, policies, documents, lead links.
+GET /Customer/DownloadImportTemplate -> DownloadImportTemplate | GET | Customers.DownloadImportTemplate | Requires Import + View. Tenant-scoped active lists only.
+GET /CustomerImport -> CustomerImportController.Index | GET | Customers.Import | Shows pre-upload notices for missing ViewContactDetails or policy/premium/payment rights.
+POST /CustomerImport/Upload -> Upload | POST | Customers.Import + ViewContactDetails + AntiForgery | Enforces ViewContactDetails before parsing (dedup guard). Per-row Policies.Create / EditPremium / EditPayment checked before dedup/writes.
+Policy actions (ManagePolicies, SavePolicies, DeletePolicy, GetPolicyPartial, GetMotor/Health/Life/PersonalAccidentPolicyPartial) | Various | AgencyAdmin ONLY | Zero Agent access through Customer permissions.
+DocumentsController.* | All | AgencyAdmin ONLY (existing) | _DocumentsSection and documents.min.js omitted for Agents on AddEditCustomer.
+POST /Dashboard/Occasions -> DashboardController.Occasions | POST | Tenant roles + CheckAsync(ViewContactDetails) | Passes @IncludeContactDetails to Dashboard_Occasions_GetAll; omits Phone/Email JSON & columns when denied.
+POST /Lead/ConvertToCustomer -> LeadController.ConvertToCustomer | POST | Leads.Convert + CheckAsync(Customers.Edit) | Returns Customer/Edit URL only if caller satisfies Customers.Edit; destination re-checks and redacts contacts.
+
+UI walkthrough
+==============
+1. Assign R1 to A1 and A2. Grant R1 Customers.View and Customers.Edit. Explicitly Allow Customers.ViewContactDetails and Customers.EditContactDetails for A1. Explicitly Deny Customers.ViewContactDetails for A2.
+2. Sign in as A1: confirm Email/Phone columns, Contact Details modal, editable contact/address fields, and contact search work. Edit C1's Email and confirm persistence.
+3. Sign in as A2: confirm Email/Phone columns and Contact Details button are absent, searching C1's phone or email returns 0 rows, Edit C1 shows restricted notice and saves FirstName/DOB while preserving C1's stored phone/email/address untouched.
+4. Grant A2 individual Allow for Customers.Assign and Customers.UpdateStatus. Verify A2 can assign C1 and toggle C2 status independently of contact access.
+5. Explicitly Deny Customers.View for A2 and trigger an action from the open grid: confirm 403, cleared grid rows, and missing menu/actions on reload. Restore Inherit and clean up fixtures.
+6. Import walkthrough: Grant an Agent Import + ViewContactDetails (no Create, no Policies.Create). Upload a mixed workbook with 1 valid customer-only row and 1 Motor policy row. Confirm the customer-only row imports and the policy row is rejected with no orphan customer or policy.
+
+Deployment order and rollback
+=============================
+Deployment order (existing tenant):
+- Confirm scripts through 028 are applied.
+- Apply 029_Customer_GetAll_Permissions.sql.
+- Apply 030_Dashboard_Occasions_GetAll_Permissions.sql.
+- Deploy Phase 14 application build.
+Note: Running the Phase 14 app against a tenant missing 029 or 030 fails closed with HTTP 503 (SqlException 8144) and never falls back to unrestricted contact search.
+
+Rollback:
+- Restore the previous application build (prior CustomerController/CustomerImportController/DashboardController restriction). Never remove server permission checks while leaving Agent class roles enabled.
+- Restoring prior SP versions is optional because 029 and 030 default flags to 0 and are strictly safer; if rolling back the app without changing callers, pass explicit flags or reapply prior canonical SP scripts.
+
+Read-only SQL verification examples
+===================================
+Replace <FIXTURE_ID> values with recorded disposable tenant IDs.
+
+-- Customer state (verify preserved contact, creator, assignee, agency, status, conversion link)
+SELECT CustomerID, FirstName, LastName, Phone, Email, AddressLine1, City, Country, State, ZipCode,
+       DOB, AnniversaryDate, Gender, IsActive, IsDeleted, AssignedTo, CreatedByUserId, AgencyID,
+       LeadID, SmsReminderEnabled, EmailReminderEnabled, WhatsAppReminderEnabled, EncryptedCustomerId, UpdatedOn
+FROM dbo.CustomersInfo
+WHERE CustomerID IN (<C1_ID>, <C2_ID>, <C5_ID>);
+
+-- Role grants and employee overrides
+SELECT r.RoleId, r.RoleName, r.IsActive, rp.PermissionCode
+FROM dbo.AgencyRoles r
+LEFT JOIN dbo.AgencyRolePermissions rp ON rp.RoleId = r.RoleId
+WHERE r.IsDeleted = 0
+ORDER BY r.RoleId, rp.PermissionCode;
+
+SELECT UserId, PermissionCode, IsAllowed, ModifiedOn
+FROM dbo.AgencyUserPermissionOverrides
+ORDER BY UserId, PermissionCode;
+
+-- Policy count agreement for C1
+SELECT COUNT(*) AS ActivePolicies
+FROM dbo.PolicyDetails
+WHERE CustomerID = <C1_ID> AND ISNULL(IsDeleted, 0) = 0;
+
+-- Verify SP parameters exist on tenant (must return 3 rows across 029 and 030)
+SELECT OBJECT_NAME(object_id) AS ProcedureName, name AS ParamName
+FROM sys.parameters
+WHERE (OBJECT_NAME(object_id) = 'Customer_GetAll' AND name IN ('@IncludeContactDetails', '@IncludePolicyCount'))
+   OR (OBJECT_NAME(object_id) = 'Dashboard_Occasions_GetAll' AND name = '@IncludeContactDetails');
+
+-- Verify safe Customer_GetAll output with flags = 0 (Phone/Email NULL, PolicyCount 0)
+EXEC dbo.Customer_GetAll @PageNumber = 0, @PageSize = 10, @SearchTerm = N'9876501111',
+     @SortExp = N'Phone DESC', @StatusFilter = '', @IncludeContactDetails = 0, @IncludePolicyCount = 0;
+
+-- Compare execution plans/logical reads (in permitted disposable fixture only)
+SET STATISTICS IO ON;
+EXEC dbo.Customer_GetAll @PageNumber = 0, @PageSize = 10, @SearchTerm = N'', @SortExp = N'FirstName ASC',
+     @StatusFilter = '', @IncludeContactDetails = 0, @IncludePolicyCount = 0;
+EXEC dbo.Customer_GetAll @PageNumber = 0, @PageSize = 10, @SearchTerm = N'', @SortExp = N'FirstName ASC',
+     @StatusFilter = '', @IncludeContactDetails = 1, @IncludePolicyCount = 1;
+SET STATISTICS IO OFF;
+
+Test records
+============
+
+14-TC-01 AgencyAdmin, SuperAdmin, anonymous, and ineligible actors
+Preconditions and inputs: A-Admin, B-Admin, SuperAdmin, Anonymous, A4 (inactive), A5 (unassigned), A6 (deleted), inactive role R2.
+1. Open /Customers and POST /Customer/GetData as A-Admin and B-Admin.
+2. Repeat as SuperAdmin, Anonymous, A4, A5, A6, and an Agent assigned inactive R2.
+3. Repeat with a mismatched principal/agency fixture if available.
+Expected UI, HTTP and data: A-Admin/B-Admin see only their own tenant data. SuperAdmin gets access denial / 403 and opens no tenant DB. Anonymous gets login challenge / 401. Ineligible actors get 403 with zero counts/rows/writes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-02 Missing Customers.View
+Preconditions and inputs: A3 has Allow on dependent Customer codes and explicit Deny on Customers.View.
+1. Inspect sidebar navigation.
+2. Request GET /Customers, POST /Customer/GetData, /Customer/Add, /Customer/Edit/{C1}, /Customer/ContactDetails, /Customer/AssignmentOptions, /CustomerImport, /Customer/DownloadImportTemplate.
+3. Replay valid-token POST/DELETE requests to SaveCustomer, Assign, UpdateStatus, Delete, Upload.
+Expected UI, HTTP and data: My Customers and File Upload menus absent. Navigation denies; AJAX returns 403. Zero business data or mutations.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-03 Customers.View only listing
+Preconditions and inputs: A3 has Customers.View only. At least 12 synthetic customers spanning active/inactive.
+1. Open /Customers and switch All / Active / Inactive.
+2. Page, search by FirstName/LastName, sort FirstName/LastName/DOB/IsActive.
+3. Inspect DOM and JSON response.
+Expected UI, HTTP and data: 200. Only FirstName, LastName, DOB, IsActive appear. No Email, Phone, PolicyCount, EncryptedCustomerId, CustomerID, AssignedTo, Add button, or Actions column. Accurate counts and paging.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-04 ViewContactDetails alone (with View)
+Preconditions and inputs: A3 has View + ViewContactDetails only (no Edit).
+1. Open /Customers; verify Email and Phone columns and Contact Details action button appear.
+2. Click Contact Details for C1; inspect GET /Customer/ContactDetails response.
+3. Try GET /Customer/Edit/{C1}.
+Expected UI, HTTP and data: Modal displays all 8 contact/address fields (resolved Country/State names). No Edit/Assign/Status/Delete controls. Direct Edit returns 403. Zero writes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-05 Denied ViewContactDetails on shared role
+Preconditions and inputs: A1 and A2 share R1 (View + Edit). Allow ViewContactDetails for A1; Deny for A2.
+1. As A2 inspect initial HTML, DataTables JSON, hidden inputs, validation redisplay, and network calls.
+2. Call GET /Customer/ContactDetails?id={C1_enc} directly as A2.
+Expected UI, HTTP and data: No stored phone, email, address, or Contact Details URL anywhere in A2's response. Direct ContactDetails returns 403. A1 still sees contacts normally.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-06 Denied contact search, sort, forged flags, and SQL hardening
+Preconditions and inputs: A2 has View only (no ViewContactDetails). C1 has Phone 9876501111 and Email synth1@example.test.
+1. Search "9876501111" and "synth1@example.test" via UI and POST /Customer/GetData.
+2. Post SortingField=Phone, SortingField=Email, SortingField=PolicyCount, SortingField="1; DROP TABLE CustomersInfo--", iDisplayLength=5000, iDisplayStart=-1, and forged IncludeContactDetails=1.
+3. Search C1's FirstName and special characters (' % _).
+Expected UI, HTTP and data: Contact searches return 0 rows and TotalRecords=0. Forged parameters are ignored. Forbidden/invalid sorts fall back safely to FirstName ASC. Page size capped at 200. Name search matches accurately. Zero SQL errors or injection.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-07 Create-only initial contact entry
+Preconditions and inputs: A3 has View + Create only (no Edit, no ViewContactDetails, no EditContactDetails).
+1. Open /Customer/Add; submit invalid mobile, then valid new customer with phone/email/address.
+2. Verify redirect destination and confirm stored row in SQL.
+Expected UI, HTTP and data: Mobile validation runs normally. Valid Create succeeds, sets CreatedByUserId=A3, AssignedTo=A3, AgencyID=A, IsActive=1, Sms=1, Email=1, WhatsApp=0, and EncryptedCustomerId atomically. Redirects to /Customers (not Edit). No stored contact data disclosed.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-08 Create with Assign and without Assign
+Preconditions and inputs: Test A3 without Assign and with Assign.
+1. Without Assign: verify Assigned To dropdown hidden; post forged AssignedTo=A2.
+2. With Assign: select active A2; repeat with foreign B1 / inactive A4 / deleted A6.
+Expected UI, HTTP and data: Without Assign, forged positive AssignedTo returns 403. With Assign, A2 succeeds; foreign/inactive/deleted rejected with validation error and zero insert.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-09 Edit without ViewContactDetails
+Preconditions and inputs: A2 has View + Edit (no ViewContactDetails). C1 has stored contact values.
+1. Open /Customer/Edit/{C1_enc}. Confirm restricted notice and zero contact inputs/hidden fields.
+2. Submit invalid FirstName (blank) to test redisplay, then valid FirstName/DOB update.
+3. Inspect SQL row for C1.
+Expected UI, HTTP and data: Invalid redisplay shows no contact fields or Phone-required error. Valid save updates only FirstName/DOB/UpdatedOn; Phone, Email, Address, Country, State, City, ZipCode are completely preserved.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-10 Edit + ViewContactDetails without EditContactDetails
+Preconditions and inputs: A3 has View + Edit + ViewContactDetails (no EditContactDetails).
+1. Open /Customer/Edit/{C1_enc}; verify contact group is plain read-only text (no name= attributes).
+2. Submit a valid basic-field edit.
+3. Replay POST /Customer/SaveCustomer including Phone or Email form field (both altered and identical).
+Expected UI, HTTP and data: Normal basic edit succeeds preserving stored contacts. Replayed POST containing unexpected contact keys returns 403 before any basic-field update.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-11 Edit with ViewContactDetails + EditContactDetails
+Preconditions and inputs: A1 has View + Edit + ViewContactDetails + EditContactDetails.
+1. Update Phone, Email, AddressLine1/2, City, ZipCode, Country, State.
+2. Clear optional Email/AddressLine2.
+3. Submit invalid Phone and invalid Email.
+Expected UI, HTTP and data: Valid updates and optional clears persist with server-resolved Country/State IDs. Invalid phone/email fail validation cleanly.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-12 Server-owned and protected fields on SaveCustomer
+Preconditions and inputs: A1 has View + Edit + contact edit, no Assign, no UpdateStatus, no Policies.ManageRenewalPreferences. C5 has LeadID set.
+1. Post tampered IsActive, IsDeleted, LeadID, CreatedByUserId, CreatedOn, AgencyID, EncryptedCustomerId, nested MotorPolicies2, and reminder flags.
+Expected UI, HTTP and data: Tampered reminder flags return 403. Server-owned fields remain untouched in SQL. IsActive is unchanged. Policies are untouched.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-13 Route intent, FormTicket, and token tampering
+Preconditions and inputs: A1 with View + Edit (no Create) and A3 with View + Create (no Edit).
+1. Request /Customer/Edit/bad-token, /Customer/Edit/{C3_enc}, /Customer/Edit/{B_customer_enc}.
+2. Post SaveCustomer with missing/tampered FormTicket, mismatched CustomerID/IsEditMode, posted IsEditMode=false for Edit, or A1 ticket replayed by A3.
+Expected UI, HTTP and data: Malformed token redirects/400 (never blank Add form). Missing/deleted/wrong-agency returns not found. Ticket/mode mismatches return 400 before DB writes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-14 Cascading GetStatesByCountry authorization
+Preconditions and inputs: Test Create-only, Edit+EditContactDetails, Edit-without-EditContactDetails, and View-only (no Countries.View / States.View).
+1. Call GET /Customer/GetStatesByCountry?countryId={valid_active_country} and invalid/inactive/foreign country IDs.
+Expected UI, HTTP and data: Create-only and Edit+EditContactDetails receive only active state value/text list without master rights; invalid/inactive country returns empty list. Edit-without-EditContactDetails and View-only receive 403.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-15 Independent Customers.Assign without Edit
+Preconditions and inputs: A3 has View + Assign (no Edit). C4 retains inactive A4.
+1. Open /Customers; verify Assign action appears and Edit is absent.
+2. Open Assign modal for C1, reassign to A2. Repeat unchanged assignment.
+3. Open Assign modal for C4; verify A4 retained as selected option. Try posting B1/A4 as a new target.
+Expected UI, HTTP and data: Valid reassignment updates only AssignedTo and UpdatedOn. Unchanged is a no-op (changed=false). Invalid target returns 400. Edit URL returns 403.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-16 Concurrent assignment and Edit preservation
+Preconditions and inputs: Two sessions (A-Admin and A1) load C1 (AssignedTo=A1).
+1. Session 1 opens Assign modal (ticket expects A1) and reassigns to A2.
+2. Session 2 submits stale Assign modal (ticket expects A1) to A3.
+3. Session 3 opens Edit (without Assign) before step 1, then saves FirstName after step 1.
+Expected UI, HTTP and data: Session 2 gets 409 Conflict reload message. Session 3 updates FirstName and preserves A2 assignment (and current status/lead link).
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-17 Independent Customers.UpdateStatus without Edit
+Preconditions and inputs: A3 has View + UpdateStatus (no Edit).
+1. Cancel confirmation dialog on C1 (no request sent).
+2. Confirm deactivate on C1, then activate again.
+3. Post missing/invalid status value, C3 (deleted), and repeat same active flag.
+Expected UI, HTTP and data: Cancel sends nothing. Valid toggles change only IsActive and UpdatedOn. Missing/invalid status returns 400. Deleted returns 404. Same flag returns success no-op.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-18 Independent Customers.Delete without Edit
+Preconditions and inputs: A3 has View + Delete (no Edit). Disposable customer with policy and document rows.
+1. Delete via grid with SweetAlert2 confirm; repeat on C3 (deleted) and foreign ID.
+2. Try DELETE without Delete permission.
+Expected UI, HTTP and data: Eligible row soft-deleted (IsDeleted=1), creator/policies/documents/lead link preserved. Denied delete returns 403 with zero DB change.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-19 Shared role with differing overrides and revocation
+Preconditions and inputs: A1 and A2 share R1. Apply individual Allow/Deny overrides on contact, edit, assign, status.
+1. Compare View Permissions preview, UI controls, and server outcomes for both.
+2. Remove Customers.View from R1; verify dependent actions stop on next request.
+3. Restore Inherit and re-check.
+Expected UI, HTTP and data: Preview, UI, and server match on every request. Denying View blocks all dependent Allow overrides.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-20 Import page, Upload, and DownloadImportTemplate independence
+Preconditions and inputs: Test (a) Import only (no ViewContactDetails, no DownloadImportTemplate), (b) Import + ViewContactDetails (no DownloadImportTemplate), (c) DownloadImportTemplate direct without Import.
+1. Visit /CustomerImport, click/call DownloadImportTemplate, and POST /CustomerImport/Upload.
+Expected UI, HTTP and data: (a) sees pre-upload ViewContactDetails alert, Dropzone hidden, Upload returns 403 before parsing, template button hidden and direct GET returns 403. (b) Upload works, template returns 403. (c) 403.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-21 Import + ViewContactDetails without Customers.Create (customer-only)
+Preconditions and inputs: A3 has Import + ViewContactDetails (no Create, no Policies.Create). Workbook with 1 new customer-only row and 1 existing C1 match row.
+1. Upload workbook.
+2. Inspect JSON outcome and SQL rows.
+Expected UI, HTTP and data: New row imported (CreatedByUserId=A3, AgencyID=A, IsActive=1, defaults); C1 row skipped and unchanged. No stored contact values echoed in errors.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-22 Mixed workbook without Policies.Create
+Preconditions and inputs: Same A3 (no Policies.Create). Workbook with 1 valid customer-only row and 1 Motor policy row (new customer + policy).
+1. Upload workbook.
+Expected UI, HTTP and data: Customer-only row imports; policy-bearing row is rejected BEFORE policy checks/writes. Zero orphan customer/policy/vehicle/payment rows created for rejected row.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-23 Policy-bearing import premium and payment checks
+Preconditions and inputs: Test Agent with Policies.Create only (missing EditPremium), then Create+EditPremium (missing EditPayment), then all three, plus A-Admin.
+1. Upload workbook with policy row containing GrossPremium and PaymentMode.
+Expected UI, HTTP and data: Missing EditPremium rejects row (zero writes). Missing EditPayment rejects payment-bearing row (zero writes). Full rights and A-Admin import successfully via existing row-level transactions.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-24 Import template tenant scoping & file validation
+Preconditions and inputs: A-Admin and B-Admin. Invalid extension, >5MB, corrupt xlsx, outdated headers, missing mandatory column, duplicate policy number.
+1. Download template for A and B; compare Lists sheet.
+2. Upload invalid files/sheets.
+Expected UI, HTTP and data: Templates contain only own-agency active lists. Invalid files/rows return safe errors without stack traces, raw exceptions, or stored contact disclosure.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-25 Retained AgencyAdmin-only policy boundary
+Preconditions and inputs: A1 (Agent) with ALL Customer codes + Policies.View/Create/Edit/Delete. A-Admin.
+1. As A1 check ListOfCustomers (no PolicyCount column/link) and AddEditCustomer (no Customer With Policies submit option).
+2. As A1 call GET /Customer/Policies?cid={C1_enc}, POST /Customer/SavePolicies, POST /Customer/DeletePolicy, GET /Customer/GetPolicyPartial, GetMotor/Health/Life/PersonalAccidentPolicyPartial, and POST SaveCustomer with SubmitType=customerwithpolicies.
+3. Repeat policy access as A-Admin.
+Expected UI, HTTP and data: All policy routes and SubmitType=customerwithpolicies are denied (403/AccessDenied) for A1. A-Admin retains normal PolicyCount link and policy management.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-26 Retained AgencyAdmin-only Documents boundary
+Preconditions and inputs: A1 (Agent with Customer Edit + Documents.* configured) and A-Admin.
+1. Open AddEditCustomer as A1; verify _DocumentsSection and documents.min.js are absent.
+2. Call Documents/List, Upload, Download, Delete directly as A1.
+3. Verify A-Admin pending-file save/upload flow still works.
+Expected UI, HTTP and data: A1 receives Forbid on all Documents endpoints and sees zero metadata/URLs. A-Admin works normally.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-27 Reminder preferences & Dashboard/Occasions contact redaction
+Preconditions and inputs: A2 without ViewContactDetails and without Policies.ManageRenewalPreferences. A-Admin. C1 inside 7-day occasion window.
+1. Open Dashboard as A2; inspect Occasions table headers, JSON, and search C1's phone/email.
+2. Check Dashboard/SendReminder response text for PII.
+3. Save customer edit as A2 (no preference checkboxes) and verify stored flags preserved. Test A-Admin preference toggle.
+Expected UI, HTTP and data: A2 sees no Phone/Email columns or values on Occasions and cannot match C1 by phone/email. SendReminder message contains no phone/email address. LeadFollowUps remains unchanged. A2 preserves reminder flags; A-Admin toggles persist.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-28 Lead conversion dynamic Customers.Edit link
+Preconditions and inputs: A2 with Leads.Convert only; A3 with Leads.Convert + Customers.Edit (no ViewContactDetails); A-Admin.
+1. Convert unconverted lead as A2.
+2. Convert separate lead as A3 and follow returned customerUrl.
+3. Repeat conversion (alreadyConverted) and check A-Admin.
+Expected UI, HTTP and data: A2 gets no customerUrl/token. A3 gets ~/Customer/Edit/{enc} and destination redacts contacts cleanly. Creator=converter, AssignedTo copied, Lead link preserved.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-29 Navigation, grid bridge, and legacy regression
+Preconditions and inputs: Toggle Customers.View and Customers.Import for A1.
+1. Inspect My Customers and File Upload parent/child menu visibility and active classes.
+2. Corrupt data-ins-grid-protected JSON block in DevTools and redraw.
+3. Spot-check Masters and My Leads grids.
+Expected UI, HTTP and data: Empty File Upload parent hidden when Import denied. Malformed JSON fails closed (zero action buttons). Masters and My Leads remain unchanged.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-30 Revoked permission on already-open form/grid
+Preconditions and inputs: A1 opens /Customers and /Customer/Edit/{C1_enc}.
+1. As A-Admin revoke View, ViewContactDetails, or EditContactDetails.
+2. From A1's open browser tab, trigger search/refresh, ContactDetails, Save, Assign, Status, Delete, or Upload.
+Expected UI, HTTP and data: Next request enforces revoked decision (403); sensitive rows cleared on View loss; zero partial writes; no stale protected data redisplayed.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-31 Cross-agency isolation
+Preconditions and inputs: Agencies A and B with matching local CustomerIDs and SubUser UserIds.
+1. Using A-Admin/A1 cookie, supply encrypted token generated for B customer, B country/state/assignee, and mismatched ticket.
+Expected UI, HTTP and data: Zero foreign lookups, leaks, or writes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-32 Antiforgery and failure response semantics
+Preconditions and inputs: Valid authenticated session.
+1. Omit/corrupt RequestVerificationToken on SaveCustomer, Assign, UpdateStatus, Delete, Upload.
+2. Send expired cookie / simulated 503 on navigation and AJAX.
+Expected UI, HTTP and data: Invalid antiforgery rejected cleanly (distinct from 403 permission denial). Navigation redirects cleanly; AJAX returns 401/403/503 JSON without login HTML or false empty grids.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-33 Query count, payload, and cache mode comparison
+Preconditions and inputs: Disposable fixture with 50+ customers. Disabled vs Memory cache mode.
+1. Trace SQL commands and JSON byte size for View-only vs View+Contact vs A-Admin GetData.
+Expected UI, HTTP and data: No per-row permission/assignee/policy queries. @IncludePolicyCount=0 skips PolicyDetails join. JSON omits denied fields completely. No Redis/default config changes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:
+
+14-TC-34 Cross-phase regression and SP mismatch fail-closed check
+Preconditions and inputs: Disposable tenant before applying 029/030, plus upgraded tenant.
+1. Call POST /Customer/GetData and POST /Dashboard/Occasions on un-upgraded tenant.
+2. Verify build, generated .min.js files via bundleconfig.json, and carry-forward Phase 10.1 / 11 / 12 / 13 guides.
+Expected UI, HTTP and data: Un-upgraded tenant returns 503 JSON (SqlException 8144 caught safely, never falls back to unrestricted contact search). Build succeeds with no hand-edited .min.js.
+Actual Result:
+Status: NOT EXECUTED
+Remarks:

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using AutoMapper;
@@ -333,9 +333,9 @@ public class LeadController(
 
         try
         {
-            // Customer/Edit is restricted to SuperAdmin and AgencyAdmin. Only the verified
-            // tenant AgencyAdmin can satisfy both that boundary and this Lead operation.
-            var result = await leads.ConvertAsync(leadId, AgencyId, ActorId, User.IsInRole(nameof(Roles.AgencyAdmin)));
+            // Return the Customer edit destination only when the caller independently satisfies Customers.Edit.
+            var canOpenCustomer = await CanAsync(Permissions.Customers.Edit);
+            var result = await leads.ConvertAsync(leadId, AgencyId, ActorId, canOpenCustomer);
             if (result.Outcome == LeadConversionOutcome.LeadNotFound)
                 return NotFound(new { message = Constants.LeadConversion.LeadNotFound });
 

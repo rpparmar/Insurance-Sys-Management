@@ -132,34 +132,45 @@ var policyColumns = [
     }
 ];
 
-var occasionColumns = [
-    { data: "FirstName", bSortable: true },
-    { data: "LastName", bSortable: true },
-    { data: "Phone", bSortable: true },
-    { data: "Email", bSortable: true },
-    { data: "Occasion", bSortable: true },
-    {
-        data: "OccasionDate",
-        bSortable: true,
-        render: function (data) {
-            return formatReviewDate(data);
-        }
-    },
-    {
-        title: "Actions",
-        bSortable: false,
-        defaultContent: "",
-        className: "text-center",
-        render: function (data, type, row) {
-            var occasion = row && row.Occasion ? row.Occasion : "";
-            if (occasion !== "Birthday" && occasion !== "Anniversary") {
-                return "";
-            }
-
-            return reviewReminderButton(row, occasion, "occasion");
-        }
+function buildOccasionColumns() {
+    var table = document.getElementById("dt_dashboard_occasions");
+    var canViewContact = !!table && table.getAttribute("data-can-view-contact") === "true";
+    var cols = [
+        { data: "FirstName", bSortable: true },
+        { data: "LastName", bSortable: true }
+    ];
+    if (canViewContact) {
+        cols.push({ data: "Phone", bSortable: true });
+        cols.push({ data: "Email", bSortable: true });
     }
-];
+    cols.push(
+        { data: "Occasion", bSortable: true },
+        {
+            data: "OccasionDate",
+            bSortable: true,
+            render: function (data) {
+                return formatReviewDate(data);
+            }
+        },
+        {
+            title: "Actions",
+            bSortable: false,
+            defaultContent: "",
+            className: "text-center",
+            render: function (data, type, row) {
+                var occasion = row && row.Occasion ? row.Occasion : "";
+                if (occasion !== "Birthday" && occasion !== "Anniversary") {
+                    return "";
+                }
+
+                return reviewReminderButton(row, occasion, "occasion");
+            }
+        }
+    );
+    return cols;
+}
+
+var occasionColumns = buildOccasionColumns();
 
 function leadTextColumn(field) {
     return {

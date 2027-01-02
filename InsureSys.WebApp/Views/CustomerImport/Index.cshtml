@@ -1,7 +1,12 @@
 @using InsuranceSys.Domain
+@using InsuranceSys.Domain.Permissions
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Upload Customers & Policies";
+    var canViewContact = ViewBag.CanViewContactDetails as bool? ?? false;
+    var canImportPolicies = ViewBag.CanImportPolicies as bool? ?? false;
+    var canEditPremium = ViewBag.CanEditPremium as bool? ?? false;
+    var canEditPayment = ViewBag.CanEditPayment as bool? ?? false;
 }
 <style>
     #kt_import_dropzone .dz-preview .dz-remove {
@@ -62,7 +67,8 @@
                 <h3 class="card-label">Choose file to upload</h3>
             </div>
             <div class="card-toolbar">
-                <button type="button"
+                <button ins-permission="@Permissions.Customers.DownloadImportTemplate"
+                        type="button"
                         id="kt_import_download"
                         class="btn btn-sm btn-primary font-weight-bolder"
                         data-download-url="@Url.Action("DownloadImportTemplate", "Customer")"
@@ -73,6 +79,39 @@
             </div>
         </div>
         <div class="card-body">
+            @if (!canViewContact)
+            {
+                <div class="alert alert-custom alert-light-danger mb-5" role="alert">
+                    <div class="alert-text">
+                        Upload requires <strong>View Contact Details</strong> permission because deduplication matches existing customers by mobile number and first name.
+                    </div>
+                </div>
+            }
+            else if (!canImportPolicies || !canEditPremium || !canEditPayment)
+            {
+                <div class="alert alert-custom alert-light-warning mb-5" role="alert">
+                    <div class="alert-text">
+                        Valid customer-only rows can be imported.
+                        @if (!canImportPolicies)
+                        {
+                            <span> Policy-bearing rows will be rejected (missing Add Policy permission).</span>
+                        }
+                        else
+                        {
+                            @if (!canEditPremium)
+                            {
+                                <span> Rows with policy premium fields will be rejected (missing Edit Premium permission).</span>
+                            }
+                            @if (!canEditPayment)
+                            {
+                                <span> Rows with policy payment fields will be rejected (missing Edit Payment permission).</span>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+            @if (canViewContact)
+            {
             <div class="dropzone dropzone-default" id="kt_import_dropzone">
                 <div class="dropzone-msg dz-message needsclick">
                     <span class="svg-icon svg-icon-4x svg-icon-primary mb-5">
@@ -91,6 +130,7 @@
                     <span class="dropzone-msg-desc">Only .xls and .xlsx files • Maximum 5 MB</span>
                 </div>
             </div>
+            }
 
             <div id="kt_import_result" class="mt-6" style="display:none">
                 <span class="label label-xl label-inline label-light-success font-weight-bolder mr-3">
@@ -109,12 +149,15 @@
                 </div>
             </div>
         </div>
+        @if (canViewContact)
+        {
         <div class="card-footer">
             <button type="button" id="kt_import_submit"
                     class="btn btn-primary font-weight-bolder" disabled>
                 <i class="fas fa-upload"></i> Start Import
             </button>
         </div>
+        }
     </div>
 </div>
 

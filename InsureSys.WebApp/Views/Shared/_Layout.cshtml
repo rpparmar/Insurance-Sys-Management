@@ -136,7 +136,7 @@
                                     <span class="menu-text">My Leads</span>
                                 </a>
                             </li>
-                            <li class="menu-item menu-item-minimize-hover @SetActiveClassOnLink("Customer", "ListOfCustomers,AddEditCustomer,ManagePolicies")" aria-haspopup="true" data-menu-toggle="hover">
+                            <li ins-permission="@Permissions.Customers.View" class="menu-item menu-item-minimize-hover @SetActiveClassOnLink("Customer", "ListOfCustomers,AddEditCustomer,ManagePolicies")" aria-haspopup="true" data-menu-toggle="hover">
                                 <a asp-controller="Customer" asp-action="ListOfCustomers" class="menu-link">
                                     <span class="svg-icon menu-icon">
                                         <span class="fas fa-users"></span>
@@ -226,29 +226,6 @@
                                 </li>
                                 <!--end::Configuration-->
 
-                                <!--begin::File Upload-->
-                                <li class="menu-item menu-item-submenu" aria-haspopup="true" data-menu-toggle="hover">
-                                    <a href="javascript:;" class="menu-link menu-toggle">
-                                        <span class="svg-icon menu-icon">
-                                            <span class="fas fa-upload"></span>
-                                        </span>
-                                        <span class="menu-text">File Upload</span>
-                                        <i class="menu-arrow"></i>
-                                    </a>
-                                    <div class="menu-submenu">
-                                        <i class="menu-arrow"></i>
-                                        <ul class="menu-subnav">
-                                            <li class="menu-item @SetActiveClassOnLink("CustomerImport", "Index")" aria-haspopup="true">
-                                                <a asp-controller="CustomerImport" asp-action="Index" class="menu-link">
-                                                    <i class="menu-bullet menu-bullet-dot"><span></span></i>
-                                                    <span class="menu-text">Upload Customer &amp; Policies</span>
-                                                </a>
-                                            </li>
-                                        </ul>
-                                    </div>
-                                </li>
-                                <!--end::File Upload-->
-
                                 <!--begin::Other-->
                                 @* <li class="menu-section">
                                     <h4 class="menu-text">Other</h4>
@@ -264,6 +241,28 @@
                                 </li> *@
                                 <!--end::Other-->
                             }
+                            <!--begin::File Upload-->
+                            <li ins-permission="@Permissions.Customers.Import" class="menu-item menu-item-submenu @SetOpenClassOnSubmenu("CustomerImport")" aria-haspopup="true" data-menu-toggle="hover">
+                                <a href="javascript:;" class="menu-link menu-toggle">
+                                    <span class="svg-icon menu-icon">
+                                        <span class="fas fa-upload"></span>
+                                    </span>
+                                    <span class="menu-text">File Upload</span>
+                                    <i class="menu-arrow"></i>
+                                </a>
+                                <div class="menu-submenu">
+                                    <i class="menu-arrow"></i>
+                                    <ul class="menu-subnav">
+                                        <li ins-permission="@Permissions.Customers.Import" class="menu-item @SetActiveClassOnLink("CustomerImport", "Index")" aria-haspopup="true">
+                                            <a asp-controller="CustomerImport" asp-action="Index" class="menu-link">
+                                                <i class="menu-bullet menu-bullet-dot"><span></span></i>
+                                                <span class="menu-text">Upload Customer &amp; Policies</span>
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </li>
+                            <!--end::File Upload-->
                         </ul>
                         <!--end::Menu Nav-->
                     </div>

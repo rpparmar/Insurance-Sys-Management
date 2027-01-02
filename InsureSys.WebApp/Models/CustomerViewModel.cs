@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace Insurancesys.web.Models
@@ -6,17 +7,45 @@ namespace Insurancesys.web.Models
     public class CustomerViewModel
     {
         public int CustomerID { get; set; }
+        [BindNever]
         public int? LeadID { get; set; }
         public bool IsEditMode { get; set; }
         public bool IsActive { get; set; }
+        [BindNever]
         public bool IsDeleted { get; set; }
         public bool SmsReminderEnabled { get; set; } = true;
         public bool EmailReminderEnabled { get; set; } = true;
         public bool WhatsAppReminderEnabled { get; set; }
+        [BindNever]
         public DateTime CreatedOn { get; set; }
+        [BindNever]
         public DateTime UpdatedOn { get; set; }
 
-        public string SubmitType { get; set; } = "Customer"; // "Customer" or "Full"
+        public string SubmitType { get; set; } = "customeronly";
+
+        /// <summary>DataProtection form ticket binding intent, actor, agency, and original assignee.</summary>
+        public string? FormTicket { get; set; }
+
+        #region View-only capability flags
+        [BindNever]
+        public bool CanViewContactDetails { get; set; }
+        [BindNever]
+        public bool CanEditContactDetails { get; set; }
+        [BindNever]
+        public bool CanAssign { get; set; }
+        [BindNever]
+        public bool CanManageRenewalPreferences { get; set; }
+        [BindNever]
+        public bool CanManagePolicies { get; set; }
+        [BindNever]
+        public bool CanManageDocuments { get; set; }
+        [BindNever]
+        public bool StoredIsActive { get; set; }
+        [BindNever]
+        public string? CountryDisplayName { get; set; }
+        [BindNever]
+        public string? StateDisplayName { get; set; }
+        #endregion
 
         #region Customer Details
         [Required(ErrorMessage = "Enter first name")]
@@ -51,6 +80,7 @@ namespace Insurancesys.web.Models
         /// <summary>
         /// Active sub users of the signed-in agency. Null hides the Assigned To dropdown.
         /// </summary>
+        [BindNever]
         public List<SelectListItem>? SubUserSelectList { get; set; }
         public string? AddressLine1 { get; set; }
         public string? AddressLine2 { get; set; }
@@ -60,7 +90,9 @@ namespace Insurancesys.web.Models
         public int? StateID { get; set; }
         public string? City { get; set; }
         public string? ZipCode { get; set; }
+        [BindNever]
         public List<SelectListItem> CountrySelectList { get; set; } = new();
+        [BindNever]
         public List<SelectListItem> StateSelectList { get; set; } = new();
         #endregion
 
@@ -68,20 +100,24 @@ namespace Insurancesys.web.Models
         /// <summary>
         /// Motor Policies
         /// </summary>
+        [BindNever]
         public List<MotorPolicyViewModel> MotorPolicies2 { get; set; } = new List<MotorPolicyViewModel>();
         /// <summary>
         /// Health Insurance Policies
         /// </summary>
+        [BindNever]
         public List<HealthPolicyViewModel> HealthPolicies2 { get; set; } = new List<HealthPolicyViewModel>();
 
         /// <summary>
         /// Life Insurance Policies
         /// </summary>
+        [BindNever]
         public List<LifePolicyViewModel> LifePolicies2 { get; set; } = new List<LifePolicyViewModel>();
 
         /// <summary>
         /// Personal Accident Insurance Policies
         /// </summary>
+        [BindNever]
         public List<PersonalAccidentPolicyViewModel> PersonalAccidentPolicies2 { get; set; } = new List<PersonalAccidentPolicyViewModel>();
 
         #endregion

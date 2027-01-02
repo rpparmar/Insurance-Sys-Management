@@ -88,15 +88,22 @@
                         </div>
                     </div>
                 </div>
+                @{
+                    var canViewOccasionContact = ViewBag.OccasionsCanViewContact as bool? ?? false;
+                }
                 <div id="dvOccasionListing" class="theme-default-table-wrapper position-relative dt-listing-host is-loading" aria-busy="true">
                     @await Html.PartialAsync("_ListingLoadingOverlay")
-                    <table class="table table-separate table-head-custom table-checkable" id="dt_dashboard_occasions">
+                    <table class="table table-separate table-head-custom table-checkable" id="dt_dashboard_occasions"
+                           data-can-view-contact="@(canViewOccasionContact ? "true" : "false")">
                         <thead>
                             <tr>
                                 <th>First Name</th>
                                 <th>Last Name</th>
-                                <th>Phone</th>
-                                <th>Email</th>
+                                @if (canViewOccasionContact)
+                                {
+                                    <th>Phone</th>
+                                    <th>Email</th>
+                                }
                                 <th>Occasion</th>
                                 <th>Date</th>
                                 <th>Actions</th>

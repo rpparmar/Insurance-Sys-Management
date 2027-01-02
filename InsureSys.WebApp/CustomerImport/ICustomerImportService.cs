@@ -17,6 +17,7 @@ public interface ICustomerImportService
         IFormFile? file,
         int agencyId,
         int userId,
+        CustomerImportPermissions permissions,
         CancellationToken cancellationToken);
 
     #endregion

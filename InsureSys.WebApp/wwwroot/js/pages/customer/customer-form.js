@@ -56,15 +56,31 @@
                 type: 'GET',
                 data: { countryId: countryId },
                 success: function (response) {
-                    let options = '<option value="">Select</option>';
+                    $state.empty().append(new Option('Select', ''));
                     if (response && response.length) {
                         response.forEach(function (item) {
-                            options += '<option value="' + item.value + '">' + item.text + '</option>';
+                            $state.append(new Option(item.text, item.value));
                         });
                     }
-                    $state.html(options);
                     if ($state.hasClass('selectpicker')) {
                         $state.selectpicker('refresh');
+                    }
+                },
+                error: function (xhr) {
+                    $state.empty().append(new Option('Select', ''));
+                    if ($state.hasClass('selectpicker')) {
+                        $state.selectpicker('refresh');
+                    }
+                    if (typeof toastr !== 'undefined') {
+                        if (xhr.status === 401) {
+                            toastr.error('Your session has expired. Sign in again and reload.');
+                        } else if (xhr.status === 403) {
+                            toastr.error('You do not have permission to load states for this form.');
+                        } else if (xhr.status === 503) {
+                            toastr.error('Permission lookup is temporarily unavailable. Reload the form.');
+                        } else {
+                            toastr.error('States could not be loaded.');
+                        }
                     }
                 }
             });

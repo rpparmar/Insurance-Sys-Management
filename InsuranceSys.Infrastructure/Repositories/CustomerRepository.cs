@@ -1,10 +1,12 @@
 using AutoMapper;
 using InsuranceSys.Application;
+using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain;
 using InsuranceSys.Domain.Entities;
 using InsuranceSys.Infrastructure.Database;
 using InsuranceSys.Infrastructure.Database.Interface;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -55,7 +57,48 @@ namespace InsuranceSys.Infrastructure.Repositories
 
         public async Task<DataSet> GetAllAsync(ImmutableDictionary<string, object> paramCollections)
         {
-            return await _dbcontext.GetDataSetAsync(paramCollections, CommandType.StoredProcedure, "Customer_GetAll");
+            try
+            {
+                return await _dbcontext.GetDataSetAsync(paramCollections, CommandType.StoredProcedure, "Customer_GetAll");
+            }
+            catch (SqlException ex) when (ex.Number == 8144)
+            {
+                throw new TenantSchemaMismatchException("Customer_GetAll", ex);
+            }
+        }
+
+        public async Task<int> CreateCustomerWithEncryptedIdAsync(CustomerEntity customer, Func<int, string> encryptId)
+        {
+            ArgumentNullException.ThrowIfNull(customer);
+            ArgumentNullException.ThrowIfNull(encryptId);
+
+            var context = await GetContextAsync().ConfigureAwait(false);
+            var strategy = context.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(async () =>
+            {
+                await using var transaction = await context.Database.BeginTransactionAsync().ConfigureAwait(false);
+                try
+                {
+                    var now = DateTime.UtcNow;
+                    customer.CreatedOn = now;
+                    customer.UpdatedOn = now;
+                    await context.EFCustomers.AddAsync(customer).ConfigureAwait(false);
+                    await context.SaveChangesAsync().ConfigureAwait(false);
+
+                    customer.EncryptedCustomerId = encryptId(customer.CustomerID);
+                    await context.SaveChangesAsync().ConfigureAwait(false);
+
+                    await transaction.CommitAsync().ConfigureAwait(false);
+                    var generatedId = customer.CustomerID;
+                    context.Entry(customer).State = EntityState.Detached;
+                    return generatedId;
+                }
+                catch
+                {
+                    context.Entry(customer).State = EntityState.Detached;
+                    throw;
+                }
+            }).ConfigureAwait(false);
         }
 
         public async Task<int> AddCustomer(CustomerEntity customer)
@@ -188,6 +231,17 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
+        public async Task<CustomerEntity?> GetCustomerByIdAsync(int customerId, int agencyId)
+        {
+            return await ExecuteReadAsync(async context =>
+            {
+                return await context.EFCustomers.AsNoTracking()
+                    .FirstOrDefaultAsync(c => c.CustomerID == customerId
+                        && !c.IsDeleted
+                        && (c.AgencyID == null || c.AgencyID == agencyId));
+            });
+        }
+
         /// <summary>
         /// The non-deleted customer for that LeadID. The smallest CustomerID wins.
         /// </summary>
@@ -205,9 +259,16 @@ namespace InsuranceSys.Infrastructure.Repositories
         /// <summary>
         /// The smallest CustomerID for a non-deleted customer with this mobile and first name, or null.
         /// </summary>
+        public Task<int?> FindByMobileAndFirstNameAsync(
+            string mobile,
+            string firstName,
+            CancellationToken cancellationToken = default) =>
+            FindByMobileAndFirstNameAsync(mobile, firstName, agencyId: null, cancellationToken);
+
         public async Task<int?> FindByMobileAndFirstNameAsync(
             string mobile,
             string firstName,
+            int? agencyId,
             CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(mobile) || string.IsNullOrWhiteSpace(firstName))
@@ -217,8 +278,12 @@ namespace InsuranceSys.Infrastructure.Repositories
             var normalizedFirstName = firstName.Trim().ToLower();
             return await ExecuteReadAsync(async context =>
             {
-                var candidates = await context.EFCustomers.AsNoTracking()
-                    .Where(c => !c.IsDeleted && c.FirstName.Trim().ToLower() == normalizedFirstName)
+                var query = context.EFCustomers.AsNoTracking()
+                    .Where(c => !c.IsDeleted && c.FirstName.Trim().ToLower() == normalizedFirstName);
+                if (agencyId is > 0)
+                    query = query.Where(c => c.AgencyID == null || c.AgencyID == agencyId.Value);
+
+                var candidates = await query
                     .OrderBy(c => c.CustomerID)
                     .Select(c => new { c.CustomerID, c.Phone })
                     .ToListAsync(cancellationToken)
@@ -277,6 +342,77 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
+        public async Task<int> UpdateCustomerTargetedAsync(CustomerUpdateRequest request)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return await ExecuteWriteAsync(async context =>
+            {
+                var query = context.EFCustomers
+                    .Where(c => c.CustomerID == request.CustomerId
+                        && !c.IsDeleted
+                        && (c.AgencyID == null || c.AgencyID == request.AgencyId));
+
+                if (request.HasAssignmentChange)
+                    query = query.Where(c => c.AssignedTo == request.OriginalAssignedTo);
+
+                var now = DateTime.UtcNow;
+                return await query.ExecuteUpdateAsync(setters =>
+                {
+                    setters
+                        .SetProperty(c => c.FirstName, request.FirstName)
+                        .SetProperty(c => c.LastName, request.LastName)
+                        .SetProperty(c => c.DOB, request.DOB)
+                        .SetProperty(c => c.AnniversaryDate, request.AnniversaryDate)
+                        .SetProperty(c => c.Gender, request.Gender)
+                        .SetProperty(c => c.AgencyID, c => c.AgencyID ?? request.AgencyId)
+                        .SetProperty(c => c.UpdatedOn, now);
+
+                    if (request.UpdateContacts)
+                    {
+                        setters
+                            .SetProperty(c => c.Phone, request.Phone ?? string.Empty)
+                            .SetProperty(c => c.Email, request.Email)
+                            .SetProperty(c => c.AddressLine1, request.AddressLine1)
+                            .SetProperty(c => c.AddressLine2, request.AddressLine2)
+                            .SetProperty(c => c.Country, request.Country)
+                            .SetProperty(c => c.State, request.State)
+                            .SetProperty(c => c.City, request.City)
+                            .SetProperty(c => c.ZipCode, request.ZipCode);
+                    }
+
+                    if (request.UpdateReminderPreferences)
+                    {
+                        setters
+                            .SetProperty(c => c.SmsReminderEnabled, request.SmsReminderEnabled)
+                            .SetProperty(c => c.EmailReminderEnabled, request.EmailReminderEnabled)
+                            .SetProperty(c => c.WhatsAppReminderEnabled, request.WhatsAppReminderEnabled);
+                    }
+
+                    if (request.HasAssignmentChange)
+                    {
+                        setters.SetProperty(c => c.AssignedTo, request.NewAssignedTo);
+                    }
+                }).ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+
+        public async Task<int> AssignCustomerAsync(int customerId, int agencyId, int? originalAssignee, int newAssignee)
+        {
+            return await ExecuteWriteAsync(async context =>
+            {
+                var now = DateTime.UtcNow;
+                return await context.EFCustomers
+                    .Where(c => c.CustomerID == customerId
+                        && !c.IsDeleted
+                        && (c.AgencyID == null || c.AgencyID == agencyId)
+                        && c.AssignedTo == originalAssignee)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(c => c.AssignedTo, newAssignee)
+                        .SetProperty(c => c.UpdatedOn, now))
+                    .ConfigureAwait(false);
+            }).ConfigureAwait(false);
+        }
+
         public async Task UpdateEncryptedIdAsync(int customerId, string encryptedCustomerId)
         {
             await ExecuteAsync(async context =>
@@ -307,6 +443,23 @@ namespace InsuranceSys.Infrastructure.Repositories
             });
         }
 
+        public async Task<int> DeleteAsync(int customerId, int agencyId)
+        {
+            return await ExecuteWriteAsync(async context =>
+            {
+                var customer = await context.EFCustomers
+                    .FirstOrDefaultAsync(c => c.CustomerID == customerId
+                        && !c.IsDeleted
+                        && (c.AgencyID == null || c.AgencyID == agencyId));
+                if (customer == null)
+                    return 0;
+
+                customer.IsDeleted = true;
+                customer.UpdatedOn = DateTime.UtcNow;
+                return await context.SaveChangesAsync();
+            });
+        }
+
         /// <summary>
         /// Activates or deactivates a customer without changing any other field.
         /// An unchanged flag still counts as success so the caller can refresh the grid.
@@ -317,6 +470,26 @@ namespace InsuranceSys.Infrastructure.Repositories
             {
                 var customer = await context.EFCustomers
                     .FirstOrDefaultAsync(c => c.CustomerID == customerId && !c.IsDeleted);
+                if (customer == null)
+                    return 0;
+
+                if (customer.IsActive == isActive)
+                    return 1;
+
+                customer.IsActive = isActive;
+                customer.UpdatedOn = DateTime.UtcNow;
+                return await context.SaveChangesAsync();
+            });
+        }
+
+        public async Task<int> UpdateStatusAsync(int customerId, bool isActive, int agencyId)
+        {
+            return await ExecuteWriteAsync(async context =>
+            {
+                var customer = await context.EFCustomers
+                    .FirstOrDefaultAsync(c => c.CustomerID == customerId
+                        && !c.IsDeleted
+                        && (c.AgencyID == null || c.AgencyID == agencyId));
                 if (customer == null)
                     return 0;
 

@@ -7,6 +7,7 @@ using InsuranceSys.Application;
 using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain.Enums;
+using InsuranceSys.Domain.Permissions;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,16 +27,22 @@ public sealed class DashboardController : Controller
     private readonly IDashboardReminderReviewService _review;
     private readonly IDashboardReviewGridService _grids;
     private readonly IDashboardOverviewService _overview;
+    private readonly ICurrentUserPermissionService _permissions;
+    private readonly ILogger<DashboardController> _logger;
 
     /// <summary>Creates the dashboard for the current cookie session.</summary>
     public DashboardController(
         IDashboardReminderReviewService review,
         IDashboardReviewGridService grids,
-        IDashboardOverviewService overview)
+        IDashboardOverviewService overview,
+        ICurrentUserPermissionService permissions,
+        ILogger<DashboardController> logger)
     {
         _review = review;
         _grids = grids;
         _overview = overview;
+        _permissions = permissions;
+        _logger = logger;
     }
 
     /// <summary>
@@ -47,8 +54,12 @@ public sealed class DashboardController : Controller
     {
         var window = DashboardOverviewWindow.ForUtcNow(DateTime.UtcNow);
         if (!CanUseTenant())
+        {
+            ViewBag.OccasionsCanViewContact = false;
             return View(DashboardViewModel.FromOverview(null, window));
+        }
 
+        ViewBag.OccasionsCanViewContact = (await _permissions.CheckAsync(Permissions.Customers.ViewContactDetails, HttpContext.RequestAborted)).IsAllowed;
         var overview = await _overview.GetOverviewAsync(window);
         return View(DashboardViewModel.FromOverview(overview, window));
     }
@@ -81,11 +92,53 @@ public sealed class DashboardController : Controller
         if (!CanUseTenant())
             return Json(new DataTableResponse());
 
+        var canViewContact = (await _permissions.CheckAsync(Permissions.Customers.ViewContactDetails, HttpContext.RequestAborted)).IsAllowed;
         var occasionFilter = ReadOccasionFilter(Request);
-        var result = await DataTableHelper.BuildGridResponseAsync(
-            Request,
-            _grids.GetOccasionsAsync,
-            _ => KolkataGridParameters(KolkataReminderCalendar.OccasionWindowDays, occasionFilter));
+        DataTableResponse result;
+        try
+        {
+            result = await DataTableHelper.BuildGridResponseAsync(
+                Request,
+                _grids.GetOccasionsAsync,
+                _ =>
+                {
+                    var parameters = KolkataGridParameters(KolkataReminderCalendar.OccasionWindowDays, occasionFilter);
+                    parameters["@IncludeContactDetails"] = canViewContact ? 1 : 0;
+                    return parameters;
+                });
+        }
+        catch (TenantSchemaMismatchException ex)
+        {
+            _logger.LogError(
+                "Tenant schema mismatch in {ProcedureName}. Request {RequestId}.",
+                ex.ProcedureName,
+                HttpContext.TraceIdentifier);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                outcome = "unavailable",
+                message = "Occasions listing is temporarily unavailable while database updates are pending."
+            });
+        }
+
+        result.data = result.data.Select(row =>
+        {
+            var projected = new Dictionary<string, object>
+            {
+                ["FirstName"] = ReadCell(row, "FirstName") ?? "NA",
+                ["LastName"] = ReadCell(row, "LastName") ?? "NA",
+                ["Occasion"] = ReadCell(row, "Occasion") ?? "NA",
+                ["OccasionDate"] = ReadCell(row, "OccasionDate") ?? "NA",
+                ["EncryptedCustomerId"] = ReadCell(row, "EncryptedCustomerId") ?? string.Empty
+            };
+            if (canViewContact)
+            {
+                projected["Phone"] = ReadCell(row, "Phone") ?? "NA";
+                projected["Email"] = ReadCell(row, "Email") ?? "NA";
+            }
+
+            return projected;
+        }).ToList();
+
         return Json(result);
     }
 
@@ -209,4 +262,7 @@ public sealed class DashboardController : Controller
 
         return string.Empty;
     }
+
+    private static object? ReadCell(Dictionary<string, object> row, string field) =>
+        row.FirstOrDefault(cell => string.Equals(cell.Key, field, StringComparison.OrdinalIgnoreCase)).Value;
 }

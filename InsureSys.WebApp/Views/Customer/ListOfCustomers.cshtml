@@ -1,4 +1,8 @@
-﻿@using InsuranceSys.Domain
+@using InsuranceSys.Domain
+@using InsuranceSys.Domain.Enums
+@using InsuranceSys.Domain.Permissions
+@inject InsuranceSys.Application.Interface.IPageGridCapabilityProjector GridCapabilities
+@inject InsuranceSys.Application.Interface.ICurrentUserPermissionService CurrentPermissions
 @section Styles {
     <link href="~/assets/plugins/custom/datatables/datatables.bundle.min.css" rel="stylesheet" type="text/css" />
     <link href="~/css/custom-datatable.css" rel="stylesheet" type="text/css" />
@@ -7,6 +11,13 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "My Customers";
+    var gridCapabilities = await GridCapabilities.ProjectAsync(Permissions.Customers.Edit, Permissions.Customers.Delete);
+    var canViewContact = (await CurrentPermissions.CheckAsync(Permissions.Customers.ViewContactDetails)).IsAllowed;
+    var canAssign = (await CurrentPermissions.CheckAsync(Permissions.Customers.Assign)).IsAllowed;
+    var canUpdateStatus = (await CurrentPermissions.CheckAsync(Permissions.Customers.UpdateStatus)).IsAllowed;
+    var canViewPolicies = User.IsInRole(nameof(Roles.AgencyAdmin))
+        && (await CurrentPermissions.CheckAsync(Permissions.Policies.View)).IsAllowed;
+    var showActions = gridCapabilities.CanEdit || gridCapabilities.CanDelete || canAssign || canUpdateStatus || canViewContact;
 }
 <style>
     #dt_customers {
@@ -30,7 +41,7 @@
             </div>
             <div class="card-toolbar">
                 <!--begin::Button-->
-                <a asp-controller="Customer" asp-action="AddEditCustomer" class="btn btn-primary font-weight-bolder">
+                <a ins-permission="@Permissions.Customers.Create" asp-controller="Customer" asp-action="AddEditCustomer" class="btn btn-primary font-weight-bolder">
                     <i class="fas fa-plus icon-sm"></i>
                     Add New Customer
                 </a>
@@ -72,21 +83,35 @@
                     </div>
                 </div>
                 <div id="dvCustomerListing" class="theme-default-table-wrapper position-relative dt-listing-host is-loading" aria-busy="true">
-                    @await Html.PartialAsync("_ListingLoadingOverlay")                    
+                    @await Html.PartialAsync("_ListingLoadingOverlay")
                     <!--begin: Datatable-->
-                    <table class="table table-separate table-head-custom table-checkable" id="dt_customers">
+                    <table class="table table-separate table-head-custom table-checkable" id="dt_customers"
+                           data-customer-can-contact="@canViewContact.ToString().ToLowerInvariant()"
+                           data-customer-can-assign="@canAssign.ToString().ToLowerInvariant()"
+                           data-customer-can-status="@canUpdateStatus.ToString().ToLowerInvariant()"
+                           data-customer-can-policies="@canViewPolicies.ToString().ToLowerInvariant()"
+                           @Insurancesys.web.Helper.GridPermissionHtml.Attributes(gridCapabilities)>
                         <thead>
                             <tr>
                                 <th>First Name</th>
                                 <th>Last Name</th>
-                                <th>Email</th>
-                                <th>Phone Number</th>                                
-                                <th>DOB</th>                                
-                                <th>No Of Policies</th>
+                                @if (canViewContact)
+                                {
+                                    <th>Email</th>
+                                    <th>Phone Number</th>
+                                }
+                                <th>DOB</th>
+                                @if (canViewPolicies)
+                                {
+                                    <th>No Of Policies</th>
+                                }
                                 <th>Status</th>
-                                <th>Actions</th>
+                                @if (showActions)
+                                {
+                                    <th>Actions</th>
+                                }
                             </tr>
-                        </thead>                        
+                        </thead>
                     </table>
                     <!--end: Datatable-->
                 </div>
@@ -99,10 +124,18 @@
 <!--end::Entry-->
 @Html.AntiForgeryToken()
 @section Scripts {
+    @await Html.PartialAsync("_GridPermissionProjection", gridCapabilities, new ViewDataDictionary(ViewData) { ["GridSelector"] = "#dt_customers" })
     @await Html.PartialAsync("_DataTableEssentials")
+    <script src="~/js/_gridPermissionBridge.min.js" asp-append-version="true"></script>
     <script>
         var globalvar = {
             listingURL: "@Html.Raw(Url.Action("GetData", "Customer"))",
+            contactDetailsUrl: "@Html.Raw(Url.Action("ContactDetails", "Customer"))",
+            assignmentOptionsUrl: "@Html.Raw(Url.Action("AssignmentOptions", "Customer"))",
+            assignUrl: "@Html.Raw(Url.Action("Assign", "Customer"))",
+            updateStatusUrl: "@Html.Raw(Url.Action("UpdateStatus", "Customer"))",
+            editUrl: "@Url.Content("~/Customer/Edit/")",
+            policiesUrl: "@Url.Content("~/Customer/Policies?cid=")",
             IsformView: false,
             tostarMsg: "@TempData["Message"]",
             rowsaffected: "@TempData["RowsAffected"]",
@@ -111,7 +144,7 @@
             activateRecord: "@Constants.ScriptMessages.MsgActivateRecords",
             deactivateRecord: "@Constants.ScriptMessages.MsgDeActivateRecords",
             statusChangeMsg: "@Constants.ScriptMessages.MsgStatusChangeSuccess",
-            deleteConfirmMsg: "@string.Format(Constants.ScriptMessages.MsgDeleteConfirmation, "lead")",
+            deleteConfirmMsg: "@string.Format(Constants.ScriptMessages.MsgDeleteConfirmation, "customer")",
             deleteConscentMsg: "@Constants.ScriptMessages.MsgDeleteConscent",
             deleteSuccessMsg: "@Constants.ScriptMessages.MsgDeleteSuccess",
             cancelBtnTitle: "@Constants.ScriptMessages.CancelBtnTitle",

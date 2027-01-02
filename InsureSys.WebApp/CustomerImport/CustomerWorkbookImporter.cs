@@ -69,8 +69,11 @@ public sealed class CustomerWorkbookImporter
         Stream content,
         int? createdByUserId,
         int? agencyId,
+        CustomerImportPermissions permissions,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(permissions);
+
         await using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
         buffer.Position = 0;
@@ -102,7 +105,7 @@ public sealed class CustomerWorkbookImporter
                 if (definition is null)
                     continue;
 
-                await ImportSheetAsync(worksheet, definition, createdByUserId, agencyId, progress, cancellationToken);
+                await ImportSheetAsync(worksheet, definition, createdByUserId, agencyId, permissions, progress, cancellationToken);
             }
 
             return new CustomerImportOutcome
@@ -124,6 +127,7 @@ public sealed class CustomerWorkbookImporter
         ImportSheetDefinition definition,
         int? createdByUserId,
         int? agencyId,
+        CustomerImportPermissions permissions,
         ImportProgress progress,
         CancellationToken cancellationToken)
     {
@@ -153,6 +157,28 @@ public sealed class CustomerWorkbookImporter
             if (cells.Values.All(string.IsNullOrWhiteSpace))
                 continue;
 
+            var hasPolicyData = HasPolicyData(definition, cells);
+            if (hasPolicyData)
+            {
+                if (!permissions.CanImportPolicies)
+                {
+                    progress.Errors.Add(RowError(definition.SheetName, rowNumber, "You do not have permission to import policy rows."));
+                    continue;
+                }
+
+                if (HasPremiumData(cells) && !permissions.CanEditPremium)
+                {
+                    progress.Errors.Add(RowError(definition.SheetName, rowNumber, "You do not have permission to import policy premium fields."));
+                    continue;
+                }
+
+                if (HasPaymentData(cells) && !permissions.CanEditPayment)
+                {
+                    progress.Errors.Add(RowError(definition.SheetName, rowNumber, "You do not have permission to import policy payment fields."));
+                    continue;
+                }
+            }
+
             var (customerError, row) = await ValidateCustomerAsync(cells, cancellationToken);
             if (customerError is not null || row is null)
             {
@@ -160,9 +186,9 @@ public sealed class CustomerWorkbookImporter
                 continue;
             }
 
-            if (!HasPolicyData(definition, cells))
+            if (!hasPolicyData)
             {
-                if (await _customerService.FindByMobileAndFirstNameAsync(row.Mobile, row.FirstName, cancellationToken) is not null)
+                if (await _customerService.FindByMobileAndFirstNameAsync(row.Mobile, row.FirstName, agencyId, cancellationToken) is not null)
                 {
                     progress.Skipped++;
                     continue;
@@ -248,7 +274,7 @@ public sealed class CustomerWorkbookImporter
     {
         await _customerService.ExecuteWriteTransactionAsync(async () =>
         {
-            var existingCustomerId = await _customerService.FindByMobileAndFirstNameAsync(row.Mobile, row.FirstName, cancellationToken);
+            var existingCustomerId = await _customerService.FindByMobileAndFirstNameAsync(row.Mobile, row.FirstName, agencyId, cancellationToken);
             var customerId = existingCustomerId ?? await AddImportedCustomerAsync(row, createdByUserId, agencyId);
 
             var policyId = await _customerService.AddPolicyDetails(new PolicyDetailsEntity
@@ -315,7 +341,7 @@ public sealed class CustomerWorkbookImporter
         var inserted = false;
         await _customerService.ExecuteWriteTransactionAsync(async () =>
         {
-            var existingId = await _customerService.FindByMobileAndFirstNameAsync(row.Mobile, row.FirstName, cancellationToken);
+            var existingId = await _customerService.FindByMobileAndFirstNameAsync(row.Mobile, row.FirstName, agencyId, cancellationToken);
             if (existingId is not null)
                 return;
 
@@ -785,6 +811,17 @@ public sealed class CustomerWorkbookImporter
 
         return false;
     }
+
+    private static bool HasPremiumData(IReadOnlyDictionary<string, string> cells) =>
+        !string.IsNullOrWhiteSpace(Cell(cells, Columns.GrossPremium))
+        || !string.IsNullOrWhiteSpace(Cell(cells, Columns.NetPremium))
+        || !string.IsNullOrWhiteSpace(Cell(cells, Columns.OdPremium))
+        || !string.IsNullOrWhiteSpace(Cell(cells, Columns.NoClaimBonus));
+
+    private static bool HasPaymentData(IReadOnlyDictionary<string, string> cells) =>
+        !string.IsNullOrWhiteSpace(Cell(cells, Columns.PaymentMode))
+        || !string.IsNullOrWhiteSpace(Cell(cells, Columns.TransactionReference))
+        || !string.IsNullOrWhiteSpace(Cell(cells, Columns.BankName));
 
     /// <summary>Uses the code before " - " when the cell is a dropdown label, otherwise the whole cell.</summary>
     private static string? MasterCode(string? value)

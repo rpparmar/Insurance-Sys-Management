@@ -465,11 +465,11 @@ Customer policies load types via `BuildInsuranceTypesForGridAsync()` → `Insura
 - Existing tenant: run `InsuranceSys.Infrastructure/App_Data/SPs/023_PolicyWorkmenCompDetails.sql` by hand. Startup does not run it. The EF migration is not a substitute on a database restored from the `.bak`.
 
 **Customer CRUD**
-- `CustomerController` is authorized for `SuperAdmin,AgencyAdmin`.
-- Soft-delete: `HttpDelete Delete(string id)` decrypts the token then `ICustomerService.DeleteAsync`.
-- After save "with policies", redirect uses stored `EncryptedCustomerId` (or encrypts on the fly).
-- Customer forms use MappedAgencyUser. An AgencyAdmin can select an active Agent of the current agency. A blank selection uses the signed-in user on insert and preserves the stored assignment on update. SuperAdmin has no tenant assignee picker. Customer and Lead rows store AgencyUsers.UserId in AssignedTo and keep CreatedByUserId as the inserter. Phase 13 introduced separate Lead assignment rules. Script 014_CustomerAndLead_AssignedTo.sql and the existing grid procedure prerequisites still apply.
-- My Leads conversion uses the Phase 13 workflow below. The default Lead_GetAll mode displays leads whose ConvertedCustomerID is null. Mode 1 displays leads with a stored link. The Phase 13 grid response exposes only its displayed fields and eligible action targets. Existing tenant schema and Lead_GetAll still require the previously documented 015 deployment.
+- `CustomerController` uses tenant cookie roles `AgencyAdmin,Agent` (SuperAdmin excluded) and enforces the ten `Permissions.Customers.*` codes through `RequirePermission`, `PermissionOperationAuthorizer`, and DataProtection form/assignment tickets (see Phase 14 below). All eight policy endpoints on `CustomerController` remain explicitly `AgencyAdmin`-only.
+- Soft-delete: `HttpDelete Delete(string id)` requires `Customers.Delete` and antiforgery, decrypts the single token, and calls agency-scoped `ICustomerService.DeleteAsync(customerId, agencyId)`.
+- After save "with policies" (AgencyAdmin only), redirect uses stored `EncryptedCustomerId`.
+- Customer assignment uses `CustomerAssignmentHelper` (leaving legacy `MappedAgencyUser` unchanged). Blank on insert uses the creator; blank on edit preserves stored assignment.
+- My Leads conversion uses the Phase 13 workflow with dynamic `Customers.Edit` destination gating (Phase 14). The default Lead_GetAll mode displays leads whose ConvertedCustomerID is null. Mode 1 displays leads with a stored link. Existing tenant schema and Lead_GetAll still require the previously documented 015 deployment.
 
 ### Customer bulk import
 
@@ -480,7 +480,7 @@ Customer policies load types via `BuildInsuranceTypesForGridAsync()` → `Insura
 - Deduplication uses Mobile + First Name. A matched customer is not updated. A row with no policy cells inserts only the customer, and a matched customer on that row is skipped.
 - Each sheet maps to one policy template key. The Excel customer and policy import has no Workmen's Compensation sheet, so WC policies cannot be bulk imported yet.
 - ClosedXML is used for workbook generation and reading, in `InsureSys.WebApp` only.
-- `CustomerImportController` (AgencyAdmin only) serves the Upload Customers and Policies page at `/CustomerImport`.
+- `CustomerImportController` (tenant cookie roles `AgencyAdmin,Agent`, `RequirePermission(Permissions.Customers.Import)`) serves the Upload Customers and Policies page at `/CustomerImport`. Upload requires `Customers.ViewContactDetails` before parsing because deduplication matches on Mobile + First Name, and policy-bearing rows enforce `Policies.Create`, `Policies.EditPremium`, and `Policies.EditPayment` before duplicate checks or writes. Template download requires `Customers.DownloadImportTemplate`.
 - File checks and the call into `CustomerWorkbookImporter` go through `ICustomerImportService` / `CustomerImportService` (Scoped, web app). Only `CustomerImport/Upload` uses it. The JSON shape is `{ success, imported, skipped, errors }`.
 - The page uses the bundled Metronic Dropzone single-file widget and posts to `/CustomerImport/Upload` with the antiforgery token.
 
@@ -781,7 +781,7 @@ Reassignment defaults to clearing overrides after confirmation. Selected excepti
 
 Audit reuses `dbo.AgencyPermissionAuditLog` with `EmployeePermissionAllowed`, `EmployeePermissionDenied`, `EmployeePermissionInherited`, and `EmployeePermissionOverridesReset`. Related rows share one `ChangeSetId`. Request-scoped resolver results are cleared after a committed change. Phase 11B also evicts the matching shared employee snapshots after that commit.
 
-Existing tenant deployment order: run `024`, `025`, `026`, `027`, then `InsuranceSys.Infrastructure/App_Data/SPs/028_AgencyUserPermissionOverrides.sql` by hand. Startup does not run these scripts. `001_TenentDB_Schema.sql` creates the table and `OverrideRevision` for a new tenant. There is no EF migration for this table. Do not edit historical numbered scripts, the Master schema, or the `.bak`. The Phase 10 testing guide is `Developer Guide/Phase10_Employee_Permission_Overrides_Guide.txt`.
+Existing tenant deployment order: run `024`, `025`, `026`, `027`, then `InsuranceSys.Infrastructure/App_Data/SPs/028_AgencyUserPermissionOverrides.sql` by hand, followed by Phase 14 scripts `029_Customer_GetAll_Permissions.sql` and `030_Dashboard_Occasions_GetAll_Permissions.sql`. Startup does not run these scripts. `001_TenentDB_Schema.sql` creates the table, `OverrideRevision`, and updated `Customer_GetAll` / `Dashboard_Occasions_GetAll` procedures for a new tenant. There is no EF migration for this table. Do not edit historical numbered scripts, the Master schema, or the `.bak`. The Phase 10 testing guide is `Developer Guide/Phase10_Employee_Permission_Overrides_Guide.txt`.
 
 ### Permission caching architecture (Phase 11A)
 
@@ -959,3 +959,31 @@ ILeadService is registered to LeadRepository. Conversion uses the tenant EF exec
 Dashboard/LeadFollowUps keeps its independent legacy widget route and current tenant-role checks. Its grid still returns follow-up contact data, source, dates, status and notes, and has no Lead management links. The reminder remains a placeholder. Dashboard.ViewFollowUps still depends on Dashboard.View in the catalogue. Applying those permissions to the Dashboard widget and POST remains a separate rollout.
 
 Phase 13 adds no schema, configuration, cache provider or permission versions. Requests reuse the current-user snapshot across authorization and presentation. A separate AJAX request authorizes afresh. Lead changes require no permission audit or cache invalidation. The physical route inventory, 28 runtime cases, evidence queries and rollback are in Developer Guide/Phase13_Lead_Management_Enforcement_Guide.txt. Browser, role override, SQL Server concurrency, rollback and tenant fixture checks remain pending. Prior Phase 10.1, 11 and 12 evidence stays in the respective guides.
+
+### My Customers enforcement (Phase 14)
+
+Phase 14 extends the Phase 11–13 permission framework to My Customers, Customer Import, template download, and the `Dashboard/Occasions` customer contact projection. Company, Country, State, Insurance Type, Lead Status, My Leads, and My Customers are now enforced under the new framework. Full Policies, Documents, Communications/Reminders, and Dashboard widget rollouts remain separate.
+
+| Effective permission | Surface / action | Prerequisite / notes |
+| --- | --- | --- |
+| `Customers.View` | `GET /Customers`, `POST /Customer/GetData` | Eligible tenant actor (`AgencyAdmin,Agent`; `SuperAdmin` excluded) |
+| `Customers.Create` | `GET /Customer/Add`, `POST /Customer/SaveCustomer` (id=0) | `Customers.View`; allows initial contact entry without `EditContactDetails` |
+| `Customers.Edit` | `GET /Customer/Edit/{id}`, `POST /Customer/SaveCustomer` (id>0) | `Customers.View`; targeted update preserves denied contacts, `IsActive`, reminder flags, `AssignedTo`, `LeadID`, `CreatedByUserId`, `CreatedOn`, `AgencyID`, `EncryptedCustomerId` |
+| `Customers.Delete` | `DELETE /Customer/Delete` | `Customers.View`, antiforgery, agency-scoped soft delete |
+| `Customers.Import` | `GET /CustomerImport`, `POST /CustomerImport/Upload` | `Customers.View`; upload also enforces `Customers.ViewContactDetails` before parsing (dedup guard) and per-row `Policies.Create` / `Policies.EditPremium` / `Policies.EditPayment` before policy checks/writes |
+| `Customers.Assign` | `GET /Customer/AssignmentOptions`, `POST /Customer/Assign`, optional picker on `SaveCustomer` | `Customers.View`; conditional update on original nullable `AssignedTo` via DataProtection ticket |
+| `Customers.ViewContactDetails` | Grid `Email`/`Phone` + search/sort, `GET /Customer/ContactDetails`, read-only Edit display, `Dashboard/Occasions` `Phone`/`Email` | `Customers.View` |
+| `Customers.EditContactDetails` | Editable contact/location group on Edit + `GET /Customer/GetStatesByCountry` on Edit | `Customers.Edit` and `Customers.ViewContactDetails`; unexpected posted contact keys on Edit reject with 403 |
+| `Customers.DownloadImportTemplate` | `GET /Customer/DownloadImportTemplate` | `Customers.Import` |
+| `Customers.UpdateStatus` | `POST /Customer/UpdateStatus` | `Customers.View`, antiforgery, explicit bool `status`; `SaveCustomer` never updates `IsActive` on Edit |
+
+Key implementation rules:
+- **Retained legacy boundaries**: All eight policy actions on `CustomerController` (`ManagePolicies`, `SavePolicies`, `DeletePolicy`, `GetPolicyPartial`, `GetMotorPolicyPartial`, `GetHealthPolicyPartial`, `GetLifePolicyPartial`, `GetPersonalAccidentPolicyPartial`) are explicitly `[Authorize(Roles = nameof(Roles.AgencyAdmin))]`. `DocumentsController` remains `AgencyAdmin`-only, and `_DocumentsSection` / `documents.min.js` / `customerwithpolicies` submit option are omitted and rejected for non-`AgencyAdmin` callers.
+- **Policy count & link**: Shown on `ListOfCustomers` and included in `Customer_GetAll` (`@IncludePolicyCount = 1`) only when `AgencyAdmin` AND `Policies.View`.
+- **SQL & fail-closed behavior**: `029_Customer_GetAll_Permissions.sql` (mirrored in `Customer_GetAll.sql` and `001_TenentDB_Schema.sql`) and `030_Dashboard_Occasions_GetAll_Permissions.sql` (mirrored in `001_TenentDB_Schema.sql`) remove dynamic SQL concatenation, default `@IncludeContactDetails` and `@IncludePolicyCount` to `0`, restrict search/sort/counts by flag, and skip `PolicyDetails` aggregation when `@IncludePolicyCount = 0`. Un-upgraded tenants throw `SqlException` 8144 → `TenantSchemaMismatchException` → HTTP 503 (never falling back to unrestricted SQL).
+- **Lead conversion**: `LeadController.ConvertToCustomer` checks effective `Permissions.Customers.Edit` instead of hardcoding `AgencyAdmin` for `canOpenCustomer`. Destination `/Customer/Edit/{token}` independently re-checks permissions and redacts contacts if `ViewContactDetails` is absent.
+- **Reminder preferences**: Editable on `AddEditCustomer` / `SaveCustomer` only with effective `Policies.ManageRenewalPreferences`; otherwise defaults apply on Create (`Sms=true`, `Email=true`, `WhatsApp=false`) and stored values are preserved on Edit.
+- **Protected tickets & transactions**: `CreateCustomerWithEncryptedIdAsync` inserts and encrypts the ID in one tenant transaction. `CustomerFormTicket` and `CustomerAssignmentTicket` use ASP.NET Core Data Protection bound to customer id, agency id, and actor id.
+- **Navigation & grid**: `_Layout.cshtml` gates My Customers with `Customers.View` and File Upload (parent + child) with `Customers.Import`. `ListOfCustomers.cshtml` uses `IPageGridCapabilityProjector`, `_GridPermissionProjection`, `_gridPermissionBridge.min.js`, exact boolean attributes, and `permissionGrid: true`.
+- **Deployment order**: Apply scripts through `028`, then `029_Customer_GetAll_Permissions.sql` and `030_Dashboard_Occasions_GetAll_Permissions.sql` by hand on existing tenant databases. Historical script `019_DashboardOccasions_GetAll.sql` and `.bak` remain unchanged. No new permission codes, tables, columns, or EF migrations were added.
+- **Testing guide**: `Developer Guide/Phase14_Customer_Management_Enforcement_Guide.txt` (34 test cases `14-TC-01` through `14-TC-34`, currently `NOT EXECUTED`). Prior Phase 10.1 and 11–13 pending runtime checks remain carried forward.

@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
 using System.Data;
+using InsuranceSys.Application;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Infrastructure.Database.Interface;
+using Microsoft.Data.SqlClient;
 
 namespace InsuranceSys.Infrastructure.Repositories;
 
@@ -39,9 +41,16 @@ public sealed class DashboardReviewGridRepository : IDashboardReviewGridService
     /// <summary>Returns the combined birthday and anniversary grid for the next 7 days.</summary>
     public async Task<DataSet> GetOccasionsAsync(ImmutableDictionary<string, object> parameters)
     {
-        return await _dbcontext
-            .GetDataSetAsync(parameters, CommandType.StoredProcedure, "Dashboard_Occasions_GetAll")
-            .ConfigureAwait(false);
+        try
+        {
+            return await _dbcontext
+                .GetDataSetAsync(parameters, CommandType.StoredProcedure, "Dashboard_Occasions_GetAll")
+                .ConfigureAwait(false);
+        }
+        catch (SqlException ex) when (ex.Number == 8144)
+        {
+            throw new TenantSchemaMismatchException("Dashboard_Occasions_GetAll", ex);
+        }
     }
 
     /// <summary>Returns leads whose next follow-up falls on the Kolkata as-of date.</summary>

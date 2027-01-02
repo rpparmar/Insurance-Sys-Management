@@ -32,8 +32,11 @@ public sealed class CustomerImportService : ICustomerImportService
         IFormFile? file,
         int agencyId,
         int userId,
+        CustomerImportPermissions permissions,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(permissions);
+
         if (file is null || file.Length == 0)
             return Rejected(Messages.FileMissing);
 
@@ -45,7 +48,7 @@ public sealed class CustomerImportService : ICustomerImportService
             return Rejected(Messages.FileTooLarge);
 
         await using var stream = file.OpenReadStream();
-        return await _importer.ImportAsync(stream, userId, agencyId, cancellationToken);
+        return await _importer.ImportAsync(stream, userId, agencyId, permissions, cancellationToken);
     }
 
     #endregion
