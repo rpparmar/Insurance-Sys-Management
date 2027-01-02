@@ -22,15 +22,18 @@ namespace InsuranceSys.Infrastructure.Repositories
         private const string RoleNameUniqueIndex = "UX_AgencyRoles_RoleName_NotDeleted";
 
         private readonly ILogger<AgencyRolePermissionRepository> _logger;
+        private readonly InsuranceSys.Application.Interface.IPermissionCacheInvalidator _permissionCacheInvalidator;
 
         /// <summary>
         /// Creates the repository with the shared tenant EF provider and logger.
         /// </summary>
         public AgencyRolePermissionRepository(
             IEFdbContextProvider contextProvider,
-            ILogger<AgencyRolePermissionRepository> logger) : base(contextProvider)
+            ILogger<AgencyRolePermissionRepository> logger,
+            InsuranceSys.Application.Interface.IPermissionCacheInvalidator permissionCacheInvalidator) : base(contextProvider)
         {
             _logger = logger;
+            _permissionCacheInvalidator = permissionCacheInvalidator;
         }
 
         #region Public Methods
@@ -113,7 +116,7 @@ namespace InsuranceSys.Infrastructure.Repositories
                     message: FormatDependencyMessage(dependencyResult));
             }
 
-            return await ExecuteWriteAsync(async context =>
+            var saveResult = await ExecuteWriteAsync(async context =>
             {
                 var strategy = context.Database.CreateExecutionStrategy();
                 return await strategy.ExecuteAsync(async () =>
@@ -146,6 +149,15 @@ namespace InsuranceSys.Infrastructure.Repositories
                     }
                 }).ConfigureAwait(false);
             }).ConfigureAwait(false);
+
+            if (saveResult.Status == RolePermissionSaveStatus.Success)
+            {
+                await _permissionCacheInvalidator
+                    .AfterRoleCommittedAsync(dto.RoleId, dto.RowVersion)
+                    .ConfigureAwait(false);
+            }
+
+            return saveResult;
         }
 
         /// <summary>

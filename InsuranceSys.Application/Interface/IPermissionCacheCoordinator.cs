@@ -4,15 +4,18 @@ namespace InsuranceSys.Application.Interface;
 
 /// <summary>
 /// Scoped coordinator for permission snapshot retrieval, publication, and removal.
-/// The live resolver does not serve shared snapshots through this contract in the current phase.
+/// The live resolver serves shared snapshots only after an authoritative version check.
 /// </summary>
 public interface IPermissionCacheCoordinator
 {
     #region Contract
     /// <summary>
-    /// True only when configuration and the current phase both allow cross-request reuse.
+    /// True only when configuration enables Memory reuse and the current tenant routing identity is verified.
     /// </summary>
     bool IsCrossRequestReuseEnabled { get; }
+
+    /// <summary>Creates bound metadata for a snapshot of the current agency and tenant routing.</summary>
+    PermissionCacheEntryMetadata CreateMetadata(int agencyId, PermissionCacheSnapshotKind kind);
 
     /// <summary>Reads an assignment hint. The snapshot cannot prove current membership.</summary>
     Task<PermissionCacheLookupResult<EmployeeAssignmentSnapshot>> GetAssignmentAsync(

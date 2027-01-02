@@ -21,7 +21,8 @@ namespace InsuranceSys.Infrastructure.Caching
             int agencyId,
             int employeeUserId,
             byte[] assignmentRowVersion,
-            long overrideRevision)
+            long overrideRevision,
+            string tenantRoutingIdentity)
         {
             return CreateKey(
                 options,
@@ -30,7 +31,8 @@ namespace InsuranceSys.Infrastructure.Caching
                 employeeUserId,
                 assignmentRowVersion,
                 roleRowVersion: null,
-                overrideRevision);
+                overrideRevision,
+                tenantRoutingIdentity);
         }
 
         /// <summary>
@@ -40,7 +42,8 @@ namespace InsuranceSys.Infrastructure.Caching
             PermissionCacheOptions options,
             int agencyId,
             int roleId,
-            byte[] roleRowVersion)
+            byte[] roleRowVersion,
+            string tenantRoutingIdentity)
         {
             return CreateKey(
                 options,
@@ -49,7 +52,8 @@ namespace InsuranceSys.Infrastructure.Caching
                 roleId,
                 assignmentRowVersion: null,
                 roleRowVersion,
-                overrideRevision: null);
+                overrideRevision: null,
+                tenantRoutingIdentity);
         }
 
         /// <summary>
@@ -60,7 +64,8 @@ namespace InsuranceSys.Infrastructure.Caching
             int agencyId,
             int employeeUserId,
             byte[] assignmentRowVersion,
-            long overrideRevision)
+            long overrideRevision,
+            string tenantRoutingIdentity)
         {
             return CreateKey(
                 options,
@@ -69,7 +74,8 @@ namespace InsuranceSys.Infrastructure.Caching
                 employeeUserId,
                 assignmentRowVersion,
                 roleRowVersion: null,
-                overrideRevision);
+                overrideRevision,
+                tenantRoutingIdentity);
         }
 
         /// <summary>
@@ -96,7 +102,8 @@ namespace InsuranceSys.Infrastructure.Caching
             int subjectId,
             byte[]? assignmentRowVersion,
             byte[]? roleRowVersion,
-            long? overrideRevision)
+            long? overrideRevision,
+            string tenantRoutingIdentity)
         {
             ArgumentNullException.ThrowIfNull(options);
 
@@ -105,6 +112,7 @@ namespace InsuranceSys.Infrastructure.Caching
                 ? PermissionCacheConstants.DefaultTenantGeneration
                 : options.TenantGeneration);
             var catalogVersion = Encode(PermissionCatalog.Version);
+            var routingIdentity = Encode(tenantRoutingIdentity);
 
             return string.Join(
                 Separator,
@@ -115,6 +123,7 @@ namespace InsuranceSys.Infrastructure.Caching
                 agencyId.ToString(),
                 agencyId.ToString(),
                 tenantGeneration,
+                routingIdentity,
                 kind.ToString(),
                 subjectId.ToString(),
                 EncodeRowVersion(assignmentRowVersion),

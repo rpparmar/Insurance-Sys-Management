@@ -5,6 +5,7 @@ using Insurancesys.web.Utility;
 using InsuranceSys.Application;
 using InsuranceSys.Application.Constants;
 using InsuranceSys.Application.Interface;
+using InsuranceSys.Application.PermissionCache;
 using InsuranceSys.Application.PolicyForms;
 using Insurancesys.web.PolicyForms;
 using Insurancesys.web.PolicyForms.Handlers;
@@ -313,6 +314,9 @@ namespace Insurancesys.web
                 return new DisabledPermissionCacheStore();
             });
             builder.Services.AddScoped<IPermissionCacheCoordinator, PermissionCacheCoordinator>();
+            builder.Services.AddScoped<IPermissionCacheTenantBinding, PermissionCacheTenantBinding>();
+            builder.Services.AddScoped<ISignedInAgencyAccessor, SignedInAgencyAccessor>();
+            builder.Services.AddScoped<IPermissionCacheInvalidator, PermissionCacheInvalidator>();
             builder.Services.AddScoped<ILeadService, LeadRepository>();
             builder.Services.AddScoped<ILoginService, LoginRepository>();
             builder.Services.AddScoped<IInsuranceTypeService, InsuranceTypeRepository>();

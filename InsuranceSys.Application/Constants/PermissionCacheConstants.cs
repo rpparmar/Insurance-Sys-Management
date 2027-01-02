@@ -22,6 +22,9 @@ public static class PermissionCacheConstants
     /// <summary>Cache payload format version.</summary>
     public const int FormatVersion = DomainConstants.PermissionCache.FormatVersion;
 
+    /// <summary>Maximum times a resolve retries when assignment versions change during hydration.</summary>
+    public const int MaxHydrationAttempts = DomainConstants.PermissionCache.MaxHydrationAttempts;
+
     /// <summary>Default maximum number of permission cache entries.</summary>
     public const int DefaultCapacity = DomainConstants.PermissionCache.DefaultCapacity;
 
@@ -32,7 +35,8 @@ public static class PermissionCacheConstants
     public const string DefaultTenantGeneration = DomainConstants.PermissionCache.DefaultTenantGeneration;
 
     /// <summary>
-    /// Cross-request reuse remains off in this phase even when configuration requests early activation.
+    /// Cross-request reuse is allowed when configuration enables the Memory provider.
+    /// The default configuration keeps reuse off.
     /// </summary>
-    public const bool AllowCrossRequestReuse = false;
+    public const bool AllowCrossRequestReuse = true;
 }

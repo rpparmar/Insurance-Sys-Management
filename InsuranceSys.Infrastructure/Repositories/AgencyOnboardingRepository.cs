@@ -22,6 +22,7 @@ namespace InsuranceSys.Infrastructure.Repositories
         private readonly ILogger<AgencyOnboardingRepository> _logger;
         private readonly IHostEnvironment _hostEnvironment;
         private readonly ITenantConnectionResolver _tenantConnectionResolver;
+        private readonly IPermissionCacheInvalidator _permissionCacheInvalidator;
         private const string MasterConnection = "MasterConnection";
         private sealed class SqlInstanceInfoDto
         {
@@ -34,13 +35,15 @@ namespace InsuranceSys.Infrastructure.Repositories
             IConfiguration configuration,
             IHostEnvironment hostEnvironment,
             ILogger<AgencyOnboardingRepository> logger,
-            ITenantConnectionResolver tenantConnectionResolver)
+            ITenantConnectionResolver tenantConnectionResolver,
+            IPermissionCacheInvalidator permissionCacheInvalidator)
         {
             _masterDb = masterDb;
             _configuration = configuration;
             _hostEnvironment = hostEnvironment;
             _logger = logger;
             _tenantConnectionResolver = tenantConnectionResolver;
+            _permissionCacheInvalidator = permissionCacheInvalidator;
         }
 
 
@@ -284,6 +287,12 @@ namespace InsuranceSys.Infrastructure.Repositories
             }
 
             await _masterDb.SaveChangesAsync();
+            if (agencyActiveChanged)
+            {
+                await _tenantConnectionResolver.InvalidateAsync(dto.AgencyId);
+                await _permissionCacheInvalidator.AfterAgencyRoutingCommittedAsync(dto.AgencyId);
+            }
+
             return 1;
         }
 
@@ -312,6 +321,7 @@ namespace InsuranceSys.Infrastructure.Repositories
             // FIX: Invalidate the cached connection string so deactivated agencies cannot
             // continue to log in via a stale cache entry (up to 60-min exposure window).
             await _tenantConnectionResolver.InvalidateAsync(agencyId);
+            await _permissionCacheInvalidator.AfterAgencyRoutingCommittedAsync(agencyId);
 
             return true;
         }
