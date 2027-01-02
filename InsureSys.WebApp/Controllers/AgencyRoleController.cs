@@ -421,6 +421,14 @@ namespace Insurancesys.web.Controllers
         {
             var grantedCodes = rolePermissions.GrantedPermissionCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var selectedCount = PermissionCatalog.AllPermissions.Count(permission => grantedCodes.Contains(permission.Code));
+            var recognizedGranted = PermissionCatalog.AllPermissions
+                .Where(permission => grantedCodes.Contains(permission.Code))
+                .Select(permission => permission.Code)
+                .ToArray();
+            var dependencyResult = PermissionDependencyResolver.Validate(recognizedGranted);
+            var inconsistentCodes = dependencyResult.Violations
+                .Select(violation => violation.PermissionCode)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var modules = PermissionCatalog.Modules
                 .Select(module => new PermissionModuleViewModel
@@ -433,11 +441,17 @@ namespace Insurancesys.web.Controllers
                     GroupDisplayName = module.GroupDisplayName,
                     StandardPermissions = module.Permissions
                         .Where(permission => permission.Category == PermissionCategory.Standard)
-                        .Select(permission => MapPermission(permission, grantedCodes.Contains(permission.Code)))
+                        .Select(permission => MapPermission(
+                            permission,
+                            grantedCodes.Contains(permission.Code),
+                            inconsistentCodes.Contains(permission.Code)))
                         .ToArray(),
                     AdvancedPermissions = module.Permissions
                         .Where(permission => permission.Category == PermissionCategory.Advanced)
-                        .Select(permission => MapPermission(permission, grantedCodes.Contains(permission.Code)))
+                        .Select(permission => MapPermission(
+                            permission,
+                            grantedCodes.Contains(permission.Code),
+                            inconsistentCodes.Contains(permission.Code)))
                         .ToArray()
                 })
                 .ToArray();
@@ -454,14 +468,19 @@ namespace Insurancesys.web.Controllers
                 TotalPermissions = PermissionCatalog.AllPermissions.Count,
                 SelectedCount = selectedCount,
                 StandardActions = PermissionCatalog.StandardActions,
-                Modules = modules
+                Modules = modules,
+                HasDependencyInconsistencies = !dependencyResult.IsValid,
+                DependencyMetadataJson = BuildDependencyMetadataJson()
             };
         }
 
         /// <summary>
         /// Copies immutable catalogue metadata onto a page ViewModel.
         /// </summary>
-        private static PermissionItemViewModel MapPermission(PermissionDefinition permission, bool isSelected)
+        private static PermissionItemViewModel MapPermission(
+            PermissionDefinition permission,
+            bool isSelected,
+            bool hasMissingDependencies)
         {
             return new PermissionItemViewModel
             {
@@ -471,8 +490,43 @@ namespace Insurancesys.web.Controllers
                 Action = permission.Action,
                 Category = permission.Category,
                 DisplayOrder = permission.DisplayOrder,
-                IsSelected = isSelected
+                IsSelected = isSelected,
+                DependencyDescription = PermissionDependencyResolver.DescribePrerequisites(permission.Code),
+                HasMissingDependencies = hasMissingDependencies
             };
+        }
+
+        /// <summary>
+        /// Serializes catalogue dependency metadata for the permission matrix script.
+        /// </summary>
+        private static string BuildDependencyMetadataJson()
+        {
+            var payload = new
+            {
+                requiredPermissions = PermissionDependencyResolver.GetRequiredPermissionMap(),
+                permissions = PermissionCatalog.AllPermissions.ToDictionary(
+                    permission => permission.Code,
+                    permission => new
+                    {
+                        displayName = permission.DisplayName,
+                        description = permission.Description,
+                        moduleKey = permission.ModuleKey,
+                        action = permission.Action.ToString(),
+                        category = permission.Category.ToString()
+                    },
+                    StringComparer.OrdinalIgnoreCase),
+                modules = PermissionCatalog.Modules.ToDictionary(
+                    module => module.ModuleKey,
+                    module => module.DisplayName,
+                    StringComparer.OrdinalIgnoreCase)
+            };
+
+            return System.Text.Json.JsonSerializer.Serialize(
+                payload,
+                new System.Text.Json.JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+                });
         }
 
         /// <summary>
@@ -513,6 +567,16 @@ namespace Insurancesys.web.Controllers
                         Constants.AgencyRoles.PermissionSaveInvalidSelection,
                         StatusCodes.Status400BadRequest,
                         reloadUrl: reloadUrl);
+
+                case RolePermissionSaveStatus.DependencyViolation:
+                    return JsonPermissionSave(
+                        false,
+                        string.IsNullOrWhiteSpace(result.Message)
+                            ? Constants.AgencyRoles.PermissionSaveInvalidSelection
+                            : result.Message,
+                        StatusCodes.Status400BadRequest,
+                        result,
+                        reloadUrl);
 
                 case RolePermissionSaveStatus.ConcurrencyConflict:
                     return JsonPermissionSave(

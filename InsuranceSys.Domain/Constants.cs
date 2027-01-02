@@ -775,6 +775,18 @@ namespace InsuranceSys.Domain
 
             /// <summary>Shown when a permission save cannot be completed.</summary>
             public const string PermissionSaveFailure = "Unable to save role permissions.";
+
+            /// <summary>Shown when a submitted selection is missing one or more prerequisites. {0} lists the missing pairs.</summary>
+            public const string PermissionSaveMissingDependencies = "The permission selection is missing required permissions. {0}";
+
+            /// <summary>One missing prerequisite in a save rejection. {0} dependent name; {1} module name; {2} missing prerequisite name.</summary>
+            public const string PermissionSaveMissingDependencyItem = "{0} in {1} requires {2}.";
+
+            /// <summary>Warning shown when saved grants are missing prerequisites.</summary>
+            public const string PermissionDependencyWarning = "Some saved permissions require additional permissions. Review the highlighted items before saving.";
+
+            /// <summary>Button that adds missing prerequisites to the temporary selection.</summary>
+            public const string ResolveMissingDependencies = "Resolve Missing Dependencies";
         }
 
         /// <summary>
@@ -817,6 +829,30 @@ namespace InsuranceSys.Domain
 
             /// <summary>Thrown when an advanced permission uses a standard action. {0} is the code.</summary>
             public const string AdvancedPermissionUsesStandardAction = "Advanced permission '{0}' must use the Advanced action.";
+
+            /// <summary>Thrown when a required permission identifier is empty. {0} is the dependent code.</summary>
+            public const string EmptyRequiredPermission = "Permission '{0}' lists an empty prerequisite.";
+
+            /// <summary>Thrown when a permission requires itself. {0} is the code.</summary>
+            public const string SelfReferencingDependency = "Permission '{0}' cannot require itself.";
+
+            /// <summary>Thrown when a permission lists the same prerequisite twice. {0} is the dependent code; {1} is the prerequisite.</summary>
+            public const string DuplicateRequiredPermission = "Permission '{0}' lists prerequisite '{1}' more than once.";
+
+            /// <summary>Thrown when a prerequisite is not a registered catalogue permission. {0} is the dependent code; {1} is the prerequisite.</summary>
+            public const string UnregisteredRequiredPermission = "Permission '{0}' requires unregistered permission '{1}'.";
+
+            /// <summary>Thrown when a dependency cycle is found. {0} is the cycle path.</summary>
+            public const string CircularDependency = "Permission catalogue contains a circular dependency: {0}.";
+
+            /// <summary>Tooltip when a permission has one prerequisite. {0} is the prerequisite display name.</summary>
+            public const string RequiresOnePermission = "Requires {0}.";
+
+            /// <summary>Tooltip when a permission has two prerequisites. {0} and {1} are display names.</summary>
+            public const string RequiresTwoPermissions = "Requires {0} and {1}.";
+
+            /// <summary>Tooltip when a permission has more than two prerequisites. {0} is the leading names; {1} is the last name.</summary>
+            public const string RequiresManyPermissions = "Requires {0}, and {1}.";
         }
 
         /// <summary>
