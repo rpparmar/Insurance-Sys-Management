@@ -27,17 +27,41 @@ const stateColumnsConfig = [
         bSortable: false,
         width: "170px",
         className: "text-center",
-        render: function (data, type, full) {
-            const stateId = parseInt(full.StateID, 10);
-            return '<a href="/States/Edit/' + stateId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3"><i class="flaticon-edit"></i></a>' +
-                '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger" onclick="DeleteConfirmationWithTypeDelete(' + stateId + ',\'State\',\'State\')"><i class="flaticon-delete"></i></a>';
+        render: function (data, type, row) {
+            const id = Number(row.StateID);
+            if (!window.InsGridPermissions || !Number.isSafeInteger(id) || id <= 0) {
+                return "";
+            }
+
+            return InsGridPermissions.renderActions("#dt_state", row, {
+                edit: function () {
+                    return InsGridPermissions.buildEditLink("/States/Edit/" + encodeURIComponent(id), "Edit");
+                },
+                delete: function () {
+                    return '<button type="button" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger js-protected-state-delete" data-id="' +
+                        InsGridPermissions.encodeText(id) + '" title="Delete" aria-label="Delete"><i class="flaticon-delete"></i></button>';
+                }
+            });
         }
     }
 ];
 
 $(function () {
+    if (globalvar.IsformView && window.InsGridPermissions) {
+        InsGridPermissions.bindMasterRemoteValidation("#frmStateMaster");
+    }
+
     if (!globalvar.IsformView) {
         initStateDataTable();
+        $(document).on("click", ".js-protected-state-delete", function () {
+            InsGridPermissions.deleteRow({
+                tableSelector: "#dt_state",
+                id: Number($(this).attr("data-id")),
+                controllerName: "State",
+                recordLabel: "State",
+                recheckViewOnForbidden: true
+            });
+        });
     }
     if (parseInt(globalvar.rowsaffected) > 0) {
         toastr.success(globalvar.tostarMsg);
@@ -52,6 +76,7 @@ function initStateDataTable() {
         tableId: "#dt_state",
         url: globalvar.listingURL,
         columns: stateColumnsConfig,
-        extraParams: [{ name: "searchText", value: $("#txtSearch").val() }]
+        extraParams: [{ name: "searchText", value: $("#txtSearch").val() }],
+        permissionGrid: true
     });
 }

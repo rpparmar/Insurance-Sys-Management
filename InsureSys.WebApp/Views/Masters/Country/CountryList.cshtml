@@ -1,3 +1,8 @@
+@using InsuranceSys.Domain.Permissions
+@inject InsuranceSys.Application.Interface.IPageGridCapabilityProjector GridCapabilities
+@{
+    var gridCapabilities = await GridCapabilities.ProjectAsync(Permissions.Countries.Edit, Permissions.Countries.Delete);
+}
 @using InsuranceSys.Domain
 @section Styles {
     <link href="~/assets/plugins/custom/datatables/datatables.bundle.min.css" rel="stylesheet" type="text/css" />
@@ -23,7 +28,7 @@
                 </ul>
             </div>
             <div class="card-toolbar">
-                <a asp-controller="Country" asp-action="AddEditCountry" class="btn btn-primary font-weight-bolder">
+                <a asp-controller="Country" asp-action="AddEditCountry" ins-permission="@Permissions.Countries.Create" class="btn btn-primary font-weight-bolder">
                     <i class="fas fa-plus icon-sm"></i>
                     Add Country
                 </a>
@@ -49,7 +54,8 @@
                 </div>
                 <div class="theme-default-table-wrapper dt-listing-host is-loading" aria-busy="true">
                     @await Html.PartialAsync("_ListingLoadingOverlay")
-                    <table class="table table-separate table-head-custom table-checkable" id="dt_country">
+                    <table class="table table-separate table-head-custom table-checkable" id="dt_country"
+                           @Insurancesys.web.Helper.GridPermissionHtml.Attributes(gridCapabilities)>
                         <thead>
                             <tr>
                                 <th>Country Name</th>
@@ -67,7 +73,10 @@
     </div>
 </div>
 @section Scripts {
+    @Html.AntiForgeryToken()
+    @await Html.PartialAsync("_GridPermissionProjection", gridCapabilities, new ViewDataDictionary(ViewData) { ["GridSelector"] = "#dt_country" })
     @await Html.PartialAsync("_DataTableEssentials")
+    <script src="~/js/_gridPermissionBridge.min.js" asp-append-version="true"></script>
     <script type="text/javascript">
         var globalvar = {
             listingURL: "@Html.Raw(Url.Action("GetData", "Country"))",

@@ -1,4 +1,5 @@
-﻿@using Insurancesys.web.Helper
+@using InsuranceSys.Domain.Permissions
+@using Insurancesys.web.Helper
 @using Insurancesys.web.Models.Common
 @model Insurancesys.web.Models.LeadStatusViewModel
 @section Styles {
@@ -37,24 +38,26 @@
 <!--end::Subheader-->
 <div class="container-fluid">
     <!--begin::Form-->
-    <form id="frmLeadStatus" class="form fv-plugins-bootstrap fv-plugins-framework" asp-action="SaveLeadStatus" asp-controller="LeadStatus" method="post">
+    <form id="frmLeadStatus" class="form fv-plugins-bootstrap fv-plugins-framework" asp-action="SaveLeadStatus" asp-controller="LeadStatus" method="post" asp-antiforgery="true">
         <div class="row">
             <div class="col-md-12">
                 <div class="card card-custom card-sticky" id="kt_page_sticky_card">
                     @Html.HiddenFor(x => x.IsEditMode)
                     @Html.HiddenFor(x => x.LeadStatusID)
-                    @Html.HiddenFor(x => x.CreatedOn)
+
                     <div class="card-header">
                         <div class="card-title"></div>
                         <div class="card-toolbar">
                             <a asp-controller="LeadStatus" asp-action="LeadStatusList" class="btn btn-danger font-weight-bolder mr-2">
                                 <i class="flaticon2-left-arrow-1 icon-sm-nm"></i>Back
                             </a>
-                            @await Html.PartialAsync("_SubmitButtons", new SubmitButtonViewModel
-                            {
-                                IsEditMode = Model.IsEditMode,
-                                FormId = "frmLeadStatus"
-                            })                            
+                            <span ins-permission="@(Model.IsEditMode ? Permissions.LeadStatuses.Edit : Permissions.LeadStatuses.Create)">
+                                @await Html.PartialAsync("_SubmitButtons", new SubmitButtonViewModel
+                                {
+                                    IsEditMode = Model.IsEditMode,
+                                    FormId = "frmLeadStatus"
+                                })
+                            </span>
                         </div>
                     </div>
                     <div class="card-body">
@@ -74,6 +77,7 @@
     <!--end::Form-->
 </div>
 @section Scripts {
+    <script src="~/js/_gridPermissionBridge.min.js" asp-append-version="true"></script>
     <script type="text/javascript">
         var globalvar = {
             IsformView: true,

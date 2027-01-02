@@ -18,6 +18,7 @@
 </script>
 <script src="assets/plugins/custom/datatables/datatables.bundle.min.js"></script>
 <script src="js/_genericDTBinder.min.js"></script>
+<script src="js/_gridPermissionBridge.min.js"></script>
 <script>
     const result = document.querySelector("#result");
     const requests = [];
@@ -34,7 +35,39 @@
         // Simulate a transport that still delivers a late response after abort.
         return deferred.promise({ abort: function () {} });
     };
+    function verifyProtectedActions() {
+        const table = document.querySelector("#grid");
+        const projection = document.createElement("script");
+        projection.type = "application/json";
+        projection.className = "ins-grid-capabilities";
+        projection.dataset.insGridTarget = "#grid";
+        document.body.append(projection);
+
+        const builders = {
+            edit: () => InsGridPermissions.buildEditLink("/States/Edit/42", "Edit"),
+            delete: () => '<button type="button" data-id="42">Delete</button>'
+        };
+        const render = () => InsGridPermissions.renderActions("#grid", { StateID: 42 }, builders);
+        expect(render() === "", "Missing protected-grid marker exposed actions");
+        table.dataset.insGridProtected = "true";
+
+        for (const [canEdit, canDelete] of [[false, false], [true, false], [false, true], [true, true]]) {
+            projection.textContent = JSON.stringify({ optedIn: true, canEdit, canDelete });
+            expect(render().includes("/States/Edit/42") === canEdit, "Unexpected Edit action");
+            expect(render().includes('data-id="42"') === canDelete, "Unexpected Delete action");
+        }
+
+        table.dataset.insCanEdit = "true";
+        table.dataset.insCanDelete = "true";
+        projection.textContent = "{malformed";
+        expect(render() === "", "Malformed JSON fell back to enabled actions");
+        projection.remove();
+        delete table.dataset.insGridProtected;
+        delete table.dataset.insCanEdit;
+        delete table.dataset.insCanDelete;
+    }
     async function run() {
+        verifyProtectedActions();
         LoadGridData({
             tableId: "#grid", url: "/mock", columns: [{ data: "name" }],
             extraParams: [{ name: "searchText", value: "" }], searchSelector: "#query",
@@ -62,6 +95,6 @@
         respond(3, "destroyed");
         expect(await pending === "cancelled" && !busy(), "Destroy did not cancel");
     }
-    run().then(() => { document.title = result.textContent = "PASS listing lifecycle"; })
+    run().then(() => { document.title = result.textContent = "PASS listing lifecycle and protected actions"; })
         .catch(error => { document.title = result.textContent = "FAIL " + error.message; });
 </script>

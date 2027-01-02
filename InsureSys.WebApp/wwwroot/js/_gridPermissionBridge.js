@@ -20,6 +20,7 @@
 		unavailable: "Permission lookup is temporarily unavailable. Reload the page and try again.",
 		viewLost: "You no longer have permission to view this list. Reload the page.",
 		network: "The request could not be completed. Check your connection and reload the page.",
+		deleteFailed: "The record could not be deleted.",
 		setup: "This list cannot show actions until it is reloaded."
 	};
 
@@ -313,7 +314,13 @@
 				url: deleteUrl,
 				contentType: "application/json; charset=utf-8",
 				headers: token ? { RequestVerificationToken: token } : {},
-				success: function () {
+				dataType: "json",
+				success: function (deleted) {
+					if (deleted !== true) {
+						showGridNotice(tableSelector, messages.deleteFailed);
+						return;
+					}
+
 					Swal.fire({
 						position: "top-right",
 						icon: "success",
@@ -325,12 +332,50 @@
 					}, 1500);
 				},
 				error: function (xhr) {
+					if (xhr.status === 404 || xhr.status === 409) {
+						showGridNotice(tableSelector, messages.deleteFailed);
+						return;
+					}
+
+					if (options.recheckViewOnForbidden === true && xhr.status === 403
+						&& $.fn.dataTable.isDataTable(tableSelector)) {
+						$(tableSelector).DataTable().ajax.reload(function () {
+							showGridNotice(tableSelector, messages.forbidden);
+						}, false);
+						return;
+					}
+
 					handleProtectedGridFailure(tableSelector, xhr, {
 						clearRowsOnForbidden: false,
 						viewLost: false
 					});
 				}
 			});
+		});
+	}
+
+	// Unobtrusive validation handles successful duplicate checks. Finish failed requests
+	// explicitly so an expired session cannot leave a form waiting on validation.
+	function bindMasterRemoteValidation(formSelector) {
+		var validator = $(formSelector).data("validator");
+		if (!validator) return;
+
+		$(formSelector).find("[data-val-remote]").each(function () {
+			var field = this;
+			var rule = $(field).rules().remote;
+			if (!rule || typeof rule !== "object") return;
+
+			rule.error = function (xhr, status) {
+				if (status === "abort") return;
+
+				var kind = parseFailureOutcome(xhr);
+				var errors = {};
+				errors[field.name] = messages[kind] || "This value could not be validated. Try again.";
+				validator.previousValue(field, "remote").old = null;
+				validator.invalid[field.name] = true;
+				validator.showErrors(errors);
+				validator.stopRequest(field, false);
+			};
 		});
 	}
 
@@ -352,6 +397,7 @@
 		renderActions: renderProtectedGridActions,
 		handleFailure: handleProtectedGridFailure,
 		deleteRow: deleteProtectedGridRow,
+		bindMasterRemoteValidation: bindMasterRemoteValidation,
 		buildEditLink: buildProtectedEditLink,
 		messages: messages
 	};

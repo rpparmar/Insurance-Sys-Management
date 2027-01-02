@@ -1,3 +1,4 @@
+@using InsuranceSys.Domain.Permissions
 @using Insurancesys.web.Helper
 @using Insurancesys.web.Models.Common
 @model Insurancesys.web.Models.CountryViewModel
@@ -24,24 +25,26 @@
     </div>
 </div>
 <div class="container-fluid">
-    <form id="frmCountryMaster" class="form fv-plugins-bootstrap fv-plugins-framework" asp-action="SaveCountry" asp-controller="Country" method="post">
+    <form id="frmCountryMaster" class="form fv-plugins-bootstrap fv-plugins-framework" asp-action="SaveCountry" asp-controller="Country" method="post" asp-antiforgery="true">
         <div class="row">
             <div class="col-md-12">
                 <div class="card card-custom card-sticky" id="kt_page_sticky_card">
                     @Html.HiddenFor(x => x.IsEditMode)
                     @Html.HiddenFor(x => x.CountryID)
-                    @Html.HiddenFor(x => x.CreatedOn)
+
                     <div class="card-header">
                         <div class="card-title"></div>
                         <div class="card-toolbar">
                             <a asp-controller="Country" asp-action="CountryList" class="btn btn-danger font-weight-bolder mr-2">
                                 <i class="flaticon2-left-arrow-1 icon-sm-nm"></i>Back
                             </a>
-                            @await Html.PartialAsync("_SubmitButtons", new SubmitButtonViewModel
-                            {
-                                IsEditMode = Model.IsEditMode,
-                                FormId = "frmCountryMaster"
-                            })
+                            <span ins-permission="@(Model.IsEditMode ? Permissions.Countries.Edit : Permissions.Countries.Create)">
+                                @await Html.PartialAsync("_SubmitButtons", new SubmitButtonViewModel
+                                {
+                                    IsEditMode = Model.IsEditMode,
+                                    FormId = "frmCountryMaster"
+                                })
+                            </span>
                         </div>
                     </div>
                     <div class="card-body">
@@ -61,6 +64,7 @@
     </form>
 </div>
 @section Scripts {
+    <script src="~/js/_gridPermissionBridge.min.js" asp-append-version="true"></script>
     <script type="text/javascript">
         var globalvar = {
             IsformView: true,

@@ -1,3 +1,8 @@
+@using InsuranceSys.Domain.Permissions
+@inject InsuranceSys.Application.Interface.IPageGridCapabilityProjector GridCapabilities
+@{
+    var gridCapabilities = await GridCapabilities.ProjectAsync(Permissions.States.Edit, Permissions.States.Delete);
+}
 @using InsuranceSys.Domain
 @section Styles {
     <link href="~/assets/plugins/custom/datatables/datatables.bundle.min.css" rel="stylesheet" type="text/css" />
@@ -23,7 +28,7 @@
                 </ul>
             </div>
             <div class="card-toolbar">
-                <a asp-controller="State" asp-action="AddEditState" class="btn btn-primary font-weight-bolder">
+                <a asp-controller="State" asp-action="AddEditState" ins-permission="@Permissions.States.Create" class="btn btn-primary font-weight-bolder">
                     <i class="fas fa-plus icon-sm"></i>
                     Add State
                 </a>
@@ -49,7 +54,8 @@
                 </div>
                 <div class="theme-default-table-wrapper dt-listing-host is-loading" aria-busy="true">
                     @await Html.PartialAsync("_ListingLoadingOverlay")
-                    <table class="table table-separate table-head-custom table-checkable" id="dt_state">
+                    <table class="table table-separate table-head-custom table-checkable" id="dt_state"
+                           @Insurancesys.web.Helper.GridPermissionHtml.Attributes(gridCapabilities)>
                         <thead>
                             <tr>
                                 <th>State Name</th>
@@ -68,7 +74,10 @@
     </div>
 </div>
 @section Scripts {
+    @Html.AntiForgeryToken()
+    @await Html.PartialAsync("_GridPermissionProjection", gridCapabilities, new ViewDataDictionary(ViewData) { ["GridSelector"] = "#dt_state" })
     @await Html.PartialAsync("_DataTableEssentials")
+    <script src="~/js/_gridPermissionBridge.min.js" asp-append-version="true"></script>
     <script type="text/javascript">
         var globalvar = {
             listingURL: "@Html.Raw(Url.Action("GetData", "State"))",

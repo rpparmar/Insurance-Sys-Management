@@ -1,0 +1,528 @@
+InsureSysManagement | Developer Guide
+Phase 12 - Remaining Masters and Sidebar Enforcement
+
+Overview
+========
+The tenant Masters sidebar contains Company, Country, State, Insurance Type and Lead Status, in that order. Each entry requires effective View for its own master. A user with no accessible children gets no Masters heading or submenu. AgencyAdmin keeps management access for the administrator's current eligible agency. An Agent uses the current eligible assignment, role grants, individual overrides and dependency calculation. Create, Edit and Delete each require View. Edit covers status changes made in the form. SuperAdmin uses a separate layout and remains outside tenant management.
+
+Prerequisites and fixtures
+==========================
+Use two disposable agencies on the supported schema through script 028. Use separate sessions for each identity, cache Disabled initially, active AgencyAdmins and active Agents with synthetic names. Prepare two active Countries, a State under each, a spare unreferenced row of each master, an active and an inactive Company, a saved policy referencing an inactive Insurance Type, and a Lead referencing a Lead Status. Use distinct new names/codes such as P12 Country and P12A. For isolation use overlapping numeric primary keys in the two tenant databases. Snapshot the fixture IDs, timestamps, assignment state and existing mappings before testing. Send a valid cookie and antiforgery token when testing authorization for mutations. Count business queries and permission resolutions with safe logs or debugger instrumentation in the disposable environment.
+
+Five-minute walkthrough
+=======================
+1. As AgencyAdmin open Access Management > Roles. Create or reuse an active test role with States.View and States.Edit. Confirm View is effective before testing Edit.
+2. In Sub Users assign it to two active Agents. In Customize Employee Permissions give the second an individual Deny for States.Edit and an Allow for Countries.View. Confirm both results in View Permissions.
+3. In a separate session, sign in as the first Agent. Open Masters > Manage State > Edit. Select an active Country and save. Manage Country is absent. Direct navigation to /Countries is refused.
+4. Sign in as the second Agent. Manage Country and Manage State are visible. Browse both. Confirm each Edit action is denied, including an open form URL copied from the first session.
+5. Add Companies.View to the role and confirm the Company entry appears once, before the other accessible children. Remove all five effective View grants including overrides and confirm the heading and submenu disappear on the next navigation. Verify effective dependencies after each change and restore the original fixtures.
+
+Route inventory and operation matrix
+====================================
+Controller/action names and permission constant prefix:
+CompanyController      CompanyList        /Companies       Permissions.Companies
+CountryController      CountryList        /Countries       Permissions.Countries
+StateController        StateList          /States          Permissions.States
+InsuranceTypeController InsuranceTypeList /InsuranceTypes  Permissions.InsuranceTypes
+LeadStatusController   LeadStatusList     /LeadStatus       Permissions.LeadStatuses
+
+Before Phase 12 every new master action inherited cookie authorization for SuperAdmin and AgencyAdmin. Company already had its own tenant cookie boundary and permission pilot. The four new controllers now admit AgencyAdmin and Agent through cookie authentication and enforce the following:
+- Listing actions above use GET and the group's View. POST /{Controller}/GetData is the conventional route and requires View before fetching rows or totals. The sidebar child and grid share that permission (12-TC-03, 04, 06, 13).
+- GET /Countries/Add, /States/Add, /InsuranceType/Add and /LeadStatus/Add map to AddEditCountry, AddEditState, AddEditInsuranceType and AddEditLeadStatus respectively. Require View then Create. The Add link uses Create (12-TC-07, 13).
+- GET /Countries/Edit/{id}, /States/Edit/{id}, /InsuranceType/Edit/{id} and /LeadStatus/Edit/{id} map to those same AddEdit actions. Require View then Edit before reading the matching non-deleted tenant row. Insurance Type and Lead Status also check stored agency ownership, accepting legacy unstamped rows inside the current tenant. Route id is a positive Int32. Bad identifiers cannot render Add (12-TC-08, 13, 14, 22).
+- POST /Country/SaveCountry, /State/SaveState, /InsuranceType/SaveInsuranceType and /LeadStatus/SaveLeadStatus are conventional. Require View and the exact selected Create or Edit operation. Submit buttons use the resolved operation and the form sends antiforgery. Explicit zero in the form selects Create. A positive ID selects Edit. IsEditMode must agree with the identifier. Missing or conflicting values, alternate sources and identifier binding failures cannot trigger an insert. Verify the tenant row before field validation. Save & Add New returns to Add, Update & Continue returns to Edit, and either Exit goes to the listing (12-TC-07 through 10, 14, 17, 20).
+- GET and POST /Country/IsCountryNameExist, /Country/IsCountryCodeExist, /State/IsStateNameExist, /State/IsStateCodeExist, /InsuranceType/IsInsurancetypeExist and /LeadStatus/IsLeadStatusExist use View and exact Create or Edit. Remote attributes send the matching record ID, with explicit zero for Add. State sends StateID plus the selected CountryID. A successful check excludes only the verified edit row. A State query also requires an active, non-deleted Country in that tenant. Save rechecks uniqueness even when client validation is bypassed (12-TC-15 through 17).
+- HTTP DELETE /Country/Delete, /State/Delete, /InsuranceType/Delete and /LeadStatus/Delete use Delete and antiforgery. The grid bridge sends the identifier as ?Id={id}. The conventional route also matches /{Controller}/Delete/{id}. Check a positive key and eligible row before soft deletion. A rejected request cannot produce a success notice (12-TC-09, 13, 19 through 22).
+- The conventional routing pattern is /{controller}/{action}/{id?}. It does not expose an additional conventional alias for an attribute-routed list or form. For conventional grid and validator actions, exercise the optional id segment. The grid still needs View and validators reject the extra identifier. Other verbs cannot reach POST-only grid/saves, GET-only forms, or DELETE-only deletions. Controller framework helpers are non-actions. No live dedicated status toggle exists. Status changes use the existing form save.
+- Company retains /Companies, GET /Companies/Add, GET /Companies/Edit/{id}, POST /Company/GetData, POST /Company/SaveCompany, DELETE /Company/Delete and GET/POST /Company/IsCompanyExist. The Company pilot retains its Phase 11F controls, including its existing list route and remote validation behavior. Use the Phase 11F guide for the detailed Company matrix and 12-TC-01, 04, 05, 13, 19 and 25 for regression.
+
+Permission failure through normal navigation uses the existing local sign-in or Access Denied path. AJAX and JSON requests use 401 for unauthenticated, 403 for forbidden or ambiguous operation, and 503 for authorization storage unavailability. Missing eligible edit rows return 404 after authorization. Validation errors redisplay an authorized form. Invalid remote Country selection returns 400. A missing antiforgery token returns 400 independently of field validation. A failed deletion cannot return a successful state change. A grid that loses View clears inaccessible rows on its next rejected listing request. After a forbidden delete the four new grids recheck the listing to distinguish View loss from Delete loss. No controller uses posted identity or preview data.
+
+Sidebar truth table
+===================
+Effective View subset | Visible children
+None | No Masters section
+Companies only | Manage Company
+Countries only | Manage Country
+States only | Manage State
+InsuranceTypes only | Manage Insurance Type
+LeadStatuses only | Manage Lead Status
+Any combination | Exactly those children in the order above
+All five, including an eligible AgencyAdmin | All five once
+
+The responsive layout uses the same sidebar for desktop and mobile. List and Add/Edit retain active styling. Access Management, Sub Users, Settings, File Upload, dashboard, business navigation and account links retain their existing access. No permission lookup from SuperAdmin layout is needed.
+
+Lookup exceptions and troubleshooting
+=====================================
+The State form uses active Country IDs and labels from the existing tenant dropdown, independently of Countries.View. CountryID is a parent reference. An authorized Insurance Type editor uses active Companies from the tenant and submits associations only to those eligible rows. All submitted association IDs are checked against one dropdown result. Company records are unaffected. Insurance Type preserves fallback for existing template keys and legacy icons, existing specialized-template checks, and inactive-policy behavior. Customer country/state cascading, Customer policy insurance choices, Lead status selectors, dashboard and import lookups keep their existing business authorization and shapes. Roles, Sub Users, settings, onboarding and account flows keep their existing role boundary.
+
+If a link is absent, check membership, assignment, role status, overrides and View dependencies in View Permissions. If a direct request is refused, compare its verb, live permission, form/route key and cookie. Distinguish a 400 antiforgery rejection from a 403 or a valid form with field errors. For 503 check the Master and tenant data access logs and confirm the environment points to the disposable databases. Inspect the bundled script and grid capabilities if controls fail to render. Cached decisions and runtime performance should be measured using 12-TC-24.
+
+Read-only tenant SQL verification
+=================================
+Run in each disposable tenant separately. Replace the sample IDs with recorded fixture IDs. Compare before and after values. Verify signed-in identity, active agency and membership separately in Master using the existing administration and Phase 11G instructions.
+
+DECLARE @UserId int = 1, @RoleId int = 1, @CompanyID int = 1, @CountryID int = 1,
+        @StateID int = 1, @InsuranceTypeId int = 1, @LeadStatusID int = 1;
+
+SELECT RoleId, RoleName, IsActive, IsDeleted, RowVersion FROM dbo.AgencyRoles WHERE RoleId = @RoleId;
+SELECT UserId, RoleId, OverrideRevision, RowVersion FROM dbo.AgencyUserRoles WHERE UserId = @UserId;
+SELECT RoleId, PermissionCode, GrantedByUserId, GrantedOn FROM dbo.AgencyRolePermissions WHERE RoleId = @RoleId;
+SELECT UserId, PermissionCode, IsAllowed, ModifiedOn, RowVersion FROM dbo.AgencyUserPermissionOverrides WHERE UserId = @UserId;
+SELECT AuditId, ChangeSetId, RoleId, TargetUserId, PermissionCode, ActionType, ChangedOn
+FROM dbo.AgencyPermissionAuditLog WHERE RoleId = @RoleId OR TargetUserId = @UserId;
+
+SELECT CompanyID, CompanyName, IsActive, IsDeleted, AgencyID, CreatedOn, UpdatedOn FROM dbo.CompanyMaster WHERE CompanyID = @CompanyID;
+SELECT CountryID, CountryName, CountryCode, IsActive, IsDeleted, CreatedOn, UpdatedOn FROM dbo.CountryMaster WHERE CountryID = @CountryID;
+SELECT StateID, CountryID, StateName, StateCode, IsActive, IsDeleted, CreatedOn, UpdatedOn FROM dbo.StateMaster WHERE StateID = @StateID;
+SELECT InsuranceTypeId, InsuranceType, InsuranceTypeCode, IconClass, IsActive, IsDeleted, AgencyID, CreatedOn, UpdatedOn
+FROM dbo.InsuranceTypeMaster WHERE InsuranceTypeId = @InsuranceTypeId;
+SELECT LeadStatusID, LeadStatus, IsActive, IsDeleted, AgencyID, CreatedOn, UpdatedOn FROM dbo.LeadStatus WHERE LeadStatusID = @LeadStatusID;
+SELECT MappingId, InsuranceTypeId, CompanyID, IsActive, AgencyID, CreatedOn, UpdatedOn
+FROM dbo.Mapping_Company_InsuranceType WHERE InsuranceTypeId = @InsuranceTypeId ORDER BY MappingId;
+
+Cleanup and rollback
+====================
+Restore disposable fixture role grants, employee assignments and overrides. Remove test records through the authorized application where applicable and dispose of the test agencies/databases per local convention. Restore Disabled permission caching in the isolated fixture. To roll back the phase, revert its application, repository and navigation changes together and rebuild the previously bundled assets. The prior role restrictions on the four controllers and the Company pilot sidebar must return together. No database rollback or permission data rewrite is required.
+
+Phase 12 runtime cases
+======================
+Start each case from the prerequisites above. Save requests require antiforgery unless a step explicitly tests it. Use the route matrix and record status codes for each request. For matrix tests, fill each listed sub-result with evidence after running. Keep Actual Result blank until the case is executed.
+
+12-TC-01 | Own-agency AgencyAdmin
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Eligible AgencyAdmin with disposable rows in all five masters.
+1. Open the desktop sidebar and count the entries.
+2. For each master open its list, search, create a new row, edit and deactivate it, and delete an eligible disposable row.
+3. Compare record IDs and mappings with the tenant SQL snapshot.
+Expected UI: All five links appear once and each existing operation is available.
+Expected Server Response: Authorized 200 responses and normal save redirects. Successful deletes report true.
+Expected Persistent State: Only intended fixture rows or mappings change. Audit/ownership values remain trusted.
+Company sub-result:
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-02 | SuperAdmin and anonymous
+Preconditions: Disposable fixture and sessions described above.
+Test Data: One SuperAdmin session with no tenant, plus a signed-out session.
+1. Exercise every list and grid route, then one URL of each form or validator family.
+2. Repeat as AJAX and inspect the tenant query trace for SuperAdmin.
+Expected UI: No tenant Masters or records are displayed.
+Expected Server Response: Navigation challenges or forbids. AJAX receives 401 or 403 as appropriate.
+Expected Persistent State: No tenant business query for SuperAdmin and no writes.
+Company sub-result:
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-03 | Ineligible Agent or no grants
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Unassigned, inactive membership, inactive/deleted role and valid role with no master grant fixtures.
+1. Open the sidebar in each eligible-to-sign-in session.
+2. Request each listing and grid directly, including AJAX.
+3. Compare assignment and data queries with the baseline.
+Expected UI: No Masters section, records or totals.
+Expected Server Response: Denied independently on page and grid.
+Expected Persistent State: No changes to business or permission state.
+Company sub-result:
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-04 | Individual View permissions
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Five sessions or sequential isolated effective View grants.
+1. Grant exactly one View, check the desktop and mobile menus and open its page.
+2. Repeat for each View. Temporarily grant Create and Edit in that master to test active styling on Add and Edit.
+3. Check the other four URLs directly.
+Expected UI: Exactly one child. Its list and authorized forms are active and expanded.
+Expected Server Response: Allowed requests succeed and other lists/grids are forbidden.
+Expected Persistent State: No records change while navigating.
+Company sub-result:
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-05 | Multiple View permissions
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Eligible Agent with two or more selected effective Views.
+1. Compare the menu for Countries.View plus States.View against the truth table.
+2. Add all remaining View codes then remove two and reload.
+3. Compare unrelated links with the pre-phase Agent fixture.
+Expected UI: Children remain ordered and Company appears once. Other menus retain their exposure.
+Expected Server Response: Allowed lists return only their authorized payloads.
+Expected Persistent State: No changes beyond deliberate fixture grants.
+Company sub-result:
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+
+12-TC-06 | View-only operation matrix
+Preconditions: Disposable fixture and sessions described above.
+Test Data: One View-only Agent per new master.
+1. Open each listing, then page, search and sort.
+2. Request Add, Edit, each validator with zero and positive IDs, each Save intent, and Delete with a valid token.
+Expected UI: No Add, Edit or Delete controls.
+Expected Server Response: List/grid succeed. Other operations return 403 or navigate to denial.
+Expected Persistent State: No master row or mapping changes.
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-07 | Create-only operation matrix
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Each new master effective View plus Create, unused valid data and an existing row.
+1. Open Add, run its remote checks and save the fixture.
+2. Request Edit and post a positive ID with valid mode and token.
+3. Attempt Delete.
+Expected UI: Only Add controls are present for the fixture role.
+Expected Server Response: Add, remote Add checks and insert succeed. Edit, update and delete are denied.
+Expected Persistent State: Exactly the intended insert and allowed create mappings persist.
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-08 | Edit-only operation matrix
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Each new master effective View plus Edit and a row that may change status.
+1. Open Edit, validate unchanged values, change status and submit.
+2. Send Add and an explicit zero-ID Save.
+3. Attempt Delete.
+Expected UI: Edit control and both update buttons appear. Add and Delete are absent.
+Expected Server Response: Edit and update succeed. Add, insert and Delete are denied.
+Expected Persistent State: Only the intended record and permitted association changes persist.
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-09 | Delete-only operation matrix
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Each new master effective View plus Delete, spare rows and any identifiable referenced rows.
+1. Delete an eligible spare row from the grid.
+2. Try the existing dependency conditions applicable to that master.
+3. Request Add and Edit and compare before/after data.
+Expected UI: Only Delete appears. Failed requests show no success.
+Expected Server Response: Successful soft delete returns true. Ineligible deletion follows the existing business restriction or fails after the target check.
+Expected Persistent State: Only eligible rows change. Existing reference behavior is preserved.
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-10 | All actions and save variants
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Each new master with all effective permissions.
+1. Submit empty and invalid forms on both Add and Edit.
+2. Complete Save & Add New, Save & Exit, Update & Continue and Update & Exit.
+3. Verify direct routes have the same authorization.
+Expected UI: Invalid inputs retain the correct form, dropdowns and buttons. Valid submissions reach the intended form or list.
+Expected Server Response: Validation renders without write. Valid saves redirect successfully.
+Expected Persistent State: Only valid submissions persist.
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+
+12-TC-11 | Individual overrides
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Two active Agents sharing States.View and States.Edit and a State fixture.
+1. Compare View Permissions for both.
+2. Set second Agent to Deny States.Edit and Allow Countries.View.
+3. Compare menus, controls, direct routes and restore both overrides to Inherit.
+Expected UI: Only the second Agent changes behavior while overrides apply.
+Expected Server Response: Matching endpoint results follow each effective decision.
+Expected Persistent State: Only intentional fixture changes and allowed writes persist.
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-12 | View as prerequisite
+Preconditions: Disposable fixture and sessions described above.
+Test Data: For each master configure dependent grants and then deny or remove its View in an isolated fixture.
+1. Confirm View removal in effective preview.
+2. Request listing, validators and all write operations directly.
+3. Restore View and repeat without new action grants.
+Expected UI: Child and effective action controls disappear and return together.
+Expected Server Response: No dependent operation is allowed without View.
+Expected Persistent State: No writes occur during the denied attempts.
+Company sub-result:
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-13 | Verbs and alternate routes
+Preconditions: Disposable fixture and sessions described above.
+Test Data: One permitted fixture and one denied Agent with valid tokens.
+1. Call every documented path using its intended verb and then unrelated verbs.
+2. Try conventional optional id segments and alleged conventional aliases of attribute routes.
+3. Compare with the Company inventory in the 11F guide.
+Expected UI: Denied or wrong-verb paths expose no protected UI.
+Expected Server Response: 403 for policy denial and routing 404/405 for unsupported paths or verbs. Valid grid path requires View.
+Expected Persistent State: Unmatched and denied requests make no business changes.
+Company sub-result:
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-14 | Malformed or conflicting identifiers
+Preconditions: Disposable fixture and sessions described above.
+Test Data: A fixture with View, Create and Edit plus an existing row.
+1. Send malformed, negative, zero and overflowing Edit route values, then missing, overflowing and malformed edit form IDs.
+2. Send conflicting mode, duplicate IDs, an optional Save route id plus posted ID and nonexistent/deleted edit targets.
+3. Verify an explicit well-formed zero ID still selects Create.
+Expected UI: Malformed Edit never opens Add and never renders protected field values.
+Expected Server Response: Ambiguity is denied, missing eligible rows give 404, and unrouteable paths give 404.
+Expected Persistent State: No inserts or updates from invalid edit requests.
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-15 | Remote validators and separate tabs
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Open two Edit tabs for different disposable IDs plus a separate Add form. Include a View-only caller.
+1. Call the six named validators on GET and POST using the record fields shown in the inventory.
+2. Verify unchanged, duplicate and changed values in each tab and forged positive IDs from Create-only.
+3. Bypass client validation and submit the duplicate to Save.
+Expected UI: Unchanged valid values pass in their own tab and duplicates display field errors.
+Expected Server Response: Exact Create/Edit enforced before duplicate queries. Missing/nonexistent edit target or invalid parent fails.
+Expected Persistent State: Duplicates and rejected requests cause no write.
+Country name sub-result:
+Country code sub-result:
+State name sub-result:
+State code sub-result:
+Insurance Type name sub-result:
+Lead Status name sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+
+12-TC-16 | State country lookup without Countries.View
+Preconditions: Disposable fixture and sessions described above.
+Test Data: States.View and States.Edit Agent with two active countries, an inactive country and duplicate State values across parents.
+1. Edit State with a permitted parent and validate uniqueness within each country.
+2. Submit an invalid state field to test Country repopulation.
+3. Send invalid, deleted and inactive parent IDs to each validator and Save. Request /Countries.
+Expected UI: Country labels and choices remain available within State, with no Country management link.
+Expected Server Response: Selected parent must be active in the tenant. Duplicate rules use the selected country and the current State ID.
+Expected Persistent State: Only the authorized valid State changes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-17 | Insurance Type templates, icons and associations
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Create/Edit Insurance Type fixture without Companies.View, and at least two companies in different eligibility states.
+1. Save a catalog template and icon with active Company associations.
+2. Submit invalid icon/template and a duplicate active specialized form template.
+3. Try a malformed, inactive, deleted or foreign Company ID and replay a valid save from an unauthorized session.
+Expected UI: Authorized selection and validation redisplay work. Company management is unavailable.
+Expected Server Response: Invalid inputs fail field validation. Denied session gets 403 before mappings are read or written.
+Expected Persistent State: Only permitted mapping changes persist. No Company record changes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-18 | Business lookup regressions
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Authorized Customer, Lead, import and dashboard users, saved inactive-type policy and referenced Lead Status.
+1. Open customer country/state selections and existing policy while its type is inactive.
+2. Open lead forms, exercise authorized status lookups and compare existing dependency behavior.
+3. Open existing import and dashboard lookups without master View.
+Expected UI: Existing labels and dropdowns are still available in authorized business screens.
+Expected Server Response: Unconverted endpoints retain the same access and response shapes.
+Expected Persistent State: No unintended master, lead or policy writes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-19 | Grid controls across redraws
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Each master has View-only, Edit-only-with-View, Delete-only-with-View and all-actions Agents.
+1. Inspect initial rows then sort, page, search, redraw and expand a responsive row.
+2. Remove or corrupt the grid capability metadata in local developer tools.
+3. Try direct row actions separately from the rendered controls.
+Expected UI: Allowed buttons appear independently. A grid with no permissions has empty action cells.
+Expected Server Response: Redraws still require View. Rendered flags have no effect on authorization.
+Expected Persistent State: No records change in this rendering case.
+Company sub-result:
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-20 | Antiforgery and rejected deletion
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Use authorized and denied Agents with known valid and invalid cookies/tokens.
+1. Send each Save and DELETE with missing and invalid tokens while otherwise authorized.
+2. Repeat with a valid token lacking the selected permission.
+3. Inspect the grid after a rejected Delete.
+Expected UI: No success notice. A rejected Delete does not remove the eligible row from a still-authorized listing.
+Expected Server Response: 400 for token failures and 403 when a valid-token operation is forbidden.
+Expected Persistent State: All original rows and mappings remain.
+Company sub-result:
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+
+12-TC-21 | Permission revocation during open work
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Open forms and grids for Agents with View, Edit and Delete.
+1. Revoke Edit and Delete while the screens remain open, then submit and click Delete.
+2. Revoke View and trigger another grid request or stale delete.
+3. Reload navigation and compare with the preview.
+Expected UI: No mutation success. View loss clears inaccessible rows and new navigation omits the child.
+Expected Server Response: Next requests use the committed decision and return denial.
+Expected Persistent State: No stale form or grid writes.
+Company sub-result:
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-22 | Cross-agency data and decisions
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Two agencies with matching local IDs and different grants.
+1. Repeat list, validation, edit and delete in both sessions.
+2. Try a foreign-only key and altered posted identity values.
+3. Compare tenant-local traces and SQL snapshots independently.
+Expected UI: Each session sees its own data and actions.
+Expected Server Response: Current tenant and caller drive target selection and permissions.
+Expected Persistent State: No cross-agency row or mapping changes.
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-23 | Expired sessions and lookup failure
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Disposable isolated environment with controlled permission-store failure and an expired cookie.
+1. Expire the cookie and try each page and AJAX endpoint group.
+2. Inject a permission resolution failure in the disposable environment.
+3. Visit Access Denied/error pages and verify controls never reappear on failure.
+Expected UI: No redirect loop, false success or stale access.
+Expected Server Response: AJAX returns 401 or 503 as applicable and no protected payload. Navigation follows existing failure behavior.
+Expected Persistent State: No changes to master or permission state.
+Company sub-result:
+Country sub-result:
+State sub-result:
+Insurance Type sub-result:
+Lead Status sub-result:
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-24 | Cache and request scope
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Permission cache Disabled baseline and separately authorized isolated Memory fixture.
+1. Trace current-user resolution across layout, Razor and grid projection.
+2. Repeat for a larger page, then compare a separate grid request and an invalidated grant.
+3. Repeat only in the isolated Memory fixture and restore Disabled.
+Expected UI: Menu and grid flags agree in both fixtures.
+Expected Server Response: One current-user snapshot per request and no per-row or per-link repository resolution.
+Expected Persistent State: Queries do not change role, assignment or override rows.
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+12-TC-25 | Company and unrelated regressions
+Preconditions: Disposable fixture and sessions described above.
+Test Data: Original role fixtures covering Company, Roles, Sub Users, Settings, dashboard, onboarding, account and legacy grids.
+1. Run Company pilot operations and compare with the 11F guide.
+2. Open the remaining workflows under their original roles and exercise existing listings.
+3. Record earlier Phase 11 evidence separately from this run.
+Expected UI: Company menu and operations and all unrelated links retain intended behavior.
+Expected Server Response: Original permissions and response shapes continue to apply.
+Expected Persistent State: No unintended role, employee, account or business data changes.
+Actual Result:
+Status: NOT EXECUTED
+Remarks: Requires a browser or isolated SQL fixture.
+
+
+Verification record
+===================
+Phase 12 runtime matrix: 25 cases, 0 PASS, 0 FAIL, 25 NOT EXECUTED.
+The solution built successfully with 0 warnings and 0 errors. Command from InsureSys.WebApp:
+dotnet build Insurancesys.web.sln --disable-build-servers -m:1 -v:minimal -p:UseSharedCompilation=false
+The verification shell used DOTNET_CLI_TELEMETRY_OPTOUT=1 and MSBUILDUSESERVER=0 to avoid restricted Windows registry and build-server access. The web application was not started.
+
+A disposable console fixture passed 112 assertions against the compiled identifier helper and controller metadata, covering valid create/edit, malformed or inconsistent identifiers, both DELETE identifier forms, expected HTTP-method attributes, cookie roles, View/Delete attributes and antiforgery. This does not exercise live effective permissions or tenant SQL. A Node fixture passed the protected action and remote-failure scenarios against the source and minified bridge. All five source/minified script pairs parsed successfully and matched bundleconfig.json. Sidebar wiring and all 25 case records were checked in source. The build regenerated only the shared bridge and four expected page scripts. The full browser listing lifecycle and deployment scenarios remain unexecuted.
+
+Phase 11G remains 27 NOT EXECUTED. The existing Phase 10.1 concurrency and Phase 11 cache freshness, browser, tenant isolation and authorization records remain pending. Keep the permission cache Disabled until the relevant runtime checks are complete. This phase changes application source and client assets. It requires no new package, catalogue code, cache configuration, SQL script or migration.
+
+Changed files by component
+==========================
+- Architecture.md and this physical verification guide.
+- InsureSys.WebApp/Authorization/TenantMasterOperation.cs and the Country, State, InsuranceType and LeadStatus controllers.
+- The four master view models, their corresponding list and Add/Edit Razor views under Views/Masters, and Views/Shared/_Layout.cshtml.
+- InsuranceSys.Domain/Constants.cs for role, assignment, permission preview and customization coverage notices.
+- IDropDownBinderService.cs, IInsuranceTypeService.cs, ILeadStatusService.cs, the associated dropdown and master repositories and the Insurance Type EF concurrency metadata.
+- The shared _gridPermissionBridge.js and the four page JavaScript sources and their generated .min.js counterparts.
+- tests/listing-grid.html for protected action rendering.

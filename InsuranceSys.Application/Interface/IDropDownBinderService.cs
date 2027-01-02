@@ -11,7 +11,7 @@ namespace InsuranceSys.Application.Interface
     {
         Task<List<DropdownItemDto>> GetCompanyMappedWithInsuranceType(int policyTypeID);
         Task<List<DropdownItemDto>> GetInsuranceTypeDropdownAsync();
-        Task<List<DropdownItemDto>> GetCompanyDropdownAsync();
+        Task<List<DropdownItemDto>> GetCompanyDropdownAsync(int? agencyId = null);
         Task<List<DropdownItemDto>> GetLeadStatusDropdownAsync();
         Task<List<DropdownItemDto>> GetCountryDropdownAsync();
         Task<List<DropdownItemDto>> GetStateDropdownByCountryAsync(int countryID);

@@ -30,7 +30,7 @@ namespace InsuranceSys.Infrastructure.Repositories
         {
             return await _dbcontext.GetDataSetAsync(paramCollections, CommandType.StoredProcedure, "InsuranceTypeMaster_GetAll");
         }
-        public async Task<InsuranceTypeEntity?> GetByIdAsync(int InsuranceTypeId)
+        public async Task<InsuranceTypeEntity?> GetByIdAsync(int InsuranceTypeId, int? agencyId = null, bool includeAssociations = true)
         {
             #region Old
             //using var _efdbcontext = await CreateContextAsync();
@@ -54,16 +54,19 @@ namespace InsuranceSys.Infrastructure.Repositories
             {
                 // Fetch Insurance Type
                 var insuranceType = await context.EFInsuranceTypes
-                    .AsNoTracking()  // ✅ Read-only operation
-                    .FirstOrDefaultAsync(c => c.InsuranceTypeId == InsuranceTypeId);
+                    .AsNoTracking()  // ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ Read-only operation
+                    .FirstOrDefaultAsync(c => c.InsuranceTypeId == InsuranceTypeId
+                        && (!agencyId.HasValue || (!c.IsDeleted
+                            && (c.AgencyID == null || c.AgencyID <= 0 || c.AgencyID == agencyId))));
 
-                if (insuranceType == null)
+                if (insuranceType == null || !includeAssociations)
                     return null;
 
                 // Fetch associated company IDs
                 var companyIds = await context.EFMappingCompanyInsuranceType
-                    .AsNoTracking()  // ✅ Read-only operation
-                    .Where(m => m.InsuranceTypeId == InsuranceTypeId && m.IsActive == true)
+                    .AsNoTracking()  // ÃƒÆ’Ã‚Â¢Ãƒâ€¦Ã¢â‚¬Å“ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ Read-only operation
+                    .Where(m => m.InsuranceTypeId == InsuranceTypeId && m.IsActive
+                        && (!agencyId.HasValue || m.AgencyID == null || m.AgencyID <= 0 || m.AgencyID == agencyId))
                     .Select(m => m.CompanyID.ToString())
                     .ToListAsync();
 
@@ -155,7 +158,7 @@ namespace InsuranceSys.Infrastructure.Repositories
         /// <summary>
         /// Updates the insurance type. The stored AgencyID is kept and copied onto each new mapping row.
         /// </summary>
-        public async Task<int> UpdateAsync(InsuranceTypeEntity insuranceType)
+        public async Task<int> UpdateAsync(InsuranceTypeEntity insuranceType, int? agencyId = null)
         {
             #region Old
             //using var _efdbcontext = await CreateContextAsync();
@@ -218,9 +221,16 @@ namespace InsuranceSys.Infrastructure.Repositories
 
             return await ExecuteWriteAsync(async context =>
             {
-                // Fetch current mappings from the DB
+                var storedType = await context.EFInsuranceTypes.FirstOrDefaultAsync(type =>
+                    type.InsuranceTypeId == insuranceType.InsuranceTypeId && !type.IsDeleted
+                    && type.AgencyID == insuranceType.AgencyID);
+                if (storedType is null)
+                    return 0;
+
+                // Update the master and mappings together in the existing SaveChanges transaction.
                 var existingMappings = await context.EFMappingCompanyInsuranceType
-                    .Where(m => m.InsuranceTypeId == insuranceType.InsuranceTypeId)
+                    .Where(m => m.InsuranceTypeId == insuranceType.InsuranceTypeId
+                        && (!agencyId.HasValue || m.AgencyID == null || m.AgencyID <= 0 || m.AgencyID == agencyId))
                     .ToListAsync();
 
                 // Parse the new set of company IDs from AssociationWithCompanyIDs
@@ -234,10 +244,6 @@ namespace InsuranceSys.Infrastructure.Repositories
                     }
                 }
 
-                var storedAgencyId = await context.EFInsuranceTypes.AsNoTracking()
-                    .Where(t => t.InsuranceTypeId == insuranceType.InsuranceTypeId)
-                    .Select(t => t.AgencyID)
-                    .FirstOrDefaultAsync();
                 var now = DateTime.UtcNow;
 
                 // Handle existing mappings
@@ -273,15 +279,17 @@ namespace InsuranceSys.Infrastructure.Repositories
                     IsActive = true,
                     CreatedOn = now,
                     UpdatedOn = now,
-                    AgencyID = storedAgencyId
+                    AgencyID = storedType.AgencyID
                 }).ToList();
 
                 if (newMappings.Any())
                     await context.EFMappingCompanyInsuranceType.AddRangeAsync(newMappings);
 
-                insuranceType.AgencyID = storedAgencyId;
-                insuranceType.UpdatedOn = now;
-                context.EFInsuranceTypes.Update(insuranceType);
+                storedType.InsuranceType = insuranceType.InsuranceType;
+                storedType.InsuranceTypeCode = insuranceType.InsuranceTypeCode;
+                storedType.IconClass = insuranceType.IconClass;
+                storedType.IsActive = insuranceType.IsActive;
+                storedType.UpdatedOn = now;
 
                 return await context.SaveChangesAsync();
             });
@@ -338,18 +346,14 @@ namespace InsuranceSys.Infrastructure.Repositories
                 return await context.SaveChangesAsync();
             });
         }
-        public async Task<bool> FindByNameAsync(string InsuranceType)
+        public async Task<bool> FindByNameAsync(string InsuranceType, int? excludeId = null)
         {
-            #region Old
-            //using var _efdbcontext = await CreateContextAsync();
-            //return await _efdbcontext.EFInsuranceTypes.AnyAsync(c => c.InsuranceType == InsuranceType && !c.IsDeleted); 
-            #endregion
-
             return await ExecuteReadAsync(async context =>
             {
                 return await context.EFInsuranceTypes
                     .AsNoTracking()
-                    .AnyAsync(c => c.InsuranceType == InsuranceType && !c.IsDeleted);
+                    .AnyAsync(c => c.InsuranceType == InsuranceType && !c.IsDeleted
+                        && (!excludeId.HasValue || c.InsuranceTypeId != excludeId.Value));
             });
         }
 

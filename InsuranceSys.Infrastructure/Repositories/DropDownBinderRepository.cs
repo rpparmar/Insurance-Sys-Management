@@ -20,7 +20,7 @@ namespace InsuranceSys.Infrastructure.Repositories
             ) : base(contextProvider)
         {            
         }
-        public async Task<List<DropdownItemDto>> GetCompanyDropdownAsync()
+        public async Task<List<DropdownItemDto>> GetCompanyDropdownAsync(int? agencyId = null)
         {
             //using var _efdbcontext = await CreateContextAsync();
             //return await _efdbcontext.EFCompanies
@@ -39,7 +39,8 @@ namespace InsuranceSys.Infrastructure.Repositories
                 // AsNoTracking for read operations (better performance)
                 return await context.EFCompanies
                 .AsNoTracking()
-                .Where(c => c.IsActive && !c.IsDeleted)
+                .Where(c => c.IsActive && !c.IsDeleted
+                    && (!agencyId.HasValue || c.AgencyID == null || c.AgencyID <= 0 || c.AgencyID == agencyId))
                 .OrderBy(c => c.CompanyName)
                 .Select(c => new DropdownItemDto
                 {

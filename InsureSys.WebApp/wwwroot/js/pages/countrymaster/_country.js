@@ -26,17 +26,41 @@ const countryColumnsConfig = [
         bSortable: false,
         width: "170px",
         className: "text-center",
-        render: function (data, type, full) {
-            const countryId = parseInt(full.CountryID, 10);
-            return '<a href="/Countries/Edit/' + countryId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3"><i class="flaticon-edit"></i></a>' +
-                '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger" onclick="DeleteConfirmationWithTypeDelete(' + countryId + ',\'Country\',\'Country\')"><i class="flaticon-delete"></i></a>';
+        render: function (data, type, row) {
+            const id = Number(row.CountryID);
+            if (!window.InsGridPermissions || !Number.isSafeInteger(id) || id <= 0) {
+                return "";
+            }
+
+            return InsGridPermissions.renderActions("#dt_country", row, {
+                edit: function () {
+                    return InsGridPermissions.buildEditLink("/Countries/Edit/" + encodeURIComponent(id), "Edit");
+                },
+                delete: function () {
+                    return '<button type="button" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger js-protected-country-delete" data-id="' +
+                        InsGridPermissions.encodeText(id) + '" title="Delete" aria-label="Delete"><i class="flaticon-delete"></i></button>';
+                }
+            });
         }
     }
 ];
 
 $(function () {
+    if (globalvar.IsformView && window.InsGridPermissions) {
+        InsGridPermissions.bindMasterRemoteValidation("#frmCountryMaster");
+    }
+
     if (!globalvar.IsformView) {
         initCountryDataTable();
+        $(document).on("click", ".js-protected-country-delete", function () {
+            InsGridPermissions.deleteRow({
+                tableSelector: "#dt_country",
+                id: Number($(this).attr("data-id")),
+                controllerName: "Country",
+                recordLabel: "Country",
+                recheckViewOnForbidden: true
+            });
+        });
     }
     if (parseInt(globalvar.rowsaffected) > 0) {
         toastr.success(globalvar.tostarMsg);
@@ -51,6 +75,7 @@ function initCountryDataTable() {
         tableId: "#dt_country",
         url: globalvar.listingURL,
         columns: countryColumnsConfig,
-        extraParams: [{ name: "searchText", value: $("#txtSearch").val() }]
+        extraParams: [{ name: "searchText", value: $("#txtSearch").val() }],
+        permissionGrid: true
     });
 }

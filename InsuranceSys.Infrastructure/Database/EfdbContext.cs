@@ -122,6 +122,7 @@ namespace InsuranceSys.Infrastructure.Database
             modelBuilder.Entity<InsuranceTypeEntity>(entity =>
             {
                 entity.ToTable("InsuranceTypeMaster");
+                entity.Property(e => e.IsDeleted).IsConcurrencyToken();
                 entity.Property(e => e.InsuranceTypeCode).HasMaxLength(64);
                 entity.Property(e => e.IconClass).HasMaxLength(128);
             });

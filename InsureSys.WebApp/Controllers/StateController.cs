@@ -1,169 +1,196 @@
 using AutoMapper;
+using Insurancesys.web.Authorization;
 using Insurancesys.web.Helper;
 using Insurancesys.web.Models;
 using InsuranceSys.Application;
+using InsuranceSys.Application.Constants;
 using InsuranceSys.Application.DTO;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain;
 using InsuranceSys.Domain.Entities;
+using InsuranceSys.Domain.Permissions;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
-namespace Insurancesys.web.Controllers
+namespace Insurancesys.web.Controllers;
+
+/// <summary>Manages state records in the caller's tenant.</summary>
+[Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = CompanyMasterConstants.TenantCompanyRoles)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public class StateController(
+    IStateService stateService,
+    IMapper mapper,
+    PermissionOperationAuthorizer operationAuthorizer,
+    ICountryService countryService,
+    IDropDownBinderService dropDownBinderService) : Controller
 {
-    [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme, Roles = "SuperAdmin,AgencyAdmin")]
-    public class StateController : Controller
+    private const string FormView = "../Masters/State/AddEditState";
+
+    /// <summary>Opens the management listing.</summary>
+    [HttpGet("States")]
+    [RequirePermission(Permissions.States.View)]
+    public IActionResult StateList() => View("../Masters/State/StateList");
+
+    /// <summary>Returns one authorized grid page and its totals.</summary>
+    [HttpPost]
+    [RequirePermission(Permissions.States.View)]
+    public async Task<IActionResult> GetData()
     {
-        private readonly IStateService _stateService;
-        private readonly IDropDownBinderService _dropDownBinderService;
-        private readonly IMapper _mapper;
+        var result = await DataTableHelper.BuildGridResponseAsync(Request, stateService.GetAllAsync);
+        return Json(result);
+    }
 
-        public StateController(IStateService stateService, IDropDownBinderService dropDownBinderService, IMapper mapper)
+    /// <summary>Opens the authorized Add or Edit form.</summary>
+    [HttpGet("States/Add")]
+    [HttpGet("States/Edit/{id}")]
+    [RequirePermission(Permissions.States.View)]
+    public async Task<IActionResult> AddEditState()
+    {
+        var id = TenantMasterOperation.ReadFormRouteId(Request, nameof(StateViewModel.StateID));
+        if (await AuthorizeOperationAsync(id) is { } denied)
+            return denied;
+
+        var model = new StateViewModel { IsActive = true };
+        if (id > 0)
         {
-            _stateService = stateService;
-            _dropDownBinderService = dropDownBinderService;
-            _mapper = mapper;
+            var existing = await LoadEligibleAsync(id.Value);
+            if (existing is null)
+                return NotFound();
+
+            model = mapper.Map<StateViewModel>(existing);
+            model.IsEditMode = true;
         }
 
-        [Route("States")]
-        public IActionResult StateList()
+        model.CountrySelectList = await GetCountryListAsync(model.CountryID);
+        return View(FormView, model);
+    }
+
+    /// <summary>Validates and saves the requested create or edit operation.</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequirePermission(Permissions.States.View)]
+    public async Task<IActionResult> SaveState([FromForm] StateViewModel model, [FromForm] bool saveAndExit = true)
+    {
+        var id = TenantMasterOperation.ReadSaveId(Request, ModelState, nameof(model.StateID), model.StateID, model.IsEditMode);
+        if (await AuthorizeOperationAsync(id) is { } denied)
+            return denied;
+
+        var isEdit = id > 0;
+        var existing = isEdit ? await LoadEligibleAsync(id!.Value) : null;
+        if (isEdit && existing is null)
+            return NotFound();
+
+        model.IsEditMode = isEdit;
+        var countryId = TenantMasterOperation.ReadRemoteId(Request, nameof(StateViewModel.CountryID));
+        if (countryId is not > 0 || countryId != model.CountryID
+            || (await countryService.GetByIdAsync(countryId.Value))?.IsActive != true)
+            ModelState.AddModelError(nameof(model.CountryID), "Select an active country.");
+        if (ModelState.IsValid)
         {
-            return View("../Masters/State/StateList");
+            if (await stateService.FindByNameAsync(model.CountryID, model.StateName, existing?.StateID))
+                ModelState.AddModelError(nameof(model.StateName), "State name is already in use for the selected country.");
+            if (await stateService.FindByCodeAsync(model.CountryID, model.StateCode, existing?.StateID))
+                ModelState.AddModelError(nameof(model.StateCode), "State code is already in use for the selected country.");
         }
 
-        [HttpPost]
-        public async Task<IActionResult> GetData()
+        if (!ModelState.IsValid)
         {
-            var result = await DataTableHelper.BuildGridResponseAsync(Request, _stateService.GetAllAsync);
-            return Json(result);
-        }
-
-        [HttpGet("States/Add")]
-        [HttpGet("States/Edit/{id}")]
-        public async Task<IActionResult> AddEditState(string id = "")
-        {
-            StateViewModel model = new();
-            if (!string.IsNullOrEmpty(id))
-            {
-                if (int.TryParse(id, out int stateId) && stateId > 0)
-                {
-                    var dto = await _stateService.GetByIdAsync(stateId);
-                    if (dto != null)
-                    {
-                        model = _mapper.Map<StateViewModel>(dto);
-                        model.IsEditMode = true;
-                        HttpContext.Session.SetString("Original_StateName", model.StateName);
-                        HttpContext.Session.SetString("Original_StateCode", model.StateCode);
-                    }
-                    else
-                    {
-                        SetTempDataForNoRecord();
-                        return RedirectToAction(nameof(StateList));
-                    }
-                }
-                else
-                {
-                    SetTempDataForNoRecord();
-                    return RedirectToAction(nameof(StateList));
-                }
-            }
-            else
-            {
-                model.IsEditMode = false;
-                model.IsActive = true;
-                HttpContext.Session.SetString("Original_StateName", string.Empty);
-                HttpContext.Session.SetString("Original_StateCode", string.Empty);
-            }
-
             model.CountrySelectList = await GetCountryListAsync(model.CountryID);
-            return View("../Masters/State/AddEditState", model);
+            return View(FormView, model);
         }
 
-        [HttpPost]
-        public async Task<IActionResult> SaveState(StateViewModel model, bool saveAndExit = true)
+        var record = existing ?? new StateEntity();
+        record.CountryID = model.CountryID;
+        record.StateName = model.StateName;
+        record.StateCode = model.StateCode;
+        record.IsActive = model.IsActive;
+        var rowsAffected = isEdit ? await stateService.UpdateAsync(record) : await stateService.AddAsync(record);
+        TempData["RowsAffected"] = rowsAffected;
+        TempData["Message"] = isEdit
+            ? (rowsAffected > 0 ? Constants.SuccessMessages.MsgUpdateSuccess : Constants.ErrorMessages.MsgUpdateFailure)
+            : (rowsAffected > 0 ? Constants.SuccessMessages.MsgInsertSuccess : Constants.ErrorMessages.MsgInsertFailure);
+
+        if (saveAndExit)
+            return RedirectToAction(nameof(StateList));
+
+        return isEdit
+            ? RedirectToAction(nameof(AddEditState), new { id })
+            : RedirectToAction(nameof(AddEditState));
+    }
+
+    /// <summary>Soft-deletes an eligible record in the current tenant.</summary>
+    [HttpDelete]
+    [ValidateAntiForgeryToken]
+    [RequirePermission(Permissions.States.Delete)]
+    public async Task<IActionResult> Delete(int id)
+    {
+        if (!ModelState.IsValid || !TenantMasterOperation.IsValidDeleteId(Request, id) || await LoadEligibleAsync(id) is null)
+            return NotFound();
+
+        return await stateService.DeleteAsync(id) > 0 ? Json(true) : Conflict();
+    }
+
+    /// <summary>Checks whether the state name is available for the selected operation.</summary>
+    [AcceptVerbs("Get", "Post")]
+    [RequirePermission(Permissions.States.View)]
+    public async Task<IActionResult> IsStateNameExist(string StateName = "")
+    {
+        var id = TenantMasterOperation.ReadRemoteId(Request, nameof(StateViewModel.StateID));
+        if (await AuthorizeOperationAsync(id) is { } denied)
+            return denied;
+
+        if (id > 0 && await LoadEligibleAsync(id.Value) is null)
+            return NotFound();
+
+        var countryId = TenantMasterOperation.ReadRemoteId(Request, nameof(StateViewModel.CountryID));
+        if (countryId is not > 0 || (await countryService.GetByIdAsync(countryId.Value))?.IsActive != true)
+            return BadRequest();
+
+        var duplicate = await stateService.FindByNameAsync(countryId.Value, StateName, id > 0 ? id : null);
+        return duplicate ? Json("State name is already in use for the selected country.") : Json(true);
+    }
+
+    /// <summary>Checks whether the state code is available for the selected operation.</summary>
+    [AcceptVerbs("Get", "Post")]
+    [RequirePermission(Permissions.States.View)]
+    public async Task<IActionResult> IsStateCodeExist(string StateCode = "")
+    {
+        var id = TenantMasterOperation.ReadRemoteId(Request, nameof(StateViewModel.StateID));
+        if (await AuthorizeOperationAsync(id) is { } denied)
+            return denied;
+
+        if (id > 0 && await LoadEligibleAsync(id.Value) is null)
+            return NotFound();
+
+        var countryId = TenantMasterOperation.ReadRemoteId(Request, nameof(StateViewModel.CountryID));
+        if (countryId is not > 0 || (await countryService.GetByIdAsync(countryId.Value))?.IsActive != true)
+            return BadRequest();
+
+        var duplicate = await stateService.FindByCodeAsync(countryId.Value, StateCode, id > 0 ? id : null);
+        return duplicate ? Json("State code is already in use for the selected country.") : Json(true);
+    }
+
+    private Task<IActionResult?> AuthorizeOperationAsync(int? id) =>
+        TenantMasterOperation.AuthorizeAsync(this, operationAuthorizer, id, Permissions.States.Create, Permissions.States.Edit);
+
+    private async Task<StateEntity?> LoadEligibleAsync(int id)
+    {
+        var record = await stateService.GetByIdAsync(id);
+        return record is { IsDeleted: false }
+            ? record
+            : null;
+    }
+
+    private async Task<List<SelectListItem>> GetCountryListAsync(int selectedCountryId = 0)
+    {
+        List<DropdownItemDto> countries = await dropDownBinderService.GetCountryDropdownAsync();
+        return countries.Select(x => new SelectListItem
         {
-            if (!ModelState.IsValid)
-            {
-                model.CountrySelectList = await GetCountryListAsync(model.CountryID);
-                return View("../Masters/State/AddEditState", model);
-            }
-
-            var entity = _mapper.Map<StateEntity>(model);
-            int rowsAffected;
-            if (model.IsEditMode)
-            {
-                rowsAffected = await _stateService.UpdateAsync(entity);
-                TempData["Message"] = rowsAffected > 0 ? Constants.SuccessMessages.MsgUpdateSuccess : Constants.ErrorMessages.MsgUpdateFailure;
-            }
-            else
-            {
-                rowsAffected = await _stateService.AddAsync(entity);
-                TempData["Message"] = rowsAffected > 0 ? Constants.SuccessMessages.MsgInsertSuccess : Constants.ErrorMessages.MsgInsertFailure;
-            }
-
-            TempData["RowsAffected"] = rowsAffected;
-            if (saveAndExit)
-            {
-                return RedirectToAction(nameof(StateList));
-            }
-
-            return model.IsEditMode
-                ? RedirectToAction(nameof(AddEditState), new RouteValueDictionary(new { id = model.StateID }))
-                : RedirectToAction(nameof(AddEditState));
-        }
-
-        [HttpDelete]
-        public async Task<IActionResult> Delete(int id)
-        {
-            bool status = Convert.ToBoolean(await _stateService.DeleteAsync(id));
-            return new JsonResult(status);
-        }
-
-        [AcceptVerbs("Get", "Post")]
-        public async Task<IActionResult> IsStateNameExist(int CountryID, string StateName = "")
-        {
-            string original = HttpContext.Session.GetString("Original_StateName") ?? string.Empty;
-            bool isEditMode = !string.IsNullOrEmpty(original);
-            bool isExist = await _stateService.FindByNameAsync(CountryID, StateName);
-
-            if (isEditMode && !string.Equals(original, StateName, StringComparison.OrdinalIgnoreCase) && isExist)
-                return Json($"State name '{StateName}' is already in use for selected country.");
-            if (!isEditMode && isExist)
-                return Json($"State name '{StateName}' is already in use for selected country.");
-            return Json(true);
-        }
-
-        [AcceptVerbs("Get", "Post")]
-        public async Task<IActionResult> IsStateCodeExist(int CountryID, string StateCode = "")
-        {
-            string original = HttpContext.Session.GetString("Original_StateCode") ?? string.Empty;
-            bool isEditMode = !string.IsNullOrEmpty(original);
-            bool isExist = await _stateService.FindByCodeAsync(CountryID, StateCode);
-
-            if (isEditMode && !string.Equals(original, StateCode, StringComparison.OrdinalIgnoreCase) && isExist)
-                return Json($"State code '{StateCode}' is already in use for selected country.");
-            if (!isEditMode && isExist)
-                return Json($"State code '{StateCode}' is already in use for selected country.");
-            return Json(true);
-        }
-
-        private async Task<List<SelectListItem>> GetCountryListAsync(int selectedCountryId = 0)
-        {
-            List<DropdownItemDto> countries = await _dropDownBinderService.GetCountryDropdownAsync();
-            return countries.Select(x => new SelectListItem
-            {
-                Value = x.Value,
-                Text = x.Text,
-                Selected = x.Value == selectedCountryId.ToString()
-            }).ToList();
-        }
-
-        private void SetTempDataForNoRecord()
-        {
-            TempData["RowsAffected"] = 0;
-            TempData["Message"] = Constants.AlertMessages.MsgNoRecords;
-        }
+            Value = x.Value,
+            Text = x.Text,
+            Selected = x.Value == selectedCountryId.ToString()
+        }).ToList();
     }
 }

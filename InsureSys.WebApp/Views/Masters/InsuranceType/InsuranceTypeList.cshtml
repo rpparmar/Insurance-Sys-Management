@@ -1,4 +1,9 @@
-﻿@using InsuranceSys.Domain
+@using InsuranceSys.Domain.Permissions
+@inject InsuranceSys.Application.Interface.IPageGridCapabilityProjector GridCapabilities
+@{
+    var gridCapabilities = await GridCapabilities.ProjectAsync(Permissions.InsuranceTypes.Edit, Permissions.InsuranceTypes.Delete);
+}
+@using InsuranceSys.Domain
 @section Styles {
     <link href="~/assets/plugins/custom/datatables/datatables.bundle.min.css" rel="stylesheet" type="text/css" />
     <link href="~/css/custom-datatable.css" rel="stylesheet" type="text/css" />
@@ -33,7 +38,7 @@
             </div>
             <div class="card-toolbar">
                 <!--begin::Button-->
-                <a asp-controller="InsuranceType" asp-action="AddEditInsuranceType" class="btn btn-primary font-weight-bolder">
+                <a asp-controller="InsuranceType" asp-action="AddEditInsuranceType" ins-permission="@Permissions.InsuranceTypes.Create" class="btn btn-primary font-weight-bolder">
                     <i class="fas fa-plus icon-sm"></i>
                     Add Insurance Type
                 </a>
@@ -69,7 +74,8 @@
                 <div class="theme-default-table-wrapper dt-listing-host is-loading" aria-busy="true">
                     @await Html.PartialAsync("_ListingLoadingOverlay")
                     <!--begin: Datatable-->
-                    <table class="table table-separate table-head-custom table-checkable" id="dt_insurancetype">
+                    <table class="table table-separate table-head-custom table-checkable" id="dt_insurancetype"
+                           @Insurancesys.web.Helper.GridPermissionHtml.Attributes(gridCapabilities)>
                         <thead>
                             <tr>
                                 <th>Type Of Insurance</th>
@@ -91,7 +97,10 @@
 </div>
 <!--end::Entry-->
 @section Scripts {
+    @Html.AntiForgeryToken()
+    @await Html.PartialAsync("_GridPermissionProjection", gridCapabilities, new ViewDataDictionary(ViewData) { ["GridSelector"] = "#dt_insurancetype" })
     @await Html.PartialAsync("_DataTableEssentials")
+    <script src="~/js/_gridPermissionBridge.min.js" asp-append-version="true"></script>
     <script type="text/javascript">
         var globalvar = {
             listingURL: "@Html.Raw(Url.Action("GetData", "InsuranceType"))",

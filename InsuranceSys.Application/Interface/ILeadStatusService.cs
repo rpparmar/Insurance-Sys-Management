@@ -1,4 +1,4 @@
-﻿using InsuranceSys.Domain.Entities;
+using InsuranceSys.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -17,6 +17,6 @@ namespace InsuranceSys.Application.Interface
         Task<int> UpdateAsync(LeadStatusEntity model);
         Task<int> DeleteAsync(int LeadStatusID);
         Task<int> UpdateStatusAsync(int LeadStatusID, bool status);
-        Task<bool> FindByNameAsync(string LeadStatus);
+        Task<bool> FindByNameAsync(string LeadStatus, int? excludeId = null);
     }
 }

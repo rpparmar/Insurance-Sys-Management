@@ -46,9 +46,14 @@ namespace InsuranceSys.Infrastructure.Repositories
         {
             return await ExecuteWriteAsync(async context =>
             {
-                model.UpdatedOn = DateTime.UtcNow;
-                context.EFCountries.Update(model);
-                return await context.SaveChangesAsync();
+                var now = DateTime.UtcNow;
+                return await context.EFCountries
+                    .Where(row => row.CountryID == model.CountryID && !row.IsDeleted)
+                    .ExecuteUpdateAsync(update => update
+                        .SetProperty(row => row.CountryName, model.CountryName)
+                        .SetProperty(row => row.CountryCode, model.CountryCode)
+                        .SetProperty(row => row.IsActive, model.IsActive)
+                        .SetProperty(row => row.UpdatedOn, now));
             });
         }
 

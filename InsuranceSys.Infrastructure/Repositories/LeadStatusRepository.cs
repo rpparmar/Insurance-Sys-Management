@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using InsuranceSys.Application.Interface;
 using InsuranceSys.Domain.Entities;
 using InsuranceSys.Infrastructure.Database;
@@ -61,26 +61,20 @@ namespace InsuranceSys.Infrastructure.Repositories
                 return await context.SaveChangesAsync();
             });
         }
-        public async Task<int> UpdateAsync(LeadStatusEntity leadstatus)
+        public async Task<int> UpdateAsync(LeadStatusEntity model)
         {
-            #region Old
-            //using var _efdbcontext = await CreateContextAsync();
-            //leadstatus.UpdatedOn = DateTime.UtcNow;
-            //_efdbcontext.EFLeadStatus.Update(leadstatus);
-            //return await _efdbcontext.SaveChangesAsync(); 
-            #endregion
-
             return await ExecuteWriteAsync(async context =>
             {
-                leadstatus.AgencyID = await context.EFLeadStatus.AsNoTracking()
-                    .Where(c => c.LeadStatusID == leadstatus.LeadStatusID)
-                    .Select(c => c.AgencyID)
-                    .FirstOrDefaultAsync();
-                leadstatus.UpdatedOn = DateTime.UtcNow;
-                context.EFLeadStatus.Update(leadstatus);
-                return await context.SaveChangesAsync();
+                var now = DateTime.UtcNow;
+                return await context.EFLeadStatus
+                    .Where(row => row.LeadStatusID == model.LeadStatusID && !row.IsDeleted && row.AgencyID == model.AgencyID)
+                    .ExecuteUpdateAsync(update => update
+                        .SetProperty(row => row.LeadStatus, model.LeadStatus)
+                        .SetProperty(row => row.IsActive, model.IsActive)
+                        .SetProperty(row => row.UpdatedOn, now));
             });
         }
+
         public async Task<int> DeleteAsync(int LeadStatusID)
         {
             #region Old
@@ -132,18 +126,14 @@ namespace InsuranceSys.Infrastructure.Repositories
                 return await context.SaveChangesAsync();
             });
         }
-        public async Task<bool> FindByNameAsync(string LeadStatus)
+        public async Task<bool> FindByNameAsync(string LeadStatus, int? excludeId = null)
         {
-            #region Old
-            //using var _efdbcontext = await CreateContextAsync();
-            //return await _efdbcontext.EFLeadStatus.AnyAsync(c => c.LeadStatus == LeadStatus && !c.IsDeleted); 
-            #endregion
-
             return await ExecuteReadAsync(async context =>
             {
                 return await context.EFLeadStatus
                     .AsNoTracking()
-                    .AnyAsync(c => c.LeadStatus == LeadStatus && !c.IsDeleted);
+                    .AnyAsync(c => c.LeadStatus == LeadStatus && !c.IsDeleted
+                        && (!excludeId.HasValue || c.LeadStatusID != excludeId.Value));
             });
         }
     }
