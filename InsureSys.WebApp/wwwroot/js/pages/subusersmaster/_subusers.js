@@ -51,18 +51,23 @@ const columnsConfig = [
     {
         title: "Actions",
         bSortable: false,
-        width: "170px",
+        width: "220px",
         defaultContent: "",
         className: "text-center",
         render: function (data, type, full) {
             let id = Number.parseInt(full.UserId, 10);
+            var viewPermissions = '<a href="/SubUsers/ViewPermissions/' + id + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3" title="View Permissions" aria-label="View Permissions">' +
+                '<i class="flaticon-eye"></i>' +
+                "</a>";
+
             if (isAssignmentLookupFailed(full))
                 return '<span class="text-muted">Unavailable</span>';
 
-            return '<a href="/SubUsers/Edit/' + id + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3">' +
+            return '<a href="/SubUsers/Edit/' + id + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-3" title="Edit">' +
                 '<i class="flaticon-edit"></i>' +
                 "</a>" +
-                '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger" ' +
+                viewPermissions +
+                '<a href="javascript:;" class="btn btn-sm btn-icon btn-lg-light btn-text-danger btn-hover-light-danger" title="Delete" ' +
                 'onclick="confirmSubUserDelete(' + id + ')">' +
                 '<i class="flaticon-delete"></i>' +
                 "</a>";

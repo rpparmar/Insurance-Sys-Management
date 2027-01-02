@@ -56,14 +56,50 @@ namespace InsuranceSys.Infrastructure.Repositories
 
         /// <summary>
         /// Loads one current assignment and the assigned role name and status.
+        /// A missing role row is returned so the preview can report an inconsistent mapping.
         /// </summary>
         public async Task<AgencyUserRoleDto?> GetAssignedRoleAsync(int userId)
         {
             if (userId <= 0)
                 return null;
 
-            var rows = await GetAssignedRolesByUserIdsAsync([userId]).ConfigureAwait(false);
-            return rows.Count == 0 ? null : rows[0];
+            return await ExecuteReadAsync(async context =>
+            {
+                var row = await (
+                    from assignment in context.EFAgencyUserRoles.AsNoTracking()
+                    join role in context.EFAgencyRoles.AsNoTracking() on assignment.RoleId equals role.RoleId into roles
+                    from role in roles.DefaultIfEmpty()
+                    where assignment.UserId == userId
+                    select new AgencyUserRoleDto
+                    {
+                        UserId = assignment.UserId,
+                        RoleId = assignment.RoleId,
+                        RoleName = role != null ? role.RoleName : string.Empty,
+                        RoleIsActive = role != null && role.IsActive,
+                        RoleIsDeleted = role != null && role.IsDeleted,
+                        RoleIsMissing = role == null,
+                        RowVersion = assignment.RowVersion
+                    })
+                    .FirstOrDefaultAsync()
+                    .ConfigureAwait(false);
+
+                if (row is { RoleIsMissing: true })
+                {
+                    _logger.LogWarning(
+                        "Employee {UserId} is mapped to missing agency role {RoleId}.",
+                        row.UserId,
+                        row.RoleId);
+                }
+                else if (row is { RoleIsDeleted: true })
+                {
+                    _logger.LogWarning(
+                        "Employee {UserId} is mapped to deleted agency role {RoleId}.",
+                        row.UserId,
+                        row.RoleId);
+                }
+
+                return row;
+            }).ConfigureAwait(false);
         }
 
         /// <summary>

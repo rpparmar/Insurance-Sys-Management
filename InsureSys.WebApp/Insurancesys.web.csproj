@@ -83,8 +83,10 @@
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\statemaster\_state.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\subusersmaster\_subusers.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\agencyrole\_agencyrole.min.js" Exclude="@(Content)" />
+      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\agencyrole\permission-matrix-display.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\agencyrole\role-permissions.min.js" Exclude="@(Content)" />
       <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\agencyrole\clone-role.min.js" Exclude="@(Content)" />
+      <Content Include="$(MSBuildProjectDirectory)\wwwroot\js\pages\subusersmaster\employee-permission-preview.min.js" Exclude="@(Content)" />
     </ItemGroup>
   </Target>
 </Project>

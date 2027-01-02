@@ -462,30 +462,26 @@
 		updateAggregateStates();
 	}
 
-	function setAdvancedExpanded($button, isExpanded) {
-		var targetSelector = $button.attr("data-target");
-		var $panel = targetSelector ? $(targetSelector) : $();
-		if (!$panel.length)
-			return;
+	function matrixDisplay() {
+		return window.PermissionMatrixDisplay || null;
+	}
 
-		$panel.toggleClass("d-none", !isExpanded);
-		$button.attr("aria-expanded", isExpanded ? "true" : "false");
-		$button.find(".js-permission-advanced-icon")
-			.toggleClass("fa-chevron-down", !isExpanded)
-			.toggleClass("fa-chevron-up", isExpanded);
+	function setAdvancedExpanded($button, isExpanded) {
+		var display = matrixDisplay();
+		if (display)
+			display.setAdvancedExpanded($button, isExpanded);
 	}
 
 	function setAllAdvanced(isExpanded) {
-		$(".js-permission-advanced").each(function () {
-			var $button = $(this);
-			var moduleKey = $button.attr("data-module-key");
-			if (searchActive) {
-				var moduleCodes = modulePermissions.get(moduleKey) || [];
-				var visible = moduleCodes.some(function (code) { return matchingCodes.has(code); });
-				if (!visible)
-					return;
-			}
-			setAdvancedExpanded($button, isExpanded);
+		var display = matrixDisplay();
+		if (!display)
+			return;
+
+		display.setAllAdvanced(isExpanded, function (moduleKey) {
+			if (!searchActive)
+				return true;
+			var moduleCodes = modulePermissions.get(moduleKey) || [];
+			return moduleCodes.some(function (code) { return matchingCodes.has(code); });
 		});
 	}
 

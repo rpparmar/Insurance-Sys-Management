@@ -889,6 +889,81 @@ namespace InsuranceSys.Domain
         }
 
         /// <summary>
+        /// Labels and messages for the employee effective permission preview.
+        /// </summary>
+        public static class EmployeePermissions
+        {
+            /// <summary>Listing action label and tooltip.</summary>
+            public const string ViewPermissions = "View Permissions";
+
+            /// <summary>Preview page title.</summary>
+            public const string PageTitle = "Employee Permissions";
+
+            /// <summary>Informational banner. Enforcement is a later phase.</summary>
+            public const string PreviewNotice = "This preview shows permissions calculated from the employee's current role configuration. Application-wide permission enforcement has not yet been enabled.";
+
+            /// <summary>Permission source label when grants come from the assigned role.</summary>
+            public const string InheritedFromRole = "Inherited from Role";
+
+            /// <summary>Permission source label when no role is assigned.</summary>
+            public const string NoPermissionSource = "None";
+
+            /// <summary>Shown when the employee has no assigned role.</summary>
+            public const string UnassignedWarning = "This employee has no assigned role. Assign an active role to configure employee permissions.";
+
+            /// <summary>Shown when the assigned role is inactive.</summary>
+            public const string InactiveRoleWarning = "The assigned role is inactive. Its configured permissions are preserved, but no permissions are currently effective under this configuration.";
+
+            /// <summary>Shown when the employee account is inactive.</summary>
+            public const string InactiveEmployeeWarning = "The employee account is inactive. Configured role permissions remain visible for review, but no permissions are currently effective.";
+
+            /// <summary>Shown when the assignment points to a missing or deleted role.</summary>
+            public const string UnavailableRoleWarning = "The assigned role is missing or deleted. No permissions are currently effective. The assignment was not changed.";
+
+            /// <summary>Shown when stored grants miss one or more current prerequisites.</summary>
+            public const string MissingDependencyWarning = "Some configured permissions are missing required permissions. Those items stay unavailable until the role grants include the missing prerequisites.";
+
+            /// <summary>Shown when stored grants include codes that are no longer in the catalogue.</summary>
+            public const string ObsoletePermissionWarning = "Some historical permissions on the assigned role are no longer available and are excluded from this preview.";
+
+            /// <summary>Shown when permission information cannot be retrieved.</summary>
+            public const string RetrievalFailure = "Employee permissions could not be loaded. The preview does not assume that access is granted or unassigned.";
+
+            /// <summary>Tooltip when a permission is granted through the assigned role. {0} is the role name.</summary>
+            public const string GrantedThroughRole = "Granted through {0}.";
+
+            /// <summary>Tooltip when a permission is not granted by the assigned role. {0} is the role name.</summary>
+            public const string NotGrantedByRole = "Not granted by {0}.";
+
+            /// <summary>Tooltip when a configured permission is unavailable because the role is inactive. {0} is the role name.</summary>
+            public const string ConfiguredRoleInactive = "Configured in {0}, but the role is inactive.";
+
+            /// <summary>Tooltip when a permission is unavailable because the employee is inactive.</summary>
+            public const string EmployeeInactiveReason = "The employee account is inactive.";
+
+            /// <summary>Tooltip when a permission is unavailable because no role is assigned.</summary>
+            public const string UnassignedReason = "No agency role is assigned.";
+
+            /// <summary>Tooltip when a permission is unavailable because the assigned role is missing or deleted.</summary>
+            public const string RoleUnavailableReason = "The assigned role is missing or deleted.";
+
+            /// <summary>Tooltip when a configured permission is missing prerequisites. {0} lists display names.</summary>
+            public const string MissingPrerequisiteReason = "Unavailable because {0} is not granted.";
+
+            /// <summary>Tooltip when a configured permission is missing several prerequisites. {0} lists display names.</summary>
+            public const string MissingPrerequisitesReason = "Unavailable because {0} are not granted.";
+
+            /// <summary>Shortcut label to the assigned role permission page.</summary>
+            public const string ManageRolePermissions = "Manage Role Permissions";
+
+            /// <summary>Explains that role permission changes affect every assigned employee.</summary>
+            public const string ManageRolePermissionsHelp = "Changes to this role affect all employees assigned to it.";
+
+            /// <summary>Shortcut label for an unassigned employee.</summary>
+            public const string AssignRole = "Assign Role";
+        }
+
+        /// <summary>
         /// Limits and developer-facing validation messages for the centralized permission catalogue.
         /// </summary>
         public static class PermissionCatalog
