@@ -79,11 +79,19 @@ $(function () {
         toastr.error(globalvar.tostarMsg);
 });
 
+let leadColumns;
+let convertedMode;
 function initDataTable() {
+	// Converted lists omit the action column. Only rebuild when its visibility changes.
+	if (!leadColumns || convertedMode !== isConvertedLeadList()) {
+		convertedMode = isConvertedLeadList();
+		leadColumns = buildLeadColumns();
+	}
 	LoadGridData({
+		searchSelector: "#txtSearch",
 		tableId: "#dt_leads",
 		url: globalvar.listingURL,
-		columns: buildLeadColumns(),
+		columns: leadColumns,
 		extraParams: [
 			{ name: "searchText", value: $('#txtSearch').val() },
 			{ name: "leadListMode", value: $('#ddlLeadList').val() || '0' }
@@ -91,9 +99,6 @@ function initDataTable() {
 	});
 }
 
-$("#txtSearch").on('keyup', function () {
-	initDataTable();
-});
 $("#ddlLeadList").on('change', function () {
 	initDataTable();
 });
@@ -208,5 +213,3 @@ $(document).on("click", ".js-lead-convert", function (event) {
 		});
 	});
 });
-
-

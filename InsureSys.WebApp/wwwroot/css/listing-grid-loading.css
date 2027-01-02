@@ -37,3 +37,13 @@
     -webkit-backdrop-filter: none;
   }
 }
+
+/* Only the grid overlay owns loading here. Keep native processing elsewhere. */
+.dt-listing-host.has-listing-overlay .dataTables_processing,
+.dt-listing-host.is-loading .dataTables_empty {
+  display: none !important;
+}
+
+.dt-listing-host.is-loading .dt-listing-overlay {
+  transition: none;
+}

@@ -76,13 +76,10 @@ function initAgencyForm() {
 
 function initDataTable() {
     LoadGridData({
+        searchSelector: "#txtSearch",
         tableId: "#dt_agencies",
         url: globalvar.listingURL,
         columns: columnsConfig,
         extraParams: [{ name: "searchText", value: $("#txtSearch").val() }]
     });
 }
-
-$("#txtSearch").on("keyup", function () {
-    initDataTable();
-});
