@@ -1,0 +1,10 @@
+@model InsuranceSys.Application.DTO.PageGridCapabilityProjection
+@using InsuranceSys.Application.Constants
+@{
+    var gridTarget = Convert.ToString(ViewData["GridSelector"]) ?? string.Empty;
+    var canEdit = Model?.CanEdit == true ? "true" : "false";
+    var canDelete = Model?.CanDelete == true ? "true" : "false";
+}
+<script type="application/json"
+        class="@PermissionGridConstants.CapabilityJsonClassName"
+        data-ins-grid-target="@gridTarget">{"optedIn":true,"canEdit":@canEdit,"canDelete":@canDelete}</script>
