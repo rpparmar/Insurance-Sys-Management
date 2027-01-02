@@ -71,7 +71,7 @@ const columnsConfig = [
 		data: null,
 		bSortable: false,
 		bSearchable: false,
-		width: "170px",
+		width: "210px",
 		defaultContent: "",
 		className: "text-center agency-role-actions",
 		render: function (data, type, full) {
@@ -81,6 +81,10 @@ const columnsConfig = [
 
 			var html = '<a href="/Roles/Edit/' + roleId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-primary btn-hover-light-primary mr-2" title="Edit">' +
 				'<i class="flaticon-edit"></i>' +
+				"</a>";
+
+			html += '<a href="/Roles/ManagePermissions/' + roleId + '" class="btn btn-sm btn-icon btn-lg-light btn-text-info btn-hover-light-info mr-2" title="Manage Permissions">' +
+				'<i class="fas fa-user-shield"></i>' +
 				"</a>";
 
 			var rowVersion = readAgencyRoleVersion(full.RowVersion);

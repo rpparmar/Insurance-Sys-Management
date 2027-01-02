@@ -251,5 +251,16 @@
       "renameLocals": true,
       "removeComments": true
     }
+  },
+  {
+    "outputFileName": "wwwroot/js/pages/agencyrole/role-permissions.min.js",
+    "inputFiles": [
+      "wwwroot/js/pages/agencyrole/role-permissions.js"
+    ],
+    "minify": {
+      "enabled": true,
+      "renameLocals": true,
+      "removeComments": true
+    }
   }
 ]

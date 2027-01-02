@@ -37,7 +37,8 @@ Insurance-Sys-Management/
 │   ├── Constants.cs               # Shared message strings (Success/Error/Alert/Script/Communication)
 │   ├── Entities/                  # EF entity classes (both Master DB and Tenant DB tables)
 │   ├── Enums/                     # InsuranceTypeCode, InsuranceTypeCodeExtensions, Roles
-│   └── PolicyForms/               # PolicyFormCatalog + PolicyFormTemplateDefinition
+│   ├── PolicyForms/               # PolicyFormCatalog + PolicyFormTemplateDefinition
+│   └── Permissions/               # Permission constants, definitions, and PermissionCatalog
 ├── InsuranceSys.Application/      # Interfaces, DTOs, PolicyForm resolver contract
 │   ├── Interface/                 # 20 service interfaces
 │   ├── DTO/                       # AgencyDetailsDto, OnboardAgencyDto, SubUserUpsertDto, etc.
@@ -147,6 +148,7 @@ Current API endpoints:
 - `Constants.cs` — shared message strings organized in nested static classes: `SuccessMessages`, `ErrorMessages`, `AlertMessages`, `ScriptMessages`, `Common`, `CommunicationSettings`, `CommunicationMessages`
 - `Enums/` — `Roles` (SuperAdmin=1, AgencyAdmin=2, Agent=3), `InsuranceTypeCode` (legacy aliases), `InsuranceTypeCodeExtensions`
 - `PolicyForms/` — `PolicyFormCatalog.cs` (template registry) + `PolicyFormTemplateDefinition` (metadata per template)
+- `Permissions/` — `Permissions.cs` (stable codes), `PermissionDefinition`, `PermissionModuleDefinition`, `PermissionAction`, `PermissionCategory`, `PermissionCatalog` (immutable shared catalogue)
 
 **Application** (`InsuranceSys.Application`)
 - Service interfaces in `Interface/` (21 interfaces):
@@ -202,7 +204,7 @@ Current API endpoints:
   - `AgencyOnboarding/` — AgencyList, AddEditAgency
   - `Customer/` — ListOfCustomers, AddEditCustomer, CustomerPolicies, ListOfLeads, AddEditLeads, + policy partials
   - `SubUsers/` — SubUsersList, AddEditSubUser
-  - `AgencyRole/` — ListOfRoles, AddEditRole
+  - `AgencyRole/` — ListOfRoles, AddEditRole, ManagePermissions
   - `Masters/` — Company/, Country/, InsuranceType/, LeadStatus/, State/ (each has list + add/edit views)
   - `Setting/` — Index (agency email and SMS gateway)
   - `Home/`, `Login/`, `Demo/`
@@ -599,11 +601,11 @@ The form edits Role Name and Description only. Role Name is required after trim,
 
 `AgencyRoleViewModel` carries RoleId, RoleName, Description, RowVersion, and IsEditMode. AutoMapper maps to and from `AgencyRoleEntity` and ignores status and audit members. After a successful save the browser returns to the Roles listing and shows "Role created successfully." or "Role updated successfully." A missing or soft-deleted id returns to the listing with "No such record exists". A concurrency conflict keeps the posted values and offers a reload link.
 
-Clone, permission configuration, and employee role assignment remain later phases. The Phase 02 testing guide is `Developer Guide/Phase02_Add_Edit_Roles_Guide.txt`. Editing an inactive role still does not change `IsActive`. Inactive role names stay reserved. Soft-deleted names can still be reused.
+Employee role assignment remains a later phase. Phase 04 adds a permission preview page and still does not save grants. The Phase 02 testing guide is `Developer Guide/Phase02_Add_Edit_Roles_Guide.txt`. Editing an inactive role still does not change `IsActive`. Inactive role names stay reserved. Soft-deleted names can still be reused.
 
 ### Agency role activation, deactivation, and soft delete (Phase 03)
 
-AgencyAdmin can finish the role lifecycle from the Roles listing. An active role shows Edit, Deactivate, and Delete. An inactive role shows Edit, Activate, and Delete. Only one status action is shown. There is no separate status page or modal form. Manage Permissions, Clone Role, and Employee Assignment are not on this listing.
+AgencyAdmin can finish the role lifecycle from the Roles listing. An active role shows Edit, Manage Permissions, Deactivate, and Delete. An inactive role shows Edit, Manage Permissions, Activate, and Delete. Only one status action is shown. There is no separate status page or modal form. Clone Role and Employee Assignment are not on this listing.
 
 POST `AgencyRole/SetActive` accepts `RoleId`, `IsActive`, and `RowVersion`. POST `AgencyRole/Delete` accepts `RoleId` and `RowVersion`. Both require an anti-forgery token and stay AgencyAdmin-only. Agent, SuperAdmin, and anonymous callers are rejected before tenant data is read. A missing target status is rejected; it is not treated as inactive. Agency id, audit user ids, and tenant connection details are not accepted from the browser.
 
@@ -616,6 +618,22 @@ An inactive role stays on the listing and can be edited or activated again. A de
 When employee role assignment is introduced in Phase 08, role deletion must be prevented while employee assignments exist, with appropriate transactional protection. Deactivating a role in Phase 03 does not revoke employee business permissions.
 
 Existing tenant: after `024_AgencyRoles.sql`, run `InsuranceSys.Infrastructure/App_Data/SPs/025_AgencyRole_GetAll_RowVersion.sql` by hand, or run `AgencyRole_GetAll.sql` if that canonical procedure file is the one being applied. Startup does not run either script. `001_TenentDB_Schema.sql` already creates the updated procedure for a new tenant. There is no new table, column, or EF migration. Do not edit historical numbered scripts or the `.bak`. The Phase 03 testing guide is `Developer Guide/Phase03_Role_Lifecycle_Guide.txt`.
+
+### Agency role permission catalogue and matrix (Phase 04)
+
+Phase 04 adds a centralized permission catalogue and a Manage Permissions preview page. Permission definitions live in application code under `InsuranceSys.Domain/Permissions`. They are shared by every agency. The catalogue does not store agency grants, employee assignments, or checkbox state.
+
+`Permissions` holds stable `Module.Operation` codes such as `Customers.View`. Display names can change later without changing those codes. `PermissionDefinition` carries Code, DisplayName, Description, ModuleKey, Action, Category, and DisplayOrder. `PermissionModuleDefinition` carries ModuleKey, DisplayName, Description, IconClass, DisplayOrder, group labels, and the module permissions. `PermissionAction` is View, Create, Edit, Delete, Import, Export, or Advanced. The matrix labels Create as Add. `PermissionCategory` is Standard or Advanced.
+
+`PermissionCatalog` builds the modules once, validates them, and exposes ordered modules, ordered permissions, lookup by code, lookup by module key, existence checks, and standard or advanced permissions for a module. Lookups use `FrozenDictionary` with ordinal ignore-case comparison. Initialization rejects an empty code, a missing display name, a duplicate module key, a duplicate permission code including a case-only duplicate, a code longer than 120 characters, an unknown module reference, and two standard permissions in the same module and action cell. Invalid definitions throw; they are not skipped. There is no database query, memory cache, Redis, assembly scan, or external permission file.
+
+The implemented catalogue has 11 modules and 58 permissions: 37 standard and 21 advanced. Modules are Dashboard, Customers, Leads, Policies, Documents, Communications, Company Master, Insurance Type Master, Country Master, State Master, and Lead Status Master. Customers.Export and Leads.Export are omitted because export is not implemented. Reminder history is omitted because there is no employee history screen. Role administration, Sub Users, agency settings, SuperAdmin onboarding, login, and Demo pages stay outside the employee catalogue.
+
+GET `Roles/ManagePermissions/{id}` (`AgencyRole/ManagePermissions`) is AgencyAdmin-only. Agent and SuperAdmin are rejected by the controller authorize filter. The action reads the caller from claims, loads the non-deleted role with `IAgencyRoleService.GetByIdAsync`, including an inactive role, and builds `RolePermissionViewModel` from the catalogue. A missing or deleted id returns to the Roles listing. AgencyId is not accepted from the browser. There is no Save endpoint.
+
+`Views/AgencyRole/ManagePermissions.cshtml` renders the role name, description, status, module count, permission count, and a live selected count. The preview alert states that selections are temporary. An inactive role shows an extra inactive notice and is not activated. The matrix is generated from the ViewModel. Unsupported cells show a muted dash. Advanced sections expand in the page. `wwwroot/js/pages/agencyrole/role-permissions.js` handles checkbox counts and advanced expand or collapse. It sends no AJAX, and it does not use localStorage, sessionStorage, or cookies. The listing script `_agencyrole.js` adds the Manage Permissions action. Both scripts load as `.min.js`.
+
+Phase 04 does not persist selections, does not change `AgencyRoles` audit fields, and does not change employee authorization. Phase 05 will store role permission grants. Phase 06 will add dependencies and bulk selection. To add a permission, add a constant in `Permissions.cs`, register it in `PermissionCatalog`, and rebuild. Registering a permission does not authorize the matching controller action. Phase 04 needs no SQL script. The Phase 04 testing guide is `Developer Guide/Phase04_Permission_Catalogue_Matrix_Guide.txt`.
 
 ### SQL Script Organization
 
