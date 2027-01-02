@@ -10,7 +10,6 @@
 	permissionGrid = false
 }) {
 	const $loadingHost = loadingHostSelector ? $(loadingHostSelector) : $();
-
 	function setListingHostLoading(isLoading) {
 		if (!$loadingHost.length) return;
 		const $overlay = $loadingHost.find('.dt-listing-overlay');
